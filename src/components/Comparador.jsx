@@ -45,18 +45,19 @@ function describirSucursal(id) {
   return sucursal.nombre ? `${sucursal.direccion} (${sucursal.nombre})` : sucursal.direccion;
 }
 
-function armarTexto({ supermercados, soloAfuera, sinPrecio, total }, sinMarcas, fecha) {
+function armarTexto({ supermercados, soloAfuera, sinPrecio, agotados, total }, sinMarcas, fecha) {
   const partes = supermercados.map(s => [
     `*${SUPERMERCADOS[s.cadena]}* - ${describirSucursal(s.sucursal)}`,
     ...s.compras.map(c => {
       const comentario = c.comentario.trim() ? ` (${c.comentario.trim()})` : "";
       return `- ${c.cantidad} x ${describirOpcion(c.opcion)}${comentario}: ${pesos(c.total)}`;
     }),
-    `Total: ${pesos(s.total)}`
+    `Total: ${pesos(s.total)}`,
+    ...(s.armado ? [`Más el armado del pedido: ${pesos(s.armado)}`] : [])
   ].join("\n"));
 
   const pendientes = [
-    ...[...soloAfuera, ...sinPrecio].map(r => `- ${nombreRenglon(r)} x${r.cantidad}`),
+    ...[...soloAfuera, ...agotados, ...sinPrecio].map(r => `- ${nombreRenglon(r)} x${r.cantidad}`),
     ...sinMarcas.map(i => `- ${i.producto} x${i.cantidad}`)
   ];
   if (pendientes.length) partes.push(["*Para resolver*", ...pendientes].join("\n"));
@@ -250,6 +251,14 @@ function Compra({ compra, abierta, abrir, theme, children }) {
           ).join(" · ")}
         </div>
       )}
+      {compra.fijadaSinStock && (
+        <div style={{ ...detalle, color: theme.text }}>
+          ⚠️ Lo que elegiste no está disponible en {SUPERMERCADOS[compra.fijadaSinStock.cadena]}: va lo recomendado
+        </div>
+      )}
+      {compra.sinStock.length > 0 && (
+        <div style={detalle}>No disponible en la web de {enumerar(compra.sinStock)}</div>
+      )}
       {sinComparar.length > 0 && (
         <div style={detalle}>
           Sin precio oficial: {sinComparar.map(describirOpcion).join(", ")}
@@ -292,7 +301,7 @@ function Carrito({ cadena, compras, web, theme }) {
       </p>
       {faltan.length > 0 && (
         <p style={{ ...detalle, color: theme.text }}>
-          ⚠️ No {faltan.length === 1 ? "está disponible" : "están disponibles"} en la web:{" "}
+          ⚠️ No se {faltan.length === 1 ? "puede" : "pueden"} agregar con el enlace. Buscá a mano:{" "}
           {faltan.map(c => `${c.cantidad} x ${describirOpcion(c.opcion)}`).join("; ")}
         </p>
       )}
@@ -349,7 +358,7 @@ function CompraGuiada({ cadena, compras, catalogo, agregados, tildar, theme }) {
 }
 
 // Solo informativo: la compra recomendada es la repartida.
-function CompraCompleta({ completas, total, theme }) {
+function CompraCompleta({ completas, total, conArmado, theme }) {
   const { cadenas, comunes, repartida } = completas;
   const fila = { padding: "8px 0", borderTop: `1px solid ${theme.background}`, fontSize: 14, lineHeight: 1.4 };
   const detalle = { fontSize: 12, color: theme.subText };
@@ -360,6 +369,7 @@ function CompraCompleta({ completas, total, theme }) {
       <p style={{ ...detalle, margin: "0 0 8px", lineHeight: 1.4 }}>
         Es solo informativo: no cambia la compra de arriba.
         {comunes > 0 && ` "En común" suma ${comunes === 1 ? "el producto" : `los ${comunes} productos`} que tienen todos, a igual tamaño.`}
+        {conArmado && " Los totales incluyen el costo de armado."}
       </p>
 
       <div style={fila}>
@@ -633,6 +643,11 @@ export default function Comparador({
               {conWeb.length > 0 && `, y de la web en ${enumerar(conWeb)}`}.
               {consulta.buscando && " Buscando precios web..."}
             </div>
+            {resultado.armado > 0 && (
+              <div style={{ fontSize: 12, lineHeight: 1.4 }}>
+                Incluye {pesos(resultado.armado)} de armado de pedidos.
+              </div>
+            )}
           </div>
 
           {!consulta.buscando && consulta.fallaron.length > 0 && (
@@ -672,6 +687,7 @@ export default function Comparador({
                   📍 {describirSucursal(s.sucursal)}
                   <br />
                   {s.compras.length} {s.compras.length === 1 ? "producto" : "productos"}
+                  {s.armado > 0 && ` · más ${pesos(s.armado)} de armado del pedido`}
                 </span>
                 {(resultado.supermercados.length > 1 || s.forzado) && (
                   <button style={simple} onClick={() => forzar(s.cadena, s.forzado ? undefined : false)}>
@@ -739,7 +755,9 @@ export default function Comparador({
                     <b style={{ color: theme.text }}>{SUPERMERCADOS[d.cadena]}:</b>{" "}
                     {d.cantidad
                       ? `${d.cantidad} ${d.cantidad === 1 ? "producto" : "productos"}, ahorrarías ${pesos(d.ahorro)}`
-                      : "no tiene nada más barato"}
+                      : d.porArmado
+                        ? "lo que ahorrarías no cubre el costo de armado"
+                        : "no tiene nada más barato"}
                   </span>
                   {d.cantidad > 0 && (
                     <button style={simple} onClick={() => forzar(d.cadena, true)}>Incluir</button>
@@ -779,6 +797,20 @@ export default function Comparador({
               <p style={{ ...texto, marginBottom: 4 }}>Repartí cuántos querés de cada una.</p>
               <Cantidades
                 renglones={variados}
+                oportunidades={resultado.oportunidades}
+                cambiar={cambiarCantidad}
+                theme={theme}
+              />
+            </Tarjeta>
+          )}
+
+          {resultado.agotados.length > 0 && (
+            <Tarjeta titulo="No disponibles en la web" theme={theme}>
+              <p style={{ ...texto, marginBottom: 4 }}>
+                No están en el total. Puede haber en la sucursal, o con menos cantidad u otra marca.
+              </p>
+              <Cantidades
+                renglones={resultado.agotados}
                 oportunidades={resultado.oportunidades}
                 cambiar={cambiarCantidad}
                 theme={theme}
@@ -835,7 +867,12 @@ export default function Comparador({
 
           {resultado.completas.cadenas.length > 1 && (
             <div style={{ marginTop: 16 }}>
-              <CompraCompleta completas={resultado.completas} total={resultado.total} theme={theme} />
+              <CompraCompleta
+                completas={resultado.completas}
+                total={resultado.total}
+                conArmado={Object.values(opciones.supermercados).some(s => s.uso !== "no" && s.armado > 0)}
+                theme={theme}
+              />
             </div>
           )}
 

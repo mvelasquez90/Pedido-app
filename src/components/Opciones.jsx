@@ -194,7 +194,7 @@ export default function Opciones({ opciones, borrador, setBorrador, volver, them
         theme={theme}
       >
         {Object.entries(SUPERMERCADOS).map(([cadena, nombre]) => {
-          const { uso, sucursales } = actual.supermercados[cadena];
+          const { uso, sucursales, armado } = actual.supermercados[cadena];
           const disponibles = ciudad.sucursales.filter(s => s.cadena === cadena);
           if (!disponibles.length) return null;
 
@@ -226,6 +226,15 @@ export default function Opciones({ opciones, borrador, setBorrador, volver, them
                   Única sucursal: {disponibles[0].direccion}
                 </div>
               ))}
+              {uso !== "no" && (
+                <Numero
+                  texto="Costo de armado del pedido"
+                  signo="$"
+                  valor={armado}
+                  cambiar={valor => cambiarSupermercado(cadena, { armado: valor })}
+                  campo={campo}
+                />
+              )}
             </div>
           );
         })}
