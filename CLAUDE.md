@@ -5,10 +5,8 @@ App de compras del hogar, pensada para el celular: se eligen productos, se guard
 ## Reglas de seguridad
 
 - **Firestore puede ser el de producción.** `.env.local` puede apuntar a la base real: no crear, editar ni borrar documentos para probar sin autorización del usuario.
-- **No ejecutar `upload.js`.** Escribe en la base real y cada ejecución duplica los productos de `productos.json`.
 - **No mostrar ni commitear credenciales.** No imprimir el contenido de `.env.local`. Las variables nuevas van sin valor en `.env.example`.
 - **Pedir autorización** antes de hacer commit, push o instalar dependencias. No usar `git reset`, `git clean` ni otros comandos destructivos.
-- **Ejecutar Git siempre desde la raíz.** Existe un segundo repositorio en `src/.git`: desde `src/`, los commits van al repositorio equivocado.
 - Un push a `main` puede publicar en producción. Trabajar en una rama.
 
 ## Comandos
@@ -45,7 +43,7 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 
 ### Datos en Firestore
 
-- `productos`: `{ nombre, categoria }`, con `categoria` = `alimentos`, `limpieza` u `otros`. La carga inicial incluye `activo`, que la app no usa.
+- `productos`: `{ nombre, categoria }`, con `categoria` = `alimentos`, `limpieza` u `otros`. La carga inicial (`productos.json`) incluye `activo`, que la app no usa.
 - `listas`: `{ mes, anio, fecha, items: [{ producto, cantidad, comentario }] }`. `mes` va de 1 a 12. Los ítems de "Otros" también pueden tener `categoria`.
 
 `productos` y `listas` se leen en tiempo real con `onSnapshot`.
