@@ -2,6 +2,7 @@ import { Fragment, useState } from "react";
 import { collection, getDocs, deleteDoc, doc } from "firebase/firestore";
 import { db } from "../services/firebase";
 import toast from "react-hot-toast";
+import { describirOpcion, proponerMarcas } from "../utils/marcas";
 import { buscarIgual, buscarSimilar } from "../utils/similares";
 
 const ICONOS = { alimentos: "🍎", limpieza: "🧼" };
@@ -48,6 +49,53 @@ function AvisoRepetido({ o, anteriores, productos, usarExistente }) {
   );
 }
 
+// ✅ avisa con qué compras anteriores se va a vincular un producto nuevo
+function AvisoCompras({ o, productos, hogar, cambiarVinculo, theme }) {
+  if (buscarIgual(o.nombre, productos)) return null;
+
+  const propuesta = proponerMarcas(o.nombre, hogar, productos);
+  if (!propuesta) return null;
+
+  const opciones = propuesta.marcas.flatMap(m => m.opciones);
+  const seGuarda = (o.categoria || "otros") !== "otros";
+
+  return (
+    <div style={{ margin: "0 0 10px 26px", fontSize: 12, lineHeight: 1.4 }}>
+      <div>🔗 {o.sinVincular ? "No se va a vincular con:" : seGuarda ? "Se va a vincular con lo que ya compraron:" : "Ya lo compraron:"}</div>
+
+      <ul style={{
+        margin: "2px 0 4px",
+        paddingLeft: 18,
+        color: theme.subText,
+        opacity: o.sinVincular ? 0.6 : 1
+      }}>
+        {opciones.map(op => <li key={op.ean || op.nombre}>{describirOpcion(op)}</li>)}
+      </ul>
+
+      {seGuarda ? (
+        <button
+          onClick={cambiarVinculo}
+          style={{
+            padding: "3px 8px",
+            borderRadius: 6,
+            border: `1px solid ${theme.subText}`,
+            background: "transparent",
+            color: theme.text,
+            fontSize: 12,
+            cursor: "pointer"
+          }}
+        >
+          {o.sinVincular ? "Vincular" : "No vincular"}
+        </button>
+      ) : (
+        <div style={{ color: theme.subText }}>
+          Elegí 🍎 o 🧼 y guardalo para que quede con estas marcas.
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Otros({
   otros,
   setOtros,
@@ -55,6 +103,8 @@ export default function Otros({
   guardando,
   productos,
   usarExistente,
+  hogar,
+  theme,
   devMode
 }) {
 
@@ -277,6 +327,14 @@ async function contarListas() {
           anteriores={otros.slice(0, i)}
           productos={productos}
           usarExistente={usarExistente}
+        />
+
+        <AvisoCompras
+          o={o}
+          productos={productos}
+          hogar={hogar}
+          cambiarVinculo={() => actualizar(i, "sinVincular", !o.sinVincular)}
+          theme={theme}
         />
         </Fragment>
       ))}

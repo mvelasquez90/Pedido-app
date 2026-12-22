@@ -1,0 +1,457 @@
+import { useEffect, useState } from "react";
+import toast from "react-hot-toast";
+import SearchBar from "./SearchBar";
+import { cargarCatalogo } from "../services/hogar";
+import { guardarMarcas } from "../services/db";
+import { searchProducts } from "../utils/search";
+import {
+  buscarOpciones,
+  claveOpcion,
+  describirOpcion,
+  limpiarMarcas,
+  proponerMarcas
+} from "../utils/marcas";
+
+const ICONOS = { alimentos: "🍎", limpieza: "🧼" };
+
+const ESTADOS = {
+  cambios: { texto: "Sin guardar", color: "#FF9800" },
+  guardadas: { texto: "Guardado", color: "#4CAF50" },
+  propuesta: { texto: "Propuesta", color: "#2196F3" },
+  revisar: { texto: "Para revisar", color: "#FF9800" },
+  vacio: { texto: "Sin marcas", color: "#888" }
+};
+
+const FILTROS = [
+  ["todos", "Todos"],
+  ["pendientes", "Por guardar"],
+  ["vacio", "Sin marcas"]
+];
+
+function boton(fondo, extra) {
+  return {
+    padding: "8px 12px",
+    borderRadius: 8,
+    border: "none",
+    background: fondo,
+    color: "white",
+    fontSize: 13,
+    fontWeight: 600,
+    cursor: "pointer",
+    ...extra
+  };
+}
+
+function botonSimple(theme, extra) {
+  return {
+    padding: "8px 12px",
+    borderRadius: 8,
+    border: `1px solid ${theme.subText}`,
+    background: "transparent",
+    color: theme.text,
+    fontSize: 13,
+    cursor: "pointer",
+    ...extra
+  };
+}
+
+function campo(theme) {
+  return {
+    width: "100%",
+    minWidth: 0,
+    padding: "8px 10px",
+    borderRadius: 8,
+    border: `1px solid ${theme.subText}`,
+    background: theme.background,
+    color: theme.text,
+    fontSize: 14,
+    boxSizing: "border-box"
+  };
+}
+
+function BuscadorMarcas({ nombre, compras, elegidas, agregar, cerrar, theme }) {
+  const [texto, setTexto] = useState("");
+  const [catalogo, setCatalogo] = useState(null);
+
+  useEffect(() => {
+    cargarCatalogo().then(setCatalogo).catch(error => {
+      console.error(error);
+      setCatalogo([]);
+      toast.error("No se pudieron cargar los productos de los supermercados");
+    });
+  }, []);
+
+  const escrito = texto.trim();
+  const resultados = buscarOpciones(escrito, compras, catalogo || []);
+
+  return (
+    <div style={{ marginTop: 8 }}>
+      <div style={{ display: "flex", gap: 6 }}>
+        <input
+          autoFocus
+          value={texto}
+          onChange={e => setTexto(e.target.value)}
+          placeholder="Marca, tipo o tamaño"
+          aria-label={`Buscar marca para ${nombre}`}
+          style={campo(theme)}
+        />
+        <button onClick={cerrar} style={botonSimple(theme)}>Listo</button>
+      </div>
+
+      {escrito.length >= 3 && (
+        <div style={{ maxHeight: 260, overflowY: "auto", marginTop: 6 }}>
+          {resultados.map(({ opcion, detalle }) => {
+            const elegida = elegidas.has(claveOpcion(opcion));
+            return (
+              <button
+                key={claveOpcion(opcion)}
+                disabled={elegida}
+                onClick={() => agregar(opcion)}
+                style={{
+                  display: "block",
+                  width: "100%",
+                  padding: "8px 4px",
+                  border: "none",
+                  borderBottom: `1px solid ${theme.card}`,
+                  background: "transparent",
+                  color: theme.text,
+                  textAlign: "left",
+                  fontSize: 13,
+                  opacity: elegida ? 0.6 : 1,
+                  cursor: elegida ? "default" : "pointer"
+                }}
+              >
+                {elegida ? "✅" : "➕"} {describirOpcion(opcion)}
+                <div style={{ fontSize: 11, color: theme.subText }}>{detalle}</div>
+              </button>
+            );
+          })}
+
+          {!catalogo && (
+            <div style={{ padding: 8, fontSize: 12, color: theme.subText }}>
+              Buscando en los supermercados...
+            </div>
+          )}
+
+          <button
+            onClick={() => {
+              agregar({ nombre: escrito });
+              setTexto("");
+            }}
+            style={botonSimple(theme, { width: "100%", marginTop: 6 })}
+          >
+            Agregar "{escrito}" como está escrito
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Editor({ producto, marcas, estado, compras, cambiar, descartar, guardar, guardando, theme }) {
+  const [buscando, setBuscando] = useState(null);
+
+  // ✅ siempre hay al menos un grupo donde agregar marcas
+  const grupos = marcas.length ? marcas : [{ variedad: "", soloOferta: false, opciones: [] }];
+
+  function actualizar(indice, cambios) {
+    cambiar(grupos.map((g, i) => (i === indice ? { ...g, ...cambios } : g)));
+  }
+
+  return (
+    <div style={{ padding: "0 12px 12px" }}>
+      {estado === "revisar" && (
+        <div style={{ fontSize: 12, lineHeight: 1.4, marginBottom: 8, color: theme.subText }}>
+          Lo encontré por el nombre en sus compras. Sacá lo que no corresponda antes de guardar.
+        </div>
+      )}
+
+      {grupos.map((g, i) => (
+        <div
+          key={i}
+          style={{
+            background: theme.background,
+            borderRadius: 10,
+            padding: 10,
+            marginBottom: 8
+          }}
+        >
+          {grupos.length > 1 && (
+            <div style={{ display: "flex", gap: 6, marginBottom: 6 }}>
+              <input
+                value={g.variedad}
+                onChange={e => actualizar(i, { variedad: e.target.value })}
+                placeholder="Variedad (ej.: manzana)"
+                aria-label="Nombre de la variedad"
+                style={{ ...campo(theme), fontWeight: 600 }}
+              />
+              <button
+                onClick={() => {
+                  setBuscando(null);
+                  cambiar(grupos.filter((_, j) => j !== i));
+                }}
+                aria-label={`Quitar variedad ${g.variedad}`}
+                style={botonSimple(theme)}
+              >
+                🗑️
+              </button>
+            </div>
+          )}
+
+          {!g.opciones.length && (
+            <div style={{ fontSize: 13, color: theme.subText }}>
+              Sin marcas elegidas: sirve cualquiera.
+            </div>
+          )}
+
+          {g.opciones.map(o => (
+            <div
+              key={claveOpcion(o)}
+              style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 0" }}
+            >
+              <div style={{ flex: 1, minWidth: 0, fontSize: 14, lineHeight: 1.3, overflowWrap: "anywhere" }}>
+                {describirOpcion(o)}
+                {!o.ean && (
+                  <div style={{ fontSize: 11, color: theme.subText }}>
+                    Sin código de barras: el precio se busca por nombre
+                  </div>
+                )}
+              </div>
+              <button
+                onClick={() => actualizar(i, {
+                  opciones: g.opciones.filter(x => claveOpcion(x) !== claveOpcion(o))
+                })}
+                aria-label={`Quitar ${describirOpcion(o)}`}
+                style={{
+                  width: 32,
+                  height: 32,
+                  flexShrink: 0,
+                  border: "none",
+                  borderRadius: 8,
+                  background: "transparent",
+                  color: "#f44336",
+                  cursor: "pointer"
+                }}
+              >
+                ✖
+              </button>
+            </div>
+          ))}
+
+          {buscando === i ? (
+            <BuscadorMarcas
+              nombre={producto.nombre}
+              compras={compras}
+              elegidas={new Set(g.opciones.map(claveOpcion))}
+              agregar={o => actualizar(i, { opciones: [...g.opciones, o] })}
+              cerrar={() => setBuscando(null)}
+              theme={theme}
+            />
+          ) : (
+            <button
+              onClick={() => setBuscando(i)}
+              style={botonSimple(theme, { marginTop: 6 })}
+            >
+              ➕ Agregar marca o tamaño
+            </button>
+          )}
+
+          <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 10, fontSize: 13 }}>
+            <input
+              type="checkbox"
+              checked={g.soloOferta}
+              onChange={e => actualizar(i, { soloOferta: e.target.checked })}
+            />
+            Comprar solo si está en oferta
+          </label>
+        </div>
+      ))}
+
+      <button
+        onClick={() => {
+          setBuscando(null);
+          cambiar([...grupos, { variedad: "", soloOferta: false, opciones: [] }]);
+        }}
+        style={botonSimple(theme, { width: "100%" })}
+      >
+        ➕ Agregar otra variedad
+      </button>
+
+      <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+        <button
+          onClick={guardar}
+          disabled={guardando || estado === "guardadas"}
+          style={boton("#4CAF50", { flex: 1, opacity: guardando || estado === "guardadas" ? 0.5 : 1 })}
+        >
+          {guardando ? "Guardando..." : estado === "guardadas" ? "Guardado" : "Guardar"}
+        </button>
+        {estado === "cambios" && (
+          <button onClick={descartar} style={botonSimple(theme)}>Deshacer</button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function Marcas({ productos, hogar, borradores, setBorradores, theme }) {
+  const [busqueda, setBusqueda] = useState("");
+  const [filtro, setFiltro] = useState("todos");
+  const [abierto, setAbierto] = useState(null);
+  const [guardando, setGuardando] = useState(false);
+
+  const filas = productos
+    .map(p => {
+      const propuesta = p.marcas ? null : proponerMarcas(p.nombre, hogar, productos);
+      const marcas = borradores[p.id] || p.marcas || propuesta?.marcas || [];
+      const estado = borradores[p.id] ? "cambios"
+        : p.marcas ? "guardadas"
+        : !propuesta ? "vacio"
+        : propuesta.confirmada ? "propuesta" : "revisar";
+      return { id: p.id, nombre: p.nombre, categoria: p.categoria, marcas, estado };
+    })
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+
+  const propuestas = filas.filter(f => f.estado === "propuesta");
+
+  const visibles = searchProducts(filas, busqueda.trim()).filter(f =>
+    // ✅ el abierto no desaparece al editarlo
+    f.id === abierto
+    || filtro === "todos"
+    || (filtro === "vacio" ? !f.marcas.length : !["guardadas", "vacio"].includes(f.estado))
+  );
+
+  function descartar(ids) {
+    setBorradores(prev =>
+      Object.fromEntries(Object.entries(prev).filter(([id]) => !ids.includes(id)))
+    );
+  }
+
+  async function guardar(elegidas) {
+    setGuardando(true);
+    try {
+      await guardarMarcas(elegidas.map(f => ({ id: f.id, marcas: limpiarMarcas(f.marcas) })));
+      descartar(elegidas.map(f => f.id));
+      toast.success(elegidas.length === 1
+        ? `Marcas de ${elegidas[0].nombre} guardadas`
+        : `Marcas de ${elegidas.length} productos guardadas`);
+    } catch (error) {
+      console.error(error);
+      toast.error("No se pudieron guardar las marcas");
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <div>
+      <h2 style={{ margin: "0 0 4px", fontSize: 18, color: "inherit" }}>MARCAS</h2>
+      <p style={{ margin: "0 0 10px", fontSize: 13, lineHeight: 1.4, color: theme.subText }}>
+        Entre las marcas y tamaños que elijas, se va a buscar el más barato por kilo, litro o metro.
+      </p>
+
+      <div style={{ background: theme.card, borderRadius: 12 }}>
+        <SearchBar value={busqueda} onChange={setBusqueda} />
+      </div>
+
+      <div style={{ display: "flex", gap: 6, margin: "10px 0" }}>
+        {FILTROS.map(([clave, texto]) => (
+          <button
+            key={clave}
+            onClick={() => {
+              setAbierto(null);
+              setFiltro(clave);
+            }}
+            aria-pressed={filtro === clave}
+            style={botonSimple(theme, {
+              flex: 1,
+              padding: "6px 4px",
+              ...(filtro === clave && { background: "#4CAF50", border: "1px solid #4CAF50", color: "white" })
+            })}
+          >
+            {texto}
+          </button>
+        ))}
+      </div>
+
+      {propuestas.length > 0 && (
+        <button
+          disabled={guardando}
+          onClick={() => {
+            if (confirm(`¿Guardar las marcas propuestas de ${propuestas.length} productos? Después podés cambiarlas.`)) {
+              guardar(propuestas);
+            }
+          }}
+          style={boton("#2196F3", { width: "100%", marginBottom: 10 })}
+        >
+          Guardar las {propuestas.length} propuestas
+        </button>
+      )}
+
+      {!visibles.length && (
+        <div style={{ padding: 20, textAlign: "center", fontSize: 14, color: theme.subText }}>
+          No hay productos para mostrar
+        </div>
+      )}
+
+      {visibles.map(f => {
+        const { texto, color } = ESTADOS[f.estado];
+        const desplegado = abierto === f.id;
+        const resumen = f.marcas
+          .map(m => m.variedad || m.opciones.map(o => describirOpcion(o)).join(" · "))
+          .join(" / ");
+
+        return (
+          <div key={f.id} style={{ background: theme.card, borderRadius: 10, marginBottom: 6 }}>
+            <button
+              onClick={() => setAbierto(desplegado ? null : f.id)}
+              aria-expanded={desplegado}
+              style={{
+                display: "block",
+                width: "100%",
+                padding: 12,
+                border: "none",
+                background: "transparent",
+                color: theme.text,
+                textAlign: "left",
+                cursor: "pointer"
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 15 }}>
+                <b>{ICONOS[f.categoria]} {f.nombre}</b>
+                <span style={{ fontSize: 12, whiteSpace: "nowrap" }}>
+                  <span style={{ color }}>●</span> {texto}
+                </span>
+              </div>
+              {!desplegado && resumen && (
+                <div style={{
+                  marginTop: 2,
+                  fontSize: 12,
+                  color: theme.subText,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap"
+                }}>
+                  {resumen}
+                </div>
+              )}
+            </button>
+
+            {desplegado && (
+              <Editor
+                producto={f}
+                marcas={f.marcas}
+                estado={f.estado}
+                compras={hogar?.compras}
+                cambiar={marcas => setBorradores(prev => ({ ...prev, [f.id]: marcas }))}
+                descartar={() => descartar([f.id])}
+                guardar={() => guardar([f])}
+                guardando={guardando}
+                theme={theme}
+              />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

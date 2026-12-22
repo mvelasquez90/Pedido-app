@@ -9,6 +9,7 @@ import toast from "react-hot-toast";
 import {
   guardarProducto,
 } from "./services/db";
+import { cargarHogar } from "./services/hogar";
 import { obtenerPeriodoLista } from "./utils/fecha";
 import {
   compararMasRecientes,
@@ -17,11 +18,13 @@ import {
   normalizarItem
 } from "./utils/items";
 import { escribirCategorias, escribirTexto } from "./utils/pdf";
+import { proponerMarcas } from "./utils/marcas";
 import { buscarIgual, buscarSimilar, normalizarNombre } from "./utils/similares";
 
 import CategoryView from "./components/CategoryView";
 import Otros from "./components/Otros";
 import Estadisticas from "./components/Estadisticas";
+import Marcas from "./components/Marcas";
 
 export default function App({ usuario }) {
 
@@ -41,6 +44,8 @@ export default function App({ usuario }) {
   const [password, setPassword] = useState("");
   const [sinPermiso, setSinPermiso] = useState(false);
   const [guardandoProductos, setGuardandoProductos] = useState(false);
+  const [hogar, setHogar] = useState(null);
+  const [marcasSinGuardar, setMarcasSinGuardar] = useState({});
 
 
   // ✅ guardar preferencia dark mode
@@ -84,6 +89,11 @@ useEffect(() => {
   function cerrarSesion() {
     if (confirm("¿Cerrar sesión?")) signOut(auth);
   }
+
+  // ✅ propuesta de marcas y compras anteriores
+  useEffect(() => {
+    cargarHogar().then(setHogar).catch(error => console.error(error));
+  }, []);
 
   // ✅ PRODUCTOS (tiempo real)
 
@@ -319,6 +329,7 @@ Object.entries(historial).forEach(([producto, meses]) => {
       if (!o.nombre?.trim()) return;
 
       const item = normalizarItem({ ...o, nombre: o.nombre.trim() });
+      delete item.sinVincular;
       const existente = buscarIgual(o.nombre, productos);
       const yaElegido = existente && items.find(
         i => normalizarNombre(i.producto) === normalizarNombre(existente.nombre)
@@ -509,6 +520,9 @@ async function guardarProductos() {
         )) continue;
 
         const nuevo = { nombre, categoria: o.categoria };
+        // ✅ lo que ya se compró queda vinculado con sus marcas
+        const propuesta = !o.sinVincular && proponerMarcas(nombre, hogar, catalogo);
+        if (propuesta) nuevo.marcas = propuesta.marcas;
         producto = { ...nuevo, id: await guardarProducto(nuevo) };
         catalogo.push(producto);
       }
@@ -552,7 +566,7 @@ function generarTexto() {
     return {
       flex: "1 1 0",
       minWidth: 0,
-      padding: "8px 4px",
+      padding: "8px 0",
       borderRadius: 12,
       border: "none",
       background: active ? "#4CAF50" : theme.card,
@@ -1017,11 +1031,12 @@ onClick={() => {
 </div>
 
       {/* CATEGORÍAS */}
-      <div style={{ display: "flex", gap: 6, marginBottom: 15, padding: "0 8px" }}>        
+      <div style={{ display: "flex", gap: 4, marginBottom: 15 }}>        
         <button style={btn(categoria==="alimentos")} onClick={()=>setCategoria("alimentos")}>🍎 <br/>Alimentos</button>
         <button style={btn(categoria==="limpieza")} onClick={()=>setCategoria("limpieza")}>🧼<br/>Limpieza</button>
         <button style={btn(categoria==="otros")} onClick={()=>setCategoria("otros")}>➕<br/> Otros</button>
         <button style={btn(categoria==="stats")} onClick={()=>setCategoria("stats")}>📊<br/> Stats</button>
+        <button style={btn(categoria==="marcas")} onClick={()=>setCategoria("marcas")}>🏷️<br/> Marcas</button>
         <button style={btn(categoria==="listas")} onClick={() => setCategoria("listas")}>📁 <br/>Listas</button>
 
       </div>
@@ -1042,11 +1057,22 @@ onClick={() => {
     guardando={guardandoProductos}
     productos={productos}
     usarExistente={usarExistente}
+    hogar={hogar}
+    theme={theme}
     devMode={devMode}
   />
 
 ) : categoria === "stats" ? (
   <Estadisticas stats={stats} productos={productos} />
+
+) : categoria === "marcas" ? (
+  <Marcas
+    productos={productos}
+    hogar={hogar}
+    borradores={marcasSinGuardar}
+    setBorradores={setMarcasSinGuardar}
+    theme={theme}
+  />
 
 ) : categoria === "listas" ? (
 
@@ -1167,7 +1193,8 @@ onClick={() => {
   transform: "translateX(-50%)", 
   width: "calc(100% - 30px)",
   maxWidth: 450,
-   display: "flex",
+  // ✅ acá "Guardar" es la lista del mes: en Marcas confunde
+  display: categoria === "marcas" ? "none" : "flex",
   justifyContent: "space-between",
   gap: 8,
   padding: "6px 8px",
