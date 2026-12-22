@@ -8,6 +8,8 @@ import toast from "react-hot-toast";
 import {
   guardarProducto,
 } from "./services/db";
+import { obtenerPeriodoLista } from "./utils/fecha";
+import { normalizarItem } from "./utils/items";
 
 import CategoryView from "./components/CategoryView";
 import Otros from "./components/Otros";
@@ -16,22 +18,12 @@ import Estadisticas from "./components/Estadisticas";
 export default function App() {
 
   // 🔥 Fecha
-  const hoy = new Date();
-
-  const mesInicial =
-    hoy.getMonth() === 11 ? 1 : hoy.getMonth() + 1;
-
-  const anioInicial =
-    hoy.getMonth() === 11
-      ? hoy.getFullYear() + 1
-      : hoy.getFullYear();
+  const { mes, anio } = obtenerPeriodoLista();
 
   // ✅ ESTADOS
   const [productos, setProductos] = useState([]);
   const [categoria, setCategoria] = useState("alimentos");
   const [datos, setDatos] = useState({});
-  const [mes, setMes] = useState(mesInicial);
-  const [anio, setAnio] = useState(anioInicial);
   const [otros, setOtros] = useState([]);
   const [listas, setListas] = useState([]);
   const [autoSeleccion, setAutoSeleccion] = useState(true);
@@ -127,10 +119,14 @@ useEffect(() => {
 // ✅ LISTAS (tiempo real)
 useEffect(() => {
   const unsubscribe = onSnapshot(collection(db, "listas"), (snapshot) => {
-    const data = snapshot.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data()
-    }));
+    const data = snapshot.docs.map(doc => {
+      const lista = doc.data();
+      return {
+        id: doc.id,
+        ...lista,
+        items: lista.items?.map(normalizarItem)
+      };
+    });
 
     setListas(data);
   });
@@ -197,8 +193,12 @@ function generarTextoLista(items) {
   const limpieza = [];
   const otros = [];
 
+  // ✅ orden alfabético dentro de cada categoría
+  const ordenados = [...items].sort((a, b) =>
+    a.producto.localeCompare(b.producto, "es", { sensitivity: "base" })
+  );
 
-  items.forEach(i => {
+  ordenados.forEach(i => {
     const prod = productos.find(p => p.nombre === i.producto);
 
     
@@ -330,9 +330,12 @@ Object.entries(historial).forEach(([producto, meses]) => {
         comentario: d.comentario || ""
       }));
 
+    // ✅ si el producto ya está seleccionado, no repetirlo
+    const seleccionados = new Set(items.map(i => i.producto.toLowerCase()));
+
     otros.forEach(o => {
-      if (o.nombre) {
-        items.push(o);
+      if (o.nombre && !seleccionados.has(o.nombre.toLowerCase())) {
+        items.push(normalizarItem(o));
       }
     });
 
@@ -712,7 +715,8 @@ function reutilizarLista(lista) {
       nuevosOtros.push({
         nombre: item.producto,
         cantidad: item.cantidad || 1,
-        comentario: item.comentario || ""
+        comentario: item.comentario || "",
+        categoria: item.categoria || "otros"
       });
     }
 
