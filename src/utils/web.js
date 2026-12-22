@@ -3,11 +3,14 @@ import { normalizarNombre } from "./similares";
 // Supermercados con precios web (api/precios-web.js).
 export const CON_WEB = ["carrefour", "masonline", "jumbo"];
 
-// Los que permiten cargar el carrito con un enlace. Jumbo lo tiene desactivado.
+// Los que permiten cargar el carrito con un enlace.
 export const CON_CARRITO = {
   carrefour: "https://www.carrefour.com.ar/checkout/cart/add?sc=1",
   masonline: "https://www.masonline.com.ar/checkout/cart/add?sc=1"
 };
+
+// Jumbo no lo permite: el enlace lleva el pedido y lo carga un favorito (utils/favorito.js).
+export const CON_FAVORITO = { jumbo: "https://www.jumbo.com.ar/#pedido=32" };
 
 const MAX_POR_PEDIDO = 50;
 const MAX_FIAMBRES = 8;
@@ -65,11 +68,18 @@ export function armarCarrito(cadena, compras, web) {
     cantidades.set(dato.sku, { vendedor: dato.vendedor, cantidad: (previa?.cantidad || 0) + c.cantidad });
   });
 
-  const productos = [...cantidades].map(([sku, { vendedor, cantidad }]) =>
-    `sku=${encodeURIComponent(sku)}&qty=${cantidad}&seller=${encodeURIComponent(vendedor)}`
-  );
+  const productos = [...cantidades];
+  const armarEnlace = () => {
+    if (CON_FAVORITO[cadena]) {
+      const [, { vendedor }] = productos[0];
+      return `${CON_FAVORITO[cadena]}/${vendedor}/${productos.map(([sku, p]) => `${sku}:${p.cantidad}`).join(",")}`;
+    }
+    return `${CON_CARRITO[cadena]}&${productos.map(([sku, { vendedor, cantidad }]) =>
+      `sku=${encodeURIComponent(sku)}&qty=${cantidad}&seller=${encodeURIComponent(vendedor)}`
+    ).join("&")}`;
+  };
   return {
-    enlace: productos.length ? `${CON_CARRITO[cadena]}&${productos.join("&")}` : null,
+    enlace: productos.length ? armarEnlace() : null,
     listos: compras.length - faltan.length,
     faltan
   };

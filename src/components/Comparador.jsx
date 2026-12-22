@@ -4,10 +4,11 @@ import ciudades from "../data/ciudades.json";
 import { cargarCatalogo } from "../services/hogar";
 import { leerPreciosWeb, pedirPreciosWeb } from "../services/web";
 import { armarRenglones, comparar, juntarCantidades } from "../utils/comparador";
+import { FAVORITO_JUMBO } from "../utils/favorito";
 import { normalizarItem } from "../utils/items";
 import { describirOpcion } from "../utils/marcas";
 import { SUPERMERCADOS } from "../utils/opciones";
-import { armarCarrito, armarPedidos, CON_BUSCADOR, CON_CARRITO, CON_WEB, enlaceBusqueda } from "../utils/web";
+import { armarCarrito, armarPedidos, CON_BUSCADOR, CON_CARRITO, CON_FAVORITO, CON_WEB, enlaceBusqueda } from "../utils/web";
 
 const POR_MEDIDA = { g: "kilo", ml: "litro", m: "metro", paños: "paño", u: "unidad" };
 
@@ -270,6 +271,61 @@ function Compra({ compra, abierta, abrir, theme, children }) {
 }
 
 // Abre la web del supermercado con los productos cargados: ahí se elige el retiro y se paga.
+// Cómo crear el favorito que carga el carrito. Se hace una sola vez en cada dispositivo.
+function AyudaFavorito({ cadena, theme }) {
+  async function copiar() {
+    try {
+      await navigator.clipboard.writeText(FAVORITO_JUMBO);
+      toast.success("Código copiado");
+    } catch (error) {
+      console.error(error);
+      toast.error("No se pudo copiar el código");
+    }
+  }
+
+  const boton = {
+    display: "inline-block",
+    padding: "8px 10px",
+    borderRadius: 8,
+    border: `1px solid ${theme.subText}`,
+    background: "transparent",
+    color: theme.text,
+    fontSize: 13,
+    textDecoration: "none",
+    cursor: "pointer"
+  };
+
+  return (
+    <details style={{ marginTop: 6, fontSize: 12, lineHeight: 1.4 }}>
+      <summary style={{ cursor: "pointer" }}>Crear el favorito (una sola vez en cada dispositivo)</summary>
+      <p style={{ margin: "6px 0", color: theme.subText }}>
+        <b>En la PC:</b> mostrá la barra de favoritos (Ctrl + Shift + B) y arrastrá este botón hasta ahí:
+      </p>
+      {/* ✅ React no acepta enlaces "javascript:": se agrega a mano, solo para arrastrarlo */}
+      <a
+        ref={enlace => enlace?.setAttribute("href", FAVORITO_JUMBO)}
+        onClick={e => {
+          e.preventDefault();
+          toast("Arrastralo a la barra de favoritos");
+        }}
+        style={{ ...boton, cursor: "grab" }}
+      >
+        Cargar {SUPERMERCADOS[cadena]}
+      </a>
+      <p style={{ margin: "10px 0 0", color: theme.subText }}><b>En el celular:</b></p>
+      <ol style={{ margin: "6px 0", paddingLeft: 18, color: theme.subText }}>
+        <li>Tocá "Copiar código".</li>
+        <li>Guardá cualquier página en los favoritos del navegador.</li>
+        <li>
+          Editá ese favorito: de nombre poné <b>Cargar {SUPERMERCADOS[cadena]}</b> y, en la dirección,
+          borrá todo y pegá el código.
+        </li>
+      </ol>
+      <button onClick={copiar} style={boton}>Copiar código</button>
+    </details>
+  );
+}
+
 function Carrito({ cadena, compras, web, theme }) {
   const { enlace, listos, faltan } = armarCarrito(cadena, compras, web);
   const detalle = { margin: "6px 0 0", fontSize: 12, lineHeight: 1.4, color: theme.subText };
@@ -295,13 +351,24 @@ function Carrito({ cadena, compras, web, theme }) {
       >
         🛒 Armar carrito en {SUPERMERCADOS[cadena]} ({listos} de {compras.length})
       </a>
-      <p style={detalle}>
-        Se abre la web del supermercado: ahí elegís el retiro y pagás. Si ya lo habías armado,
-        vaciá el carrito antes, porque las cantidades se suman.
-      </p>
+      {CON_FAVORITO[cadena] ? (
+        <>
+          <p style={detalle}>
+            Antes, iniciá sesión en su web y elegí la sucursal. Cuando se abra, tocá tu
+            favorito <b>Cargar {SUPERMERCADOS[cadena]}</b>. En el celular, escribí ese nombre en la barra
+            de direcciones y elegilo de la lista.
+          </p>
+          <AyudaFavorito cadena={cadena} theme={theme} />
+        </>
+      ) : (
+        <p style={detalle}>
+          Se abre la web del supermercado: ahí elegís el retiro y pagás. Si ya lo habías armado,
+          vaciá el carrito antes, porque las cantidades se suman.
+        </p>
+      )}
       {faltan.length > 0 && (
         <p style={{ ...detalle, color: theme.text }}>
-          ⚠️ No se {faltan.length === 1 ? "puede" : "pueden"} agregar con el enlace. Buscá a mano:{" "}
+          ⚠️ No se {faltan.length === 1 ? "puede" : "pueden"} agregar así. Buscá a mano:{" "}
           {faltan.map(c => `${c.cantidad} x ${describirOpcion(c.opcion)}`).join("; ")}
         </p>
       )}
@@ -720,7 +787,7 @@ export default function Comparador({
                   )}
                 </Compra>
               ))}
-              {CON_CARRITO[s.cadena] && !consulta.buscando && !consulta.fallaron.includes(s.cadena) && (
+              {(CON_CARRITO[s.cadena] || CON_FAVORITO[s.cadena]) && !consulta.buscando && !consulta.fallaron.includes(s.cadena) && (
                 <Carrito cadena={s.cadena} compras={s.compras} web={consulta.web} theme={theme} />
               )}
               {CON_BUSCADOR[s.cadena] && (
