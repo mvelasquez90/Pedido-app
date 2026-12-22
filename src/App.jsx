@@ -2,7 +2,8 @@ import jsPDF from "jspdf";
 import { FaWhatsapp } from "react-icons/fa";
 import { useEffect, useState } from "react";
 import { collection, addDoc, onSnapshot, deleteDoc, doc} from "firebase/firestore";
-import { db } from "./services/firebase";
+import { signOut } from "firebase/auth";
+import { auth, db } from "./services/firebase";
 import { Toaster } from "react-hot-toast";
 import toast from "react-hot-toast";
 import {
@@ -15,7 +16,7 @@ import CategoryView from "./components/CategoryView";
 import Otros from "./components/Otros";
 import Estadisticas from "./components/Estadisticas";
 
-export default function App() {
+export default function App({ usuario }) {
 
   // 🔥 Fecha
   const { mes, anio } = obtenerPeriodoLista();
@@ -31,6 +32,7 @@ export default function App() {
   const [devMode, setDevMode] = useState(false);
   const [showLogin, setShowLogin] = useState(false);
   const [password, setPassword] = useState("");
+  const [sinPermiso, setSinPermiso] = useState(false);
 
 
   // ✅ guardar preferencia dark mode
@@ -91,6 +93,20 @@ useEffect(() => {
     card: darkMode ? "#1e1e1e" : "#f0f0f0"
   };
 
+  function manejarErrorFirebase(error) {
+    console.error("🔥 ERROR FIREBASE:", error);
+
+    if (error.code === "permission-denied") {
+      setSinPermiso(true);
+    } else {
+      toast.error("No se pudieron cargar los datos", { id: "error-firebase" });
+    }
+  }
+
+  function cerrarSesion() {
+    if (confirm("¿Cerrar sesión?")) signOut(auth);
+  }
+
   // ✅ PRODUCTOS (tiempo real)
 
 useEffect(() => {
@@ -108,7 +124,7 @@ useEffect(() => {
 
     setProductos(data);
   }, (error) => {
-    console.log("🔥 ERROR FIREBASE:", error);
+    manejarErrorFirebase(error);
   });
 
   return () => unsubscribe();
@@ -129,7 +145,7 @@ useEffect(() => {
     });
 
     setListas(data);
-  });
+  }, manejarErrorFirebase);
 
   return () => unsubscribe();
 }, []);
@@ -777,6 +793,36 @@ const faltantes = sugeridos.filter(
   return faltantes;
 }
 
+  if (sinPermiso) {
+    return (
+      <div style={{
+        minHeight: "100vh",
+        padding: 20,
+        boxSizing: "border-box",
+        textAlign: "center",
+        fontFamily: "Arial",
+        background: theme.background,
+        color: theme.text
+      }}>
+        <h2 style={{ color: "inherit" }}>🔒 Cuenta sin acceso</h2>
+        <p>{usuario.email} no está autorizada para usar esta app.</p>
+        <button
+          onClick={() => signOut(auth)}
+          style={{
+            padding: "10px 16px",
+            borderRadius: 8,
+            border: "none",
+            background: "#4CAF50",
+            color: "white",
+            cursor: "pointer"
+          }}
+        >
+          Usar otra cuenta
+        </button>
+      </div>
+    );
+  }
+
   return (
     
 
@@ -850,19 +896,36 @@ onClick={() => {
     🛒 Compras
   </h2>
 
-  {/* DERECHA → DARK MODE */}
-  <button
-    onClick={() => setDarkMode(!darkMode)}
-    style={{
-      background: "none",
-      border: "none",
-      color: theme.text,
-      fontSize: 20,
-      cursor: "pointer"
-    }}
-  >
-    {darkMode ? "☀️" : "🌙"}
-  </button>
+  {/* DERECHA → DARK MODE Y SESIÓN */}
+  <div>
+    <button
+      onClick={() => setDarkMode(!darkMode)}
+      style={{
+        background: "none",
+        border: "none",
+        color: theme.text,
+        fontSize: 20,
+        cursor: "pointer"
+      }}
+    >
+      {darkMode ? "☀️" : "🌙"}
+    </button>
+
+    <button
+      onClick={cerrarSesion}
+      title={`Cerrar sesión (${usuario.email})`}
+      aria-label="Cerrar sesión"
+      style={{
+        background: "none",
+        border: "none",
+        color: theme.text,
+        fontSize: 20,
+        cursor: "pointer"
+      }}
+    >
+      🚪
+    </button>
+  </div>
 
 </div>
 
