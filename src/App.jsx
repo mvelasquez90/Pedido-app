@@ -9,7 +9,7 @@ import toast from "react-hot-toast";
 import {
   guardarProducto,
 } from "./services/db";
-import { cargarHogar } from "./services/hogar";
+import { cargarHogar, subirHogar } from "./services/hogar";
 import { obtenerPeriodoLista } from "./utils/fecha";
 import {
   compararMasRecientes,
@@ -45,6 +45,7 @@ export default function App({ usuario }) {
   const [sinPermiso, setSinPermiso] = useState(false);
   const [guardandoProductos, setGuardandoProductos] = useState(false);
   const [hogar, setHogar] = useState(null);
+  const [hogarPorSubir, setHogarPorSubir] = useState(null);
   const [marcasSinGuardar, setMarcasSinGuardar] = useState({});
 
 
@@ -92,8 +93,26 @@ useEffect(() => {
 
   // ✅ propuesta de marcas y compras anteriores
   useEffect(() => {
-    cargarHogar().then(setHogar).catch(error => console.error(error));
+    cargarHogar().then(({ datos, porSubir }) => {
+      setHogar(datos);
+      setHogarPorSubir(porSubir);
+    }).catch(error => console.error(error));
   }, []);
+
+  async function subirDatosHogar() {
+    if (!confirm("¿Subir la propuesta de marcas y el historial de compras a Firebase? Si ya había una versión, se reemplaza.")) return;
+
+    try {
+      await subirHogar(hogarPorSubir);
+      setHogarPorSubir(null);
+      toast.success("Propuesta e historial subidos");
+    } catch (error) {
+      console.error(error);
+      toast.error(error.code === "permission-denied"
+        ? "Falta agregar el permiso de \"hogar\" en las reglas de Firebase"
+        : "No se pudieron subir los datos");
+    }
+  }
 
   // ✅ PRODUCTOS (tiempo real)
 
@@ -1069,6 +1088,7 @@ onClick={() => {
   <Marcas
     productos={productos}
     hogar={hogar}
+    subirHogar={hogarPorSubir && subirDatosHogar}
     borradores={marcasSinGuardar}
     setBorradores={setMarcasSinGuardar}
     theme={theme}

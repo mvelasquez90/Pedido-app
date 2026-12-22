@@ -71,12 +71,13 @@ function campo(theme) {
 
 function BuscadorMarcas({ nombre, compras, elegidas, agregar, cerrar, theme }) {
   const [texto, setTexto] = useState("");
-  const [catalogo, setCatalogo] = useState(null);
+  // ✅ undefined: cargando; null: no está disponible
+  const [catalogo, setCatalogo] = useState();
 
   useEffect(() => {
     cargarCatalogo().then(setCatalogo).catch(error => {
       console.error(error);
-      setCatalogo([]);
+      setCatalogo(null);
       toast.error("No se pudieron cargar los productos de los supermercados");
     });
   }, []);
@@ -129,7 +130,9 @@ function BuscadorMarcas({ nombre, compras, elegidas, agregar, cerrar, theme }) {
 
           {!catalogo && (
             <div style={{ padding: 8, fontSize: 12, color: theme.subText }}>
-              Buscando en los supermercados...
+              {catalogo === undefined
+                ? "Buscando en los supermercados..."
+                : "Por ahora acá solo se busca en sus compras."}
             </div>
           )}
 
@@ -293,7 +296,7 @@ function Editor({ producto, marcas, estado, compras, cambiar, descartar, guardar
   );
 }
 
-export default function Marcas({ productos, hogar, borradores, setBorradores, theme }) {
+export default function Marcas({ productos, hogar, subirHogar, borradores, setBorradores, theme }) {
   const [busqueda, setBusqueda] = useState("");
   const [filtro, setFiltro] = useState("todos");
   const [abierto, setAbierto] = useState(null);
@@ -372,6 +375,12 @@ export default function Marcas({ productos, hogar, borradores, setBorradores, th
           </button>
         ))}
       </div>
+
+      {subirHogar && (
+        <button onClick={subirHogar} style={botonSimple(theme, { width: "100%", marginBottom: 10 })}>
+          ☁️ Subir propuesta e historial a Firebase
+        </button>
+      )}
 
       {propuestas.length > 0 && (
         <button

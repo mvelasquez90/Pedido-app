@@ -18,7 +18,7 @@ npm run preview   # sirve el build
 npm run lint      # ESLint; ya tiene errores previos: no agregar nuevos
 ```
 
-No hay tests automáticos. Para validar un cambio: build, lint sin errores nuevos y revisión en el navegador.
+La app no tiene tests automáticos; solo los tiene `scripts/precios`. Para validar un cambio: build, lint sin errores nuevos y revisión en el navegador.
 
 ## Arquitectura
 
@@ -32,21 +32,26 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 | `src/components/ProductItem.jsx` | Fila de producto; en modo administrador, editar y borrar |
 | `src/components/Otros.jsx` | Productos escritos a mano; en modo administrador, borrar todo el historial |
 | `src/components/Estadisticas.jsx`, `GraficoEstadisticas.jsx` | Más y menos comprados; gráficos con Recharts |
+| `src/components/Marcas.jsx` | Marcas, tamaños y variedades aceptados por producto |
 | `src/components/SearchBar.jsx` | Campo de búsqueda |
 | `src/services/firebase.js` | Inicializa Firebase y exporta `db` y `auth`; si falta una variable, muestra cuál y corta |
-| `src/services/db.js` | Accesos a Firestore; la app solo usa `guardarProducto` |
+| `src/services/db.js` | Accesos a Firestore; la app solo usa `guardarProducto` y `guardarMarcas` |
+| `src/services/hogar.js` | Propuesta de marcas, historial de compras y catálogo de supermercados |
 | `src/utils/fecha.js` | Mes y año de la lista |
 | `src/utils/items.js` | Normaliza, ordena y formatea los ítems de las listas |
+| `src/utils/marcas.js` | Propone marcas, vincula compras anteriores y busca opciones |
 | `src/utils/pdf.js` | Escribe los PDF, con salto de página |
 | `src/utils/similares.js` | Detecta productos iguales o parecidos |
 | `src/utils/search.js` | Filtro por nombre |
 
 ### Datos en Firestore
 
-- `productos`: `{ nombre, categoria }`, con `categoria` = `alimentos`, `limpieza` u `otros`. La carga inicial (`productos.json`) incluye `activo`, que la app no usa.
+- `productos`: `{ nombre, categoria }`, con `categoria` = `alimentos`, `limpieza` u `otros`, y opcionalmente `marcas`: `[{ variedad, soloOferta, opciones: [{ nombre, ean?, medida? }] }]`. Con `marcas: []`, sirve cualquiera. La carga inicial (`productos.json`) incluye `activo`, que la app no usa.
 - `listas`: `{ mes, anio, fecha, items: [{ producto, cantidad, comentario }] }`. `mes` va de 1 a 12. Los ítems de "Otros" también pueden tener `categoria`.
 
-`productos` y `listas` se leen en tiempo real con `onSnapshot`.
+- `hogar/datos`: `{ generado, propuesta, compras }`, un solo documento con las marcas propuestas y las compras de los últimos 24 meses.
+
+`productos` y `listas` se leen en tiempo real con `onSnapshot`; `hogar/datos`, una vez al abrir.
 
 En `localStorage` se guardan `darkMode` y `autoSel`.
 
@@ -62,6 +67,8 @@ En `localStorage` se guardan `darkMode` y `autoSel`.
 - **Orden:** alfabético en español dentro de cada categoría, en pantalla, WhatsApp y PDF.
 - **`nombre` y `producto`:** el catálogo y "Otros" usan `nombre`; los ítems de una lista usan `producto`. Hay listas viejas guardadas con `nombre`, así que todo ítem leído o guardado pasa por `normalizarItem()`.
 - **Repetidos:** `buscarIgual()` ignora mayúsculas y tildes; `buscarSimilar()` tolera plurales y errores de tipeo. "Pan" y "Pan rallado" son distintos. Lo escrito en "Otros" no cambia la selección hasta tocar "Usar ese" o "Guardar productos".
+- **Marcas:** entre las opciones de una variedad se busca la más barata por kilo, litro o metro. Las variedades no se reemplazan entre sí. La propuesta se guarda recién al tocar "Guardar".
+- **Vínculo:** un producto nuevo de "Otros" se guarda con las marcas de sus compras anteriores, salvo que se toque "No vincular".
 - La autoselección solo borra la selección al apagarla.
 - Las listas se relacionan con el catálogo por nombre, no por ID: renombrar un producto lo separa de su historial.
 
@@ -87,6 +94,13 @@ En `localStorage` se guardan `darkMode` y `autoSel`.
 Las seis variables `VITE_FIREBASE_*` de `.env.example` van en `.env.local` y en Vercel (Production y Preview). Vite las incorpora al compilar: cambiarlas exige un nuevo deploy y sus valores quedan visibles en el navegador. No usar el prefijo `VITE_` para secretos.
 
 `api/search.js` es una función de Vercel que lee `carrefour_full.json` desde la raíz. Para probarla hace falta `vercel dev` o un deploy de Preview.
+
+## Precios oficiales y datos del hogar
+
+- `node scripts/precios/actualizar.js` descarga los precios oficiales (SEPA) de Comodoro Rivadavia y genera `precios/comodoro.json`. Pruebas: `node --test scripts/precios/sepa.test.js`.
+- `/precios/` está en `.gitignore`: `hogar.json` tiene compras privadas y no se sube al repo. `npm run dev` sirve la carpeta; el build no la incluye.
+- Si `precios/hogar.json` difiere de `hogar/datos`, la pestaña Marcas muestra en desarrollo un botón para subirlo. Las reglas tienen que permitir `hogar`; sin ese permiso, la app funciona sin sugerencias.
+- El buscador de supermercados solo funciona en desarrollo.
 
 ## Sin integrar
 
