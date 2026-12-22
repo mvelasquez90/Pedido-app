@@ -295,7 +295,6 @@ function Compra({ compra, sugerida, abierta, abrir, theme, children }) {
   );
 }
 
-// Abre la web del supermercado con los productos cargados: ahí se elige el retiro y se paga.
 // Cómo crear el favorito que carga el carrito. Se hace una sola vez en cada dispositivo.
 function AyudaFavorito({ cadena, theme }) {
   async function copiar() {
@@ -351,19 +350,30 @@ function AyudaFavorito({ cadena, theme }) {
   );
 }
 
+// Abre la web del supermercado con los productos cargados: ahí se elige el retiro y se paga.
+// Con favorito es opcional y va plegado: lo principal es la lista de CompraGuiada.
 function Carrito({ cadena, compras, web, theme }) {
   const { enlace, listos, faltan } = armarCarrito(cadena, compras, web);
   const detalle = { margin: "6px 0 0", fontSize: 12, lineHeight: 1.4, color: theme.subText };
   if (!enlace) return null;
 
+  const conFavorito = Boolean(CON_FAVORITO[cadena]);
+  const Marco = conFavorito ? "details" : "div";
+
   return (
-    <div style={{ marginTop: 6, paddingTop: 10, borderTop: `1px solid ${theme.background}` }}>
+    <Marco style={{ marginTop: 6, paddingTop: 10, borderTop: `1px solid ${theme.background}` }}>
+      {conFavorito && (
+        <summary style={{ fontSize: 13, color: theme.subText, cursor: "pointer" }}>
+          Cargar todo junto (opcional, más cómodo en la PC)
+        </summary>
+      )}
       <a
         href={enlace}
         target="_blank"
         rel="noreferrer"
         style={{
           display: "block",
+          marginTop: conFavorito ? 10 : 0,
           padding: 12,
           borderRadius: 8,
           background: "#1976D2",
@@ -376,7 +386,7 @@ function Carrito({ cadena, compras, web, theme }) {
       >
         🛒 Armar carrito en {SUPERMERCADOS[cadena]} ({listos} de {compras.length})
       </a>
-      {CON_FAVORITO[cadena] ? (
+      {conFavorito ? (
         <>
           <p style={detalle}>
             Antes, iniciá sesión en su web y elegí la sucursal. Cuando se abra, tocá tu
@@ -397,11 +407,11 @@ function Carrito({ cadena, compras, web, theme }) {
           {faltan.map(c => `${c.cantidad} x ${describirOpcion(c.opcion)}`).join("; ")}
         </p>
       )}
-    </div>
+    </Marco>
   );
 }
 
-// Donde no hay carrito automático: abre la búsqueda de cada producto y se va tildando.
+// Donde el carrito no se carga con un enlace: abre la búsqueda de cada producto y se va tildando.
 function CompraGuiada({ cadena, compras, catalogo, agregados, tildar, theme }) {
   const listos = compras.filter(c => agregados[c.clave]).length;
 
@@ -841,9 +851,6 @@ export default function Comparador({
                   )}
                 </Compra>
               ))}
-              {(CON_CARRITO[s.cadena] || CON_FAVORITO[s.cadena]) && !consulta.buscando && !consulta.fallaron.includes(s.cadena) && (
-                <Carrito cadena={s.cadena} compras={s.compras} web={consulta.web} theme={theme} />
-              )}
               {CON_BUSCADOR[s.cadena] && (
                 <CompraGuiada
                   cadena={s.cadena}
@@ -853,6 +860,9 @@ export default function Comparador({
                   tildar={(clave, valor) => ajustar("agregados", clave, valor)}
                   theme={theme}
                 />
+              )}
+              {(CON_CARRITO[s.cadena] || CON_FAVORITO[s.cadena]) && !consulta.buscando && !consulta.fallaron.includes(s.cadena) && (
+                <Carrito cadena={s.cadena} compras={s.compras} web={consulta.web} theme={theme} />
               )}
             </Tarjeta>
           ))}
