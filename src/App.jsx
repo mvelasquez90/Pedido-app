@@ -9,7 +9,7 @@ import toast from "react-hot-toast";
 import {
   guardarProducto,
 } from "./services/db";
-import { cargarHogar, subirHogar } from "./services/hogar";
+import { cargarHogar, escucharOpciones, subirHogar } from "./services/hogar";
 import { obtenerPeriodoLista } from "./utils/fecha";
 import {
   compararMasRecientes,
@@ -19,12 +19,14 @@ import {
 } from "./utils/items";
 import { escribirCategorias, escribirTexto } from "./utils/pdf";
 import { proponerMarcas } from "./utils/marcas";
+import { completarOpciones } from "./utils/opciones";
 import { buscarIgual, buscarSimilar, normalizarNombre } from "./utils/similares";
 
 import CategoryView from "./components/CategoryView";
 import Otros from "./components/Otros";
 import Estadisticas from "./components/Estadisticas";
 import Marcas from "./components/Marcas";
+import Opciones from "./components/Opciones";
 
 export default function App({ usuario }) {
 
@@ -46,6 +48,8 @@ export default function App({ usuario }) {
   const [guardandoProductos, setGuardandoProductos] = useState(false);
   const [hogar, setHogar] = useState(null);
   const [hogarPorSubir, setHogarPorSubir] = useState(null);
+  const [opciones, setOpciones] = useState(null);
+  const [opcionesSinGuardar, setOpcionesSinGuardar] = useState(null);
   const [marcasSinGuardar, setMarcasSinGuardar] = useState({});
 
 
@@ -98,6 +102,9 @@ useEffect(() => {
       setHogarPorSubir(porSubir);
     }).catch(error => console.error(error));
   }, []);
+
+  // ✅ ciudad, supermercados y sucursales, compartidos por el hogar
+  useEffect(() => escucharOpciones(guardadas => setOpciones(completarOpciones(guardadas))), []);
 
   async function subirDatosHogar() {
     if (!confirm("¿Subir la propuesta de marcas y el historial de compras a Firebase? Si ya había una versión, se reemplaza.")) return;
@@ -824,7 +831,8 @@ const faltantes = sugeridos.filter(
   }}
 >
 
-  {/* IZQUIERDA → DEV */}
+  {/* IZQUIERDA → DEV Y OPCIONES */}
+  <div>
   <button
     
 
@@ -847,6 +855,23 @@ onClick={() => {
   >
     🛠️
   </button>
+
+  <button
+    onClick={() => setCategoria(categoria === "opciones" ? "alimentos" : "opciones")}
+    title="Opciones"
+    aria-label="Opciones"
+    style={{
+      background: categoria === "opciones" ? "#4CAF50" : "transparent",
+      border: "none",
+      borderRadius: 8,
+      color: theme.text,
+      fontSize: 18,
+      cursor: "pointer"
+    }}
+  >
+    ⚙️
+  </button>
+  </div>
 
   {/* CENTRO → TÍTULO */}
   <h2
@@ -1094,6 +1119,15 @@ onClick={() => {
     theme={theme}
   />
 
+) : categoria === "opciones" ? (
+  <Opciones
+    opciones={opciones}
+    borrador={opcionesSinGuardar}
+    setBorrador={setOpcionesSinGuardar}
+    volver={() => setCategoria("alimentos")}
+    theme={theme}
+  />
+
 ) : categoria === "listas" ? (
 
   <div>
@@ -1213,8 +1247,8 @@ onClick={() => {
   transform: "translateX(-50%)", 
   width: "calc(100% - 30px)",
   maxWidth: 450,
-  // ✅ acá "Guardar" es la lista del mes: en Marcas confunde
-  display: categoria === "marcas" ? "none" : "flex",
+  // ✅ acá "Guardar" es la lista del mes: en Marcas y Opciones confunde
+  display: ["marcas", "opciones"].includes(categoria) ? "none" : "flex",
   justifyContent: "space-between",
   gap: 8,
   padding: "6px 8px",

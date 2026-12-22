@@ -33,13 +33,15 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 | `src/components/Otros.jsx` | Productos escritos a mano; en modo administrador, borrar todo el historial |
 | `src/components/Estadisticas.jsx`, `GraficoEstadisticas.jsx` | Más y menos comprados; gráficos con Recharts |
 | `src/components/Marcas.jsx` | Marcas, tamaños y variedades aceptados por producto |
+| `src/components/Opciones.jsx` | Ciudad, código postal, supermercados, sucursales y aviso de ahorro |
 | `src/components/SearchBar.jsx` | Campo de búsqueda |
 | `src/services/firebase.js` | Inicializa Firebase y exporta `db` y `auth`; si falta una variable, muestra cuál y corta |
 | `src/services/db.js` | Accesos a Firestore; la app solo usa `guardarProducto` y `guardarMarcas` |
-| `src/services/hogar.js` | Propuesta de marcas, historial de compras y catálogo de supermercados |
+| `src/services/hogar.js` | Propuesta de marcas, historial de compras, opciones y catálogo de supermercados |
 | `src/utils/fecha.js` | Mes y año de la lista |
 | `src/utils/items.js` | Normaliza, ordena y formatea los ítems de las listas |
 | `src/utils/marcas.js` | Propone marcas, vincula compras anteriores y busca opciones |
+| `src/utils/opciones.js` | Valores iniciales y validación de las opciones |
 | `src/utils/pdf.js` | Escribe los PDF, con salto de página |
 | `src/utils/similares.js` | Detecta productos iguales o parecidos |
 | `src/utils/search.js` | Filtro por nombre |
@@ -50,8 +52,9 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 - `listas`: `{ mes, anio, fecha, items: [{ producto, cantidad, comentario }] }`. `mes` va de 1 a 12. Los ítems de "Otros" también pueden tener `categoria`.
 
 - `hogar/datos`: `{ generado, propuesta, compras }`, un solo documento con las marcas propuestas y las compras de los últimos 24 meses.
+- `hogar/opciones`: `{ ciudad, codigoPostal, ahorroMinimo, supermercados: { [cadena]: { uso, sucursales } } }`, con `uso` = `siempre`, `siConviene` o `no`. `sucursales` vacío: se comparan todas.
 
-`productos` y `listas` se leen en tiempo real con `onSnapshot`; `hogar/datos`, una vez al abrir.
+`productos`, `listas` y `hogar/opciones` se leen en tiempo real con `onSnapshot`; `hogar/datos`, una vez al abrir.
 
 En `localStorage` se guardan `darkMode` y `autoSel`.
 
@@ -100,6 +103,7 @@ Las seis variables `VITE_FIREBASE_*` de `.env.example` van en `.env.local` y en 
 - `node scripts/precios/actualizar.js` descarga los precios oficiales (SEPA) de Comodoro Rivadavia y genera `precios/comodoro.json`. Pruebas: `node --test scripts/precios/sepa.test.js`.
 - `/precios/` está en `.gitignore`: `hogar.json` tiene compras privadas y no se sube al repo. `npm run dev` sirve la carpeta; el build no la incluye.
 - Si `precios/hogar.json` difiere de `hogar/datos`, la pestaña Marcas muestra en desarrollo un botón para subirlo. Las reglas tienen que permitir `hogar`; sin ese permiso, la app funciona sin sugerencias.
+- `src/data/ciudades.json` tiene las sucursales de cada ciudad, con los mismos ID que `precios/comodoro.json`. Hoy solo está Comodoro Rivadavia.
 - El buscador de supermercados solo funciona en desarrollo.
 
 ## Sin integrar

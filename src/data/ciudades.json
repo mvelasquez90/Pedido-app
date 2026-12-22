@@ -1,0 +1,123 @@
+[
+  {
+    "id": "comodoro-rivadavia",
+    "nombre": "Comodoro Rivadavia",
+    "codigosPostales": ["9000", "9001", "9003", "9005"],
+    "sucursales": [
+      {
+        "id": "anonima-1-021",
+        "cadena": "anonima",
+        "nombre": "",
+        "direccion": "13 de Diciembre 150"
+      },
+      {
+        "id": "anonima-1-022",
+        "cadena": "anonima",
+        "nombre": "",
+        "direccion": "San Martín 100"
+      },
+      {
+        "id": "anonima-1-023",
+        "cadena": "anonima",
+        "nombre": "Km 3",
+        "direccion": "Francisco de Viedma 23"
+      },
+      {
+        "id": "anonima-1-024",
+        "cadena": "anonima",
+        "nombre": "Autoservicio 1",
+        "direccion": "Alem 962"
+      },
+      {
+        "id": "anonima-1-025",
+        "cadena": "anonima",
+        "nombre": "Autoservicio 2",
+        "direccion": "Atahualpa Yupanqui 400"
+      },
+      {
+        "id": "anonima-1-159",
+        "cadena": "anonima",
+        "nombre": "Barrio 1008",
+        "direccion": "Av. Chile 1625"
+      },
+      {
+        "id": "anonima-1-218",
+        "cadena": "anonima",
+        "nombre": "Km 8",
+        "direccion": "Italo Delloro 1781"
+      },
+      {
+        "id": "masonline-5-1057",
+        "cadena": "masonline",
+        "nombre": "",
+        "direccion": "Av. Chile 350"
+      },
+      {
+        "id": "masonline-5-1093",
+        "cadena": "masonline",
+        "nombre": "Norte",
+        "direccion": "Av. Libertador Gral. San Martín 1585"
+      },
+      {
+        "id": "cooperativa-1-138",
+        "cadena": "cooperativa",
+        "nombre": "Km 8",
+        "direccion": "Av. Alejandro Maiz 649"
+      },
+      {
+        "id": "cooperativa-1-139",
+        "cadena": "cooperativa",
+        "nombre": "Palazzo",
+        "direccion": "Lavalle 1501"
+      },
+      {
+        "id": "cooperativa-1-140",
+        "cadena": "cooperativa",
+        "nombre": "Km 3",
+        "direccion": "Gregorio Mayo 638"
+      },
+      {
+        "id": "cooperativa-1-141",
+        "cadena": "cooperativa",
+        "nombre": "Laprida",
+        "direccion": "Costa Rica 550"
+      },
+      {
+        "id": "cooperativa-1-142",
+        "cadena": "cooperativa",
+        "nombre": "Martín Fierro",
+        "direccion": "Martín Fierro 748"
+      },
+      {
+        "id": "cooperativa-1-143",
+        "cadena": "cooperativa",
+        "nombre": "Abasolo",
+        "direccion": "Huergo 4116"
+      },
+      {
+        "id": "cooperativa-1-145",
+        "cadena": "cooperativa",
+        "nombre": "Kennedy",
+        "direccion": "Av. Kennedy 3099"
+      },
+      {
+        "id": "carrefour-1-128",
+        "cadena": "carrefour",
+        "nombre": "",
+        "direccion": "Pellegrini 851"
+      },
+      {
+        "id": "carrefour-1-292",
+        "cadena": "carrefour",
+        "nombre": "Polonia",
+        "direccion": "Av. Polonia 1340"
+      },
+      {
+        "id": "jumbo-3-5277",
+        "cadena": "jumbo",
+        "nombre": "",
+        "direccion": "Hipólito Yrigoyen"
+      }
+    ]
+  }
+]

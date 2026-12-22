@@ -1,5 +1,6 @@
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, getDoc, onSnapshot, setDoc } from "firebase/firestore";
 import { db } from "./firebase";
+import { SUPERMERCADOS } from "../utils/opciones";
 import { normalizarNombre } from "../utils/similares";
 
 // Archivos que genera la computadora y que Git ignora. Solo los sirve
@@ -12,14 +13,6 @@ async function leerPrivado(archivo) {
   if (!respuesta.headers.get("content-type")?.includes("json")) return null;
   return respuesta.json();
 }
-
-const CADENAS = {
-  anonima: "La Anónima",
-  masonline: "MasOnline",
-  carrefour: "Carrefour",
-  cooperativa: "Cooperativa",
-  jumbo: "Jumbo"
-};
 
 const refHogar = () => doc(db, "hogar", "datos");
 
@@ -50,6 +43,24 @@ export function subirHogar(datos) {
   return setDoc(refHogar(), datos);
 }
 
+const refOpciones = () => doc(db, "hogar", "opciones");
+
+// Llama a `alCambiar` con lo guardado, o con undefined si todavía no hay nada.
+export function escucharOpciones(alCambiar) {
+  return onSnapshot(refOpciones(), documento => {
+    // ✅ sin conexión no se sabe si hay opciones guardadas: se espera
+    if (!documento.exists() && documento.metadata.fromCache) return;
+    alCambiar(documento.data());
+  }, error => {
+    console.error(error);
+    alCambiar(undefined);
+  });
+}
+
+export function guardarOpciones(opciones) {
+  return setDoc(refOpciones(), opciones);
+}
+
 let catalogo;
 
 // Pesa varios MB: se pide recién al buscar una marca. Sin el archivo, da null.
@@ -63,7 +74,7 @@ export function cargarCatalogo() {
       nombre,
       medida,
       texto: ` ${normalizarNombre(`${nombre} ${marca || ""}`)}`,
-      cadenas: [...new Set(Object.keys(precios).map(id => CADENAS[cadenaDe[id]]))]
+      cadenas: [...new Set(Object.keys(precios).map(id => SUPERMERCADOS[cadenaDe[id]]))]
     }));
   }).catch(error => {
     catalogo = undefined;
