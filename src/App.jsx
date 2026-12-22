@@ -100,18 +100,28 @@ useEffect(() => {
   };
 
   // ✅ PRODUCTOS (tiempo real)
+
 useEffect(() => {
   const unsubscribe = onSnapshot(collection(db, "productos"), (snapshot) => {
+
+    console.log("🟢 snapshot recibido");
+    console.log("📦 docs:", snapshot.docs.length);
+
     const data = snapshot.docs.map(doc => ({
       id: doc.id,
       ...doc.data()
     }));
 
+    console.log("📊 data:", data);
+
     setProductos(data);
+  }, (error) => {
+    console.log("🔥 ERROR FIREBASE:", error);
   });
 
   return () => unsubscribe();
 }, []);
+
 
 
 // ✅ LISTAS (tiempo real)
