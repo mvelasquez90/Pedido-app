@@ -1,9 +1,62 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { collection, getDocs, deleteDoc, doc } from "firebase/firestore";
 import { db } from "../services/firebase";
 import toast from "react-hot-toast";
+import { buscarIgual, buscarSimilar } from "../utils/similares";
 
-export default function Otros({ otros, setOtros, guardarProductos, devMode }) {
+const ICONOS = { alimentos: "🍎", limpieza: "🧼" };
+
+function AvisoRepetido({ o, anteriores, productos, usarExistente }) {
+  const igual = buscarIgual(o.nombre, productos);
+  const producto = igual || buscarSimilar(o.nombre, productos);
+  const repetido = !producto && buscarSimilar(o.nombre, anteriores);
+
+  if (!producto && !repetido) return null;
+
+  return (
+    <div style={{
+      display: "flex",
+      alignItems: "center",
+      flexWrap: "wrap",
+      gap: 6,
+      margin: "0 0 10px 26px",
+      fontSize: 12
+    }}>
+      <span>
+        {producto
+          ? `⚠️ ${igual ? "Ya existe" : "Se parece a"} ${ICONOS[producto.categoria] || ""} ${producto.nombre}`
+          : `⚠️ Ya escribiste "${repetido.nombre}" más arriba`}
+      </span>
+
+      {ICONOS[producto?.categoria] && (
+        <button
+          onClick={() => usarExistente(o, producto)}
+          style={{
+            padding: "3px 8px",
+            borderRadius: 6,
+            border: "none",
+            background: "#4CAF50",
+            color: "white",
+            fontSize: 12,
+            cursor: "pointer"
+          }}
+        >
+          Usar ese
+        </button>
+      )}
+    </div>
+  );
+}
+
+export default function Otros({
+  otros,
+  setOtros,
+  guardarProductos,
+  guardando,
+  productos,
+  usarExistente,
+  devMode
+}) {
 
   const [eliminando, setEliminando] = useState(null);
   const [agregadoIndex, setAgregadoIndex] = useState(null);
@@ -67,8 +120,8 @@ async function contarListas() {
 
       {/* LISTA */}
       {otros.map((o, i) => (
+        <Fragment key={i}>
         <div
-          key={i}
           style={{
             display: "flex",
             gap: 6,
@@ -218,6 +271,14 @@ async function contarListas() {
           </select>
 
         </div>
+
+        <AvisoRepetido
+          o={o}
+          anteriores={otros.slice(0, i)}
+          productos={productos}
+          usarExistente={usarExistente}
+        />
+        </Fragment>
       ))}
 
       {/* BOTONES */}
@@ -243,6 +304,7 @@ async function contarListas() {
 
         <button
           onClick={guardarProductos}
+          disabled={guardando}
           style={{
             padding: "8px 16px",
             borderRadius: 10,
@@ -253,7 +315,7 @@ async function contarListas() {
             cursor: "pointer"
           }}
         >
-          ✅ Guardar productos
+          {guardando ? "Guardando..." : "✅ Guardar productos"}
         </button>
         
 

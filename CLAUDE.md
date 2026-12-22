@@ -38,7 +38,9 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 | `src/services/firebase.js` | Inicializa Firebase y exporta `db` y `auth`; si falta una variable, muestra cuál y corta |
 | `src/services/db.js` | Accesos a Firestore; la app solo usa `guardarProducto` |
 | `src/utils/fecha.js` | Mes y año de la lista |
-| `src/utils/items.js` | Normaliza los ítems de las listas |
+| `src/utils/items.js` | Normaliza, ordena y formatea los ítems de las listas |
+| `src/utils/pdf.js` | Escribe los PDF, con salto de página |
+| `src/utils/similares.js` | Detecta productos iguales o parecidos |
 | `src/utils/search.js` | Filtro por nombre |
 
 ### Datos en Firestore
@@ -61,6 +63,8 @@ En `localStorage` se guardan `darkMode` y `autoSel`.
 - **Autoselección:** marca los productos comprados en 2 o más meses consecutivos, si todavía no hay nada seleccionado.
 - **Orden:** alfabético en español dentro de cada categoría, en pantalla, WhatsApp y PDF.
 - **`nombre` y `producto`:** el catálogo y "Otros" usan `nombre`; los ítems de una lista usan `producto`. Hay listas viejas guardadas con `nombre`, así que todo ítem leído o guardado pasa por `normalizarItem()`.
+- **Repetidos:** `buscarIgual()` ignora mayúsculas y tildes; `buscarSimilar()` tolera plurales y errores de tipeo. "Pan" y "Pan rallado" son distintos. Lo escrito en "Otros" no cambia la selección hasta tocar "Usar ese" o "Guardar productos".
+- La autoselección solo borra la selección al apagarla.
 - Las listas se relacionan con el catálogo por nombre, no por ID: renombrar un producto lo separa de su historial.
 
 ## Convenciones
@@ -94,6 +98,3 @@ Las seis variables `VITE_FIREBASE_*` de `.env.example` van en `.env.local` y en 
 ## Problemas conocidos
 
 - El modo administrador usa un código visible en el navegador: es comodidad, no seguridad.
-- `guardarProductos` usa `p.id`, que no existe en los productos de "Otros".
-- Al escribir en "Otros", un nombre intermedio que coincide con el catálogo queda seleccionado ("Pan" al escribir "Pan rallado").
-- Los PDF no agregan páginas: las listas largas se cortan.

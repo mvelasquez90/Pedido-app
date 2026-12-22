@@ -15,7 +15,8 @@ export async function guardarLista(lista) {
 }
 
 export async function guardarProducto(producto) {
-  await addDoc(collection(db, "productos"), producto);
+  const ref = await addDoc(collection(db, "productos"), producto);
+  return ref.id;
 }
 
 export async function getListas() {

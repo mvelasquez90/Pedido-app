@@ -22,3 +22,8 @@ function milisegundos(fecha) {
 export function compararMasRecientes(a, b) {
   return milisegundos(b.fecha) - milisegundos(a.fecha);
 }
+
+export function formatearItem({ producto, cantidad, comentario }) {
+  const linea = `- ${producto} x${cantidad}`;
+  return comentario?.trim() ? `${linea} (${comentario})` : linea;
+}

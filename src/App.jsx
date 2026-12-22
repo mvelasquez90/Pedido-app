@@ -13,8 +13,11 @@ import { obtenerPeriodoLista } from "./utils/fecha";
 import {
   compararMasRecientes,
   compararPorProducto,
+  formatearItem,
   normalizarItem
 } from "./utils/items";
+import { escribirCategorias, escribirTexto } from "./utils/pdf";
+import { buscarIgual, buscarSimilar, normalizarNombre } from "./utils/similares";
 
 import CategoryView from "./components/CategoryView";
 import Otros from "./components/Otros";
@@ -37,6 +40,7 @@ export default function App({ usuario }) {
   const [showLogin, setShowLogin] = useState(false);
   const [password, setPassword] = useState("");
   const [sinPermiso, setSinPermiso] = useState(false);
+  const [guardandoProductos, setGuardandoProductos] = useState(false);
 
 
   // ✅ guardar preferencia dark mode
@@ -58,36 +62,6 @@ useEffect(() => {
 useEffect(() => {
   localStorage.setItem("autoSel", autoSeleccion);
 }, [autoSeleccion]);
-useEffect(() => {
-  if (!otros.length) return;
-
-  setDatos(prev => {
-    const nuevo = { ...prev };
-
-    otros.forEach(o => {
-      if (!o.nombre) return;
-
-      const prodExistente = productos.find(
-        p => p.nombre.toLowerCase() === o.nombre.toLowerCase()
-      );
-
-      if (prodExistente) {
-        // ✅ ya existe → asignar al ID correcto
-        nuevo[prodExistente.id] = {
-          producto: o.nombre,
-          checked: true,
-          cantidad: o.cantidad || 1,
-          comentario: o.comentario || ""
-        };
-      }
-    });
-
-    return nuevo;
-  });
-
-}, [otros, productos]);
-``
-
 
   // ✅ TEMA
   const theme = {
@@ -160,11 +134,7 @@ useEffect(() => {
 
 useEffect(() => {
 
-  // ✅ si está desactivado → limpiar todo
-  if (!autoSeleccion) {
-    setDatos({});
-    return;
-  }
+  if (!autoSeleccion) return;
 
   // ✅ esperar datos de firebase
   if (!listas.length || !productos.length) return;
@@ -220,10 +190,7 @@ function generarTextoLista(items) {
     const prod = productos.find(p => p.nombre === i.producto);
 
     
-const linea = i.comentario && i.comentario.trim() !== ""
-  ? `- ${i.producto} x${i.cantidad} (${i.comentario})`
-  : `- ${i.producto} x${i.cantidad}`;
-
+const linea = formatearItem(i);
 
     if (prod?.categoria === "alimentos") {
       alimentos.push(linea);
@@ -348,22 +315,44 @@ Object.entries(historial).forEach(([producto, meses]) => {
         comentario: d.comentario || ""
       }));
 
-    // ✅ si el producto ya está seleccionado, no repetirlo
-    const seleccionados = new Set(items.map(i => i.producto.toLowerCase()));
-
     otros.forEach(o => {
-      if (o.nombre && !seleccionados.has(o.nombre.toLowerCase())) {
-        items.push(normalizarItem(o));
+      if (!o.nombre?.trim()) return;
+
+      const item = normalizarItem({ ...o, nombre: o.nombre.trim() });
+      const existente = buscarIgual(o.nombre, productos);
+      const yaElegido = existente && items.find(
+        i => normalizarNombre(i.producto) === normalizarNombre(existente.nombre)
+      );
+
+      // ✅ si ya está seleccionado, no repetirlo: vale lo escrito en "Otros"
+      if (yaElegido) {
+        yaElegido.cantidad = item.cantidad;
+        yaElegido.comentario = item.comentario || yaElegido.comentario;
+      } else {
+        items.push({ ...item, producto: existente?.nombre || item.producto });
       }
     });
 
     return items;
   }
 
-  function obtenerOtrosNuevos() {
-    return otros.filter(o =>
-      o.nombre && !productos.find(p => p.nombre === o.nombre)
-    );
+  function seleccionarProducto(producto, o) {
+    setDatos(prev => ({
+      ...prev,
+      [producto.id]: {
+        producto: producto.nombre,
+        checked: true,
+        cantidad: o.cantidad || 1,
+        comentario: o.comentario || prev[producto.id]?.comentario || ""
+      }
+    }));
+  }
+
+  // ✅ reemplaza lo escrito en "Otros" por el producto del catálogo
+  function usarExistente(o, producto) {
+    seleccionarProducto(producto, o);
+    setOtros(prev => prev.filter(x => x !== o));
+    toast.success(`${producto.nombre} seleccionado`);
   }
 
 
@@ -494,38 +483,49 @@ async function eliminarLista(id) {
 
 
 async function guardarProductos() {
-  const nuevos = obtenerOtrosNuevos();
+  const aGuardar = otros.filter(
+    o => o.nombre?.trim() && (o.categoria || "otros") !== "otros"
+  );
 
-  for (const p of nuevos) {
-    if (p.categoria !== "otros") {
-
-      
-if (!productos.find(
-  prod => prod.nombre.toLowerCase() === p.nombre.toLowerCase()
-)){
-
-        await guardarProducto({
-          nombre: p.nombre,
-          categoria: p.categoria
-        });
-      }
-
-      setDatos(prev => ({
-        ...prev,
-        
-        [p.id]: {
-          producto: p.nombre,
-          checked: true,
-          cantidad: p.cantidad || 1,
-          comentario: p.comentario || ""
-        }
-      }));
-    }
+  if (!aGuardar.length) {
+    toast("Escribí un producto y elegí 🍎 o 🧼 para guardarlo");
+    return;
   }
 
-  setOtros(prev => prev.filter(o => o.categoria === "otros"));
+  const catalogo = [...productos];
+  const listos = new Set();
+  setGuardandoProductos(true);
 
-  alert("✅ Productos guardados");
+  try {
+    for (const o of aGuardar) {
+      const nombre = o.nombre.trim();
+      let producto = buscarIgual(nombre, catalogo);
+
+      if (!producto) {
+        const similar = buscarSimilar(nombre, catalogo);
+
+        if (similar && !confirm(
+          `"${nombre}" se parece a "${similar.nombre}", que ya existe. ¿Agregarlo igual como producto nuevo?`
+        )) continue;
+
+        const nuevo = { nombre, categoria: o.categoria };
+        producto = { ...nuevo, id: await guardarProducto(nuevo) };
+        catalogo.push(producto);
+      }
+
+      seleccionarProducto(producto, o);
+      listos.add(o);
+    }
+
+    if (listos.size) toast.success("✅ Productos guardados");
+  } catch (error) {
+    console.error(error);
+    toast.error("No se pudieron guardar todos los productos");
+  } finally {
+    // ✅ los que no se guardaron quedan para revisar
+    setOtros(prev => prev.filter(o => !listos.has(o)));
+    setGuardandoProductos(false);
+  }
 }
 
 
@@ -542,7 +542,7 @@ function generarTexto() {
 
   function generarPDF() {
     const doc = new jsPDF();
-    doc.text(generarTexto(), 10, 10);
+    escribirTexto(doc, generarTexto());
     doc.save("lista.pdf");
   }
 
@@ -611,80 +611,13 @@ const texto = generarTextoLista(itemsNormalizados);
 function generarPDFLista(lista) {
   const doc = new jsPDF();
 
-  const marginX = 10;
-  const marginY = 10;
-  const lineHeight = 6;
+  const { alimentos, limpieza, otros } = agruparItemsPDF(lista.items);
 
-  const colWidth = 90;
-
-  let y = marginY;
-
-  
-const itemsNormalizados = lista.items.map(i => ({
-  producto: i.producto,
-  cantidad: i.cantidad || 1,
-  comentario: i.comentario || ""
-}));
-
-const { alimentos, limpieza, otros } = agruparItemsPDF(itemsNormalizados);
-
-
- function renderCategoria(titulo, items) {
-  if (!items.length) return;
-   items.sort((a, b) => 
-    a.producto.localeCompare(b.producto, 'es', { sensitivity: 'base' })
-  );
-
-
-  const mitad = Math.ceil(items.length / 2);
-
-  const col1 = items.slice(0, mitad);
-  const col2 = items.slice(mitad);
-
-  const x1 = marginX;
-  const x2 = marginX + colWidth;
-
-  // ✅ título
-  doc.setFont("helvetica", "bold");
-  doc.text(titulo, x1, y);
-  y += lineHeight;
-
-  doc.setFont("helvetica", "normal");
-
-  let y1 = y;
-  let y2 = y;
-
-  col1.forEach(i => {
-    
-const linea =
-  i.comentario && i.comentario.trim() !== ""
-    ? `- ${i.producto} x${i.cantidad} (${i.comentario})`
-    : `- ${i.producto} x${i.cantidad}`;
-
-doc.text(linea, x1, y1);
-
-    y1 += lineHeight;
-  });
-
-  col2.forEach(i => {
-    
-const linea =
-  i.comentario && i.comentario.trim() !== ""
-    ? `- ${i.producto} x${i.cantidad} (${i.comentario})`
-    : `- ${i.producto} x${i.cantidad}`;
-
-doc.text(linea, x2, y2);
-
-    y2 += lineHeight;
-  });
-
-  // ✅ avanzar al final más bajo de ambas columnas
-  y = Math.max(y1, y2) + lineHeight * 2;
-}
-
-  renderCategoria("Alimentos:", alimentos);
-  renderCategoria("Limpieza:", limpieza);
-  renderCategoria("Otros:", otros);
+  escribirCategorias(doc, [
+    { titulo: "Alimentos:", items: alimentos },
+    { titulo: "Limpieza:", items: limpieza },
+    { titulo: "Otros:", items: otros }
+  ]);
 
   doc.save(`lista-${lista.mes}-${lista.anio}.pdf`);
 }
@@ -781,14 +714,12 @@ function obtenerFaltantesFrecuentes() {
   );
 
   // productos que el usuario ya seleccionó
-  const seleccionados = Object.values(datos)
-    .filter(d => d?.checked)
-    .map(d => d.producto.toLowerCase());
+  const seleccionados = generarLista().map(i => normalizarNombre(i.producto));
 
   // filtrar los que faltan
   
 const faltantes = sugeridos.filter(
-  p => !seleccionados.includes(p.nombre.toLowerCase())
+  p => !seleccionados.includes(normalizarNombre(p.nombre))
 );
 
 
@@ -1050,7 +981,11 @@ onClick={() => {
     <input
       type="checkbox"
       checked={autoSeleccion}
-      onChange={() => setAutoSeleccion(!autoSeleccion)}
+      onChange={() => {
+        // ✅ al desactivarla → limpiar la selección
+        if (autoSeleccion) setDatos({});
+        setAutoSeleccion(!autoSeleccion);
+      }}
       style={{ opacity: 0, width: 0, height: 0 }}
     />
 
@@ -1104,6 +1039,9 @@ onClick={() => {
     otros={otros}
     setOtros={setOtros}
     guardarProductos={guardarProductos}
+    guardando={guardandoProductos}
+    productos={productos}
+    usarExistente={usarExistente}
     devMode={devMode}
   />
 
