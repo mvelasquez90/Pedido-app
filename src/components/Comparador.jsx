@@ -1,30 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import ciudades from "../data/ciudades.json";
 import { cargarCatalogo } from "../services/hogar";
 import { leerPreciosWeb, pedirPreciosWeb } from "../services/web";
 import { armarRenglones, comparar, juntarCantidades } from "../utils/comparador";
 import { FAVORITO_JUMBO } from "../utils/favorito";
+import { describirSucursal, fechaCorta, pesos, POR_MEDIDA, porMedida } from "../utils/formato";
 import { normalizarItem } from "../utils/items";
 import { describirOpcion } from "../utils/marcas";
 import { SUPERMERCADOS } from "../utils/opciones";
+import BuscarPrecio from "./BuscarPrecio";
 import PromosBancarias from "./PromosBancarias";
 import { armarCarrito, armarPedidos, CON_BUSCADOR, CON_CARRITO, CON_FAVORITO, CON_WEB, enlaceBusqueda } from "../utils/web";
-
-const POR_MEDIDA = { g: "kilo", ml: "litro", m: "metro", paños: "paño", u: "unidad" };
-
-function pesos(valor) {
-  return `$${Math.round(valor).toLocaleString("es-AR")}`;
-}
-
-function fechaCorta(iso) {
-  const [anio, mes, dia] = iso.split("-");
-  return `${dia}/${mes}/${anio}`;
-}
-
-function porMedida({ valor, unidad }) {
-  return `${pesos(valor)} por ${POR_MEDIDA[unidad]}`;
-}
 
 function nombreRenglon({ producto, variedad }) {
   return variedad ? `${producto} ${variedad}` : producto;
@@ -39,12 +25,6 @@ function resumir(nombres) {
 // "Carrefour, MasOnline y Jumbo"
 function enumerar(cadenas) {
   return new Intl.ListFormat("es").format(cadenas.map(c => SUPERMERCADOS[c]));
-}
-
-function describirSucursal(id) {
-  const sucursal = ciudades.flatMap(c => c.sucursales).find(s => s.id === id);
-  if (!sucursal) return "";
-  return sucursal.nombre ? `${sucursal.direccion} (${sucursal.nombre})` : sucursal.direccion;
 }
 
 function armarTexto({ supermercados, soloAfuera, sinPrecio, agotados, total }, sinMarcas, fecha) {
@@ -706,6 +686,17 @@ export default function Comparador({
   return (
     <div>
       <h2 style={{ margin: "0 0 8px", fontSize: 18, color: "inherit" }}>COMPARAR PRECIOS</h2>
+
+      <details style={{ marginBottom: 10 }}>
+        <summary style={{ padding: "8px 0", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
+          🔎 Buscar dónde está más barato un producto
+        </summary>
+        {catalogo && opciones ? (
+          <BuscarPrecio catalogo={catalogo} opciones={opciones} theme={theme} />
+        ) : (
+          <p style={texto}>{fallo ? "No se pudieron cargar los precios." : "Cargando precios..."}</p>
+        )}
+      </details>
 
       <select
         value={guardada ? elegida : "actual"}

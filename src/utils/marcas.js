@@ -66,12 +66,12 @@ export function limpiarMarcas(marcas = []) {
     .filter(m => m.opciones.length);
 }
 
-function separarPalabras(texto) {
+export function separarPalabras(texto) {
   return normalizarNombre(texto).split(" ").filter(p => p && !PALABRAS_VACIAS.has(p));
 }
 
 // "galletita" encuentra "galletitas", y al revés.
-function raiz(palabra) {
+export function raiz(palabra) {
   return palabra.length > 3 ? palabra.replace(/s$/, "") : palabra;
 }
 

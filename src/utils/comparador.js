@@ -449,22 +449,23 @@ function buscarMejorReparto({ renglones, ofertas, costos, minimos, cadenas, opci
   return mejor;
 }
 
-// `forzados`: { [cadena]: true para ir igual, false para no ir }.
-// `fijada`, en un renglón: { cadena, ean, opcion } elegidos a mano; se respetan aunque haya algo más barato.
-// `web`: precios de la web de cada supermercado, por `claveWeb()`. Lo que no esté disponible ahí no se ofrece.
-export function comparar({ renglones: todos, catalogo: oficial, web = {}, opciones, forzados: pedidos = {}, hoy }) {
-  const cadenaDe = id => oficial.sucursales.find(s => s.id === id).cadena;
+// El catálogo oficial, más lo que se sabe de la web de cada supermercado.
+function sumarWeb(oficial, web, opciones) {
+  const cadenas = new Map(oficial.sucursales.map(s => [s.id, s.cadena]));
   const dudosas = buscarWebsDudosas(web);
-  const catalogo = {
+  return {
     ...oficial,
-    esSocio: sucursal => Boolean(opciones.supermercados[cadenaDe(sucursal)].socio),
+    esSocio: sucursal => Boolean(opciones.supermercados[cadenas.get(sucursal)].socio),
     webDe: (sucursal, ean, cantidad) => {
-      const cadena = cadenaDe(sucursal);
+      const cadena = cadenas.get(sucursal);
       return dudosas.includes(cadena) ? undefined : web[claveWeb(cadena, ean, cantidad)];
     }
   };
+}
 
-  const enUso = Object.entries(opciones.supermercados)
+// Supermercados que se usan, con las sucursales elegidas.
+function buscarEnUso(opciones, catalogo) {
+  return Object.entries(opciones.supermercados)
     .filter(([, s]) => s.uso !== "no")
     .map(([cadena, s]) => {
       const propias = catalogo.sucursales.filter(x => x.cadena === cadena).map(x => x.id);
@@ -472,6 +473,42 @@ export function comparar({ renglones: todos, catalogo: oficial, web = {}, opcion
       return { cadena, sucursales: elegidas.length ? elegidas : propias };
     })
     .filter(c => c.sucursales.length);
+}
+
+// Para buscar un producto suelto: devuelve una función que da el precio de una unidad en
+// cada supermercado, del más barato al más caro, y dónde no está disponible.
+export function preciosPorSupermercado({ catalogo: oficial, web = {}, opciones, hoy }) {
+  const catalogo = sumarWeb(oficial, web, opciones);
+  const enUso = buscarEnUso(opciones, catalogo);
+
+  return producto => {
+    const precios = [];
+    const agotados = [];
+    enUso.forEach(({ cadena, sucursales }) => {
+      const halladas = sucursales.flatMap(id =>
+        buscarOfrecidas({ opciones: [producto] }, 1, id, catalogo, hoy).map(o => ({ ...o, cadena, sucursal: id }))
+      ).sort((a, b) => a.total - b.total);
+      if (halladas.length) {
+        precios.push({
+          ...halladas[0],
+          precioPorMedida: precioPorMedida(halladas[0], 1),
+          varia: halladas.some(o => o.total !== halladas[0].total)
+        });
+      } else if (sucursales.some(id => catalogo.precioEn(producto, id))) {
+        agotados.push(cadena);
+      }
+    });
+    return { precios: precios.sort((a, b) => a.total - b.total), agotados };
+  };
+}
+
+// `forzados`: { [cadena]: true para ir igual, false para no ir }.
+// `fijada`, en un renglón: { cadena, ean, opcion } elegidos a mano; se respetan aunque haya algo más barato.
+// `web`: precios de la web de cada supermercado, por `claveWeb()`. Lo que no esté disponible ahí no se ofrece.
+export function comparar({ renglones: todos, catalogo: oficial, web = {}, opciones, forzados: pedidos = {}, hoy }) {
+  const cadenaDe = id => oficial.sucursales.find(s => s.id === id).cadena;
+  const catalogo = sumarWeb(oficial, web, opciones);
+  const enUso = buscarEnUso(opciones, catalogo);
   const cadenas = enUso.filter(c => pedidos[c.cadena] !== false);
   const sucursales = cadenas.flatMap(c => c.sucursales);
 

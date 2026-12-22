@@ -1,0 +1,65 @@
+import { preciosPorSupermercado } from "./comparador";
+import { raiz, separarPalabras } from "./marcas";
+import { normalizarNombre } from "./similares";
+
+const MINIMO_LETRAS = 3;
+
+export function sePuedeBuscar(texto) {
+  return normalizarNombre(texto).length >= MINIMO_LETRAS && separarPalabras(texto).length > 0;
+}
+
+// Productos que tienen todas las palabras escritas.
+function buscarEnCatalogo(texto, catalogo) {
+  const palabras = separarPalabras(texto).map(raiz);
+  return catalogo.productos.filter(p => {
+    const junto = p.texto.replaceAll(" ", "");
+    return palabras.every(b =>
+      p.texto.includes(` ${b}`)
+      // ✅ "mccain" también es "MC CAIN"
+      || (b.length > 4 && junto.includes(b))
+    );
+  });
+}
+
+// Del más barato al más caro por kilo, litro o metro. Lo que se mide distinto que lo
+// más vendido no se puede comparar así, y va después.
+export function ordenarPorPrecio(resultados) {
+  // ✅ pesa más lo que está en más supermercados: con "leche", la común y no la de polvo
+  const cantidades = {};
+  const hayEmpieza = resultados.some(r => r.empieza);
+  const unidadDe = r => r.precios[0]?.precioPorMedida?.unidad;
+  resultados.filter(r => r.empieza || !hayEmpieza).forEach(r => {
+    if (unidadDe(r)) cantidades[unidadDe(r)] = (cantidades[unidadDe(r)] || 0) + r.precios.length;
+  });
+  const principal = Object.keys(cantidades).sort((a, b) => cantidades[b] - cantidades[a])[0];
+  const grupo = r => {
+    if (!r.precios.length) return 3;
+    if (!principal || unidadDe(r) !== principal) return 2;
+    return 1;
+  };
+
+  return [...resultados].sort((a, b) =>
+    b.empieza - a.empieza
+    || grupo(a) - grupo(b)
+    || (grupo(a) === 1
+      ? a.precios[0].precioPorMedida.valor - b.precios[0].precioPorMedida.valor
+      : (a.precios[0]?.total || 0) - (b.precios[0]?.total || 0))
+  );
+}
+
+// Lo encontrado, con su precio en cada supermercado que se usa.
+export function buscarPrecios(texto, { catalogo, web, opciones, hoy }) {
+  if (!sePuedeBuscar(texto)) return [];
+
+  const palabras = separarPalabras(texto).map(raiz);
+  const halladas = buscarEnCatalogo(texto, catalogo);
+  const consultar = preciosPorSupermercado({ catalogo, web, opciones, hoy });
+  return ordenarPorPrecio(halladas
+    .map(producto => ({
+      producto,
+      // ✅ con "leche", primero las leches y después el dulce de leche
+      empieza: palabras.length === 1 && raiz(separarPalabras(producto.nombre)[0] || "") === palabras[0],
+      ...consultar(producto)
+    }))
+    .filter(r => r.precios.length || r.agotados.length));
+}
