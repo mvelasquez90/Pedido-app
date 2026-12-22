@@ -1,0 +1,67 @@
+// node --test scripts/precios/sepa.test.js
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { armarCatalogo, CADENAS, elegirMedida, leerPromo, medidaDeFila, medidaDeTexto } from "./sepa.js";
+
+const fila = (cantidad, unidad, cantidadRef = "", unidadRef = "") => ({
+  productos_cantidad_presentacion: cantidad,
+  productos_unidad_medida_presentacion: unidad,
+  productos_cantidad_referencia: cantidadRef,
+  productos_unidad_medida_referencia: unidadRef
+});
+
+test("tamaño según cómo lo informa cada cadena", () => {
+  assert.deepEqual(medidaDeFila(fila("0.46", "KG"), "masonline"), { valor: 460, unidad: "g" });
+  assert.deepEqual(medidaDeFila(fila("1", "UNI", "1500", "CM3"), "carrefour"), { valor: 1500, unidad: "ml" });
+  assert.deepEqual(medidaDeFila(fila(".46", "gr."), "jumbo"), { valor: 460, unidad: "g" });
+  assert.deepEqual(medidaDeFila(fila("1.50", "lt."), "jumbo"), { valor: 1500, unidad: "ml" });
+  assert.equal(medidaDeFila(fila("1", "EA"), "masonline"), null);
+});
+
+test("tamaño escrito en el nombre", () => {
+  assert.deepEqual(medidaDeTexto("CANUELAS ACEITE DE GIRASOL 1.5L"), { valor: 1500, unidad: "ml" });
+  assert.deepEqual(medidaDeTexto("Salchichas x12 460 gr E/V-460-gr."), { valor: 460, unidad: "g" });
+  assert.equal(medidaDeTexto("SALCH X12 VIENISSIMA"), null);
+});
+
+test("gana el tamaño en el que más fuentes coinciden", () => {
+  const g = valor => ({ valor, unidad: "g" });
+  assert.deepEqual(elegirMedida([g(500), g(1), g(500)]), { ...g(500), dudosa: false });
+  assert.equal(elegirMedida([g(500), g(900)]).dudosa, true);
+  assert.equal(elegirMedida([null]), null);
+});
+
+test("promociones con vigencia y cantidad mínima", () => {
+  const p = leerPromo("5000", "Llevando 2 unidades - Vigencia: Desde el 17/12/2026 Hasta el 31/12/2026", 8000);
+  assert.deepEqual([p.precio, p.desde, p.hasta, p.minimo], [5000, "2026-12-17", "2026-12-31", 2]);
+  assert.equal(leerPromo("10", "Vigente hasta el 2027-01-05 hasta agotar Stock", 20).hasta, "2027-01-05");
+  assert.equal(leerPromo("", "", 8000), null);
+  assert.equal(leerPromo("9000", "x", 8000), null);
+});
+
+test("une el mismo código entre cadenas", () => {
+  const comercio = (id, nombre, marca, lista) => ({
+    cadena: CADENAS.find(c => c.id === id),
+    sucursales: [{ id: `${id}-1`, cadena: id, nombre: "", direccion: "" }],
+    filas: [{ sucursal: `${id}-1`, ean: "7790000000001", nombre, marca, medida: null, lista, promos: [] }]
+  });
+  const { productos } = armarCatalogo([
+    comercio("masonline", "YERBA 500G", "MARCA", 100),
+    comercio("anonima", "Yerba, 500 gr", "SIN MARCA", 90)
+  ]);
+  assert.equal(productos.length, 1);
+  assert.equal(productos[0].nombre, "Yerba, 500 gr");
+  assert.equal(productos[0].marca, "MARCA");
+  assert.deepEqual(productos[0].medida, [500, "g"]);
+  assert.equal(productos[0].precioDudoso, undefined);
+  assert.deepEqual(productos[0].precios, { "anonima-1": [90], "masonline-1": [100] });
+});
+
+test("marca precios muy distintos entre cadenas", () => {
+  const con = (id, lista) => ({
+    cadena: CADENAS.find(c => c.id === id),
+    sucursales: [],
+    filas: [{ sucursal: id, ean: "7790000000002", nombre: "Ricota", marca: "", medida: null, lista, promos: [] }]
+  });
+  assert.equal(armarCatalogo([con("anonima", 5950), con("masonline", 462)]).productos[0].precioDudoso, true);
+});

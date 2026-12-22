@@ -29,3 +29,6 @@ dist-ssr
 !.env.example
 *serviceAccount*.json
 *firebase-adminsdk*.json
+
+# Precios generados por scripts/precios
+/precios/
