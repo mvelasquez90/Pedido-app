@@ -17,6 +17,9 @@ const OPCIONES_INICIALES = {
   ciudad: "comodoro-rivadavia",
   codigoPostal: "9000",
   ahorroMinimo: 5,
+  minimoPedido: 30000,
+  ahorroExtra: 10000,
+  diferenciaExcepcion: 15,
   supermercados: {
     anonima: { uso: "siempre", sucursales: [] },
     masonline: { uso: "siempre", sucursales: [] },
@@ -44,9 +47,12 @@ export function revisarCodigoPostal(codigo, ciudad) {
 }
 
 // Devuelve el primer problema para mostrar, o null si se puede guardar.
-export function revisarOpciones({ codigoPostal, ahorroMinimo, supermercados }, ciudad) {
+export function revisarOpciones(opciones, ciudad) {
+  const { codigoPostal, ahorroMinimo, minimoPedido, ahorroExtra, diferenciaExcepcion, supermercados } = opciones;
   if (revisarCodigoPostal(codigoPostal, ciudad)) return "Revisá el código postal";
   if (!(ahorroMinimo >= 1 && ahorroMinimo <= 90)) return "El ahorro tiene que estar entre 1 y 90 %";
+  if (!(diferenciaExcepcion >= 1 && diferenciaExcepcion <= 90)) return "La diferencia tiene que estar entre 1 y 90 %";
+  if ([minimoPedido, ahorroExtra].some(n => typeof n !== "number" || n < 0)) return "Revisá los montos en pesos";
   if (Object.values(supermercados).every(s => s.uso === "no")) return "Elegí al menos un supermercado";
   return null;
 }

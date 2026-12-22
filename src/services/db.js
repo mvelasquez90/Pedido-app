@@ -1,5 +1,7 @@
 import { db } from "./firebase";
-import { collection, getDocs, addDoc, doc, writeBatch } from "firebase/firestore";
+import { collection, getDocs, addDoc, doc, runTransaction, writeBatch } from "firebase/firestore";
+import { aplicarCantidades } from "../utils/comparador";
+import { normalizarItem } from "../utils/items";
 
 export async function getProductos() {
   const snap = await getDocs(collection(db, "productos"));
@@ -24,6 +26,17 @@ export async function guardarMarcas(cambios) {
   const lote = writeBatch(db);
   cambios.forEach(({ id, marcas }) => lote.update(doc(db, "productos", id), { marcas }));
   await lote.commit();
+}
+
+// 👇 cambia solo las cantidades indicadas, sobre lo último que haya guardado cualquiera
+export async function guardarCantidades(idLista, cambios) {
+  const ref = doc(db, "listas", idLista);
+  await runTransaction(db, async transaccion => {
+    const lista = await transaccion.get(ref);
+    if (!lista.exists()) throw new Error("La lista ya no existe");
+    const items = (lista.data().items || []).map(normalizarItem);
+    transaccion.update(ref, { items: aplicarCantidades(items, cambios) });
+  });
 }
 
 export async function getListas() {

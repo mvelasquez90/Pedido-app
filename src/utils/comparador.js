@@ -1,0 +1,557 @@
+import { buscarEquivalentes } from "./equivalentes";
+import { limpiarMarcas, proponerMarcas } from "./marcas";
+import { medidaComparable } from "./medidas";
+import { buscarIgual, normalizarNombre } from "./similares";
+import { buscarTipo, opcionesDeTipo } from "./tipos";
+
+// Comprar algo que solo está en otro supermercado vale un poco más que ahorrar.
+const RECARGO_FALTANTE = 1.15;
+
+// ---------- Lista ----------
+
+// Con "zero" en el comentario va todo a esa variedad; si no, se reparte.
+function repartir(cantidad, comentario, marcas, variedades) {
+  // ✅ si ya se guardó cuántos de cada una, vale eso mientras coincida con la cantidad
+  const guardadas = marcas.map(m =>
+    variedades?.find(v => normalizarNombre(v.variedad) === normalizarNombre(m.variedad))?.cantidad || 0
+  );
+  if (marcas.length > 1 && guardadas.reduce((t, n) => t + n, 0) === cantidad) return guardadas;
+
+  const comunes = marcas.filter(m => !m.soloOferta);
+  const repartibles = comunes.length ? comunes : marcas;
+  const texto = ` ${normalizarNombre(comentario)} `;
+  const pedidas = marcas.filter(m =>
+    m.variedad && texto.includes(` ${normalizarNombre(m.variedad)} `)
+  );
+  const destino = pedidas.length ? pedidas : repartibles;
+
+  return marcas.map(m => {
+    const i = destino.indexOf(m);
+    if (i < 0) return 0;
+    return Math.floor(cantidad / destino.length) + (i < cantidad % destino.length ? 1 : 0);
+  });
+}
+
+// Pasa los ítems de una lista a renglones comparables, uno por variedad.
+export function armarRenglones(items, productos, hogar, catalogo) {
+  const renglones = [];
+  const sinMarcas = [];
+
+  items.forEach(item => {
+    const producto = buscarIgual(item.producto, productos);
+    const marcas = producto?.marcas
+      ? limpiarMarcas(producto.marcas)
+      : proponerMarcas(item.producto, hogar, productos)?.marcas;
+
+    const tipo = marcas?.length || !catalogo ? null : buscarTipo(item.producto);
+    if (tipo) {
+      renglones.push({
+        clave: `${normalizarNombre(item.producto)}|0`,
+        producto: item.producto,
+        comentario: item.comentario || "",
+        variedad: "",
+        variedades: 1,
+        soloOferta: false,
+        valeIr: false,
+        confirmado: true,
+        enCatalogo: Boolean(producto),
+        tipo: tipo.nombre,
+        porcion: tipo.porcion,
+        opciones: opcionesDeTipo(tipo, catalogo),
+        cantidad: Number(item.cantidad) || 1
+      });
+      return;
+    }
+
+    if (!marcas?.length) {
+      sinMarcas.push({
+        ...item,
+        clave: `${normalizarNombre(item.producto)}|0`,
+        cantidad: Number(item.cantidad) || 1,
+        enCatalogo: Boolean(producto)
+      });
+      return;
+    }
+
+    const cantidades = repartir(Number(item.cantidad) || 1, item.comentario, marcas, item.variedades);
+    marcas.forEach((m, i) => renglones.push({
+      clave: `${normalizarNombre(item.producto)}|${i}`,
+      producto: item.producto,
+      comentario: item.comentario || "",
+      variedad: m.variedad,
+      variedades: marcas.length,
+      soloOferta: m.soloOferta,
+      valeIr: m.valeIr,
+      confirmado: Boolean(producto?.marcas),
+      enCatalogo: Boolean(producto),
+      opciones: m.opciones,
+      cantidad: cantidades[i]
+    }));
+  });
+
+  return { renglones, sinMarcas };
+}
+
+// Cantidades cambiadas en el comparador, para guardarlas en la lista. Lo que se sacó
+// de la compra no se incluye: sigue en la lista como estaba.
+export function juntarCantidades(renglones, cantidades) {
+  const porProducto = new Map();
+  renglones.forEach(r => {
+    const clave = normalizarNombre(r.producto);
+    if (!porProducto.has(clave)) porProducto.set(clave, new Map());
+    porProducto.get(clave).set(r.clave, r);
+  });
+
+  return [...porProducto.values()].flatMap(grupo => {
+    const propios = [...grupo.values()];
+    const final = r => cantidades[r.clave] ?? r.cantidad;
+    const cantidad = propios.reduce((t, r) => t + final(r), 0);
+    if (!cantidad || propios.every(r => final(r) === r.cantidad)) return [];
+
+    return [{
+      producto: propios[0].producto,
+      claves: propios.map(r => r.clave),
+      cantidad,
+      variedades: propios.length > 1
+        ? propios.map(r => ({ variedad: r.variedad, cantidad: final(r) }))
+        : null
+    }];
+  });
+}
+
+// Pasa esas cantidades a los ítems de una lista, sin tocar los demás.
+export function aplicarCantidades(items, cambios) {
+  return items.map(item => {
+    const cambio = cambios.find(c => normalizarNombre(c.producto) === normalizarNombre(item.producto));
+    if (!cambio) return item;
+
+    const nuevo = { ...item, cantidad: cambio.cantidad };
+    delete nuevo.variedades;
+    if (cambio.variedades) nuevo.variedades = cambio.variedades;
+    return nuevo;
+  });
+}
+
+// ---------- Precios ----------
+
+function promoVigente({ desde, hasta }, hoy) {
+  return (!desde || desde <= hoy) && (!hasta || hoy <= hasta);
+}
+
+// Lo que se paga por `cantidad` unidades, con la mejor oferta que se cumpla.
+export function calcularPrecio({ lista, promos = [] }, cantidad, hoy) {
+  let mejor = { total: lista * cantidad, promo: null };
+  let conMas = null;
+
+  promos.filter(p => promoVigente(p, hoy)).forEach(p => {
+    const stock = p.texto.match(/stock de (\d+) unidad/i);
+    if (stock && cantidad > Number(stock[1])) return;
+
+    // ✅ "llevando 2": las que no completan el par van a precio de lista
+    const conPromo = cantidad - (cantidad % p.minimo);
+    const total = conPromo * p.precio + (cantidad - conPromo) * lista;
+    if (total < mejor.total) mejor = { total, promo: p };
+    if (cantidad < p.minimo && (!conMas || p.precio < conMas.precio)) conMas = p;
+  });
+
+  return { ...mejor, conMas: conMas && conMas.precio * cantidad < mejor.total ? conMas : null };
+}
+
+// Un fiambre a menos de un tercio del precio habitual suele ser un error de carga.
+// Se mira el precio de lista, para no descartar ofertas reales.
+function sinErrores(ofrecidas) {
+  const porKilo = ofrecidas.map(o => o.listaPorGramo).sort((a, b) => a - b);
+  const habitual = porKilo[Math.floor(porKilo.length / 2)];
+  return ofrecidas.filter(o => o.listaPorGramo > habitual / 3);
+}
+
+// Lo que ofrece una sucursal para un renglón.
+function buscarOfrecidas(renglon, cantidad, sucursal, catalogo, hoy) {
+  const ofrecidas = renglon.opciones.flatMap(o => {
+    const p = o.ean && catalogo.porEan.get(o.ean);
+    const precio = p && catalogo.precioEn(p, sucursal);
+    if (!precio) return [];
+
+    const calculo = calcularPrecio(precio, cantidad, hoy);
+    // ✅ por peso: el precio es de 1 kilo y se lleva una porción
+    const porcion = p.porPeso && renglon.porcion;
+    if (porcion) calculo.total *= porcion / p.medida[0];
+    return [{
+      opcion: o,
+      medida: porcion ? [porcion, "g"] : medidaComparable(p),
+      porcion: porcion || null,
+      dudoso: p.precioDudoso,
+      listaPorGramo: p.medida ? precio.lista / p.medida[0] : null,
+      ...calculo
+    }];
+  });
+  return renglon.tipo && ofrecidas.length ? sinErrores(ofrecidas) : ofrecidas;
+}
+
+// Mejor opción de un renglón en una sucursal.
+function elegirOpcion(renglon, cantidad, sucursal, catalogo, ahorroMinimo, hoy) {
+  const ofrecidas = buscarOfrecidas(renglon, cantidad, sucursal, catalogo, hoy);
+  if (!ofrecidas.length) return null;
+
+  // ✅ sin la misma unidad de medida, solo se puede comparar el precio
+  const unidad = ofrecidas[0].medida?.[1];
+  const porMedida = Boolean(unidad) && ofrecidas.every(o => o.medida?.[1] === unidad);
+  ofrecidas.forEach(o => {
+    o.valor = porMedida ? o.total / o.medida[0] : o.total;
+  });
+
+  const menor = Math.min(...ofrecidas.map(o => o.valor));
+  // ✅ el tamaño grande tiene que ahorrar en serio: si no, gana el que cuesta menos
+  const elegida = ofrecidas
+    .filter(o => o.valor <= menor * (1 + ahorroMinimo / 100))
+    .sort((a, b) => a.total - b.total)[0];
+
+  // ✅ entre fiambres de distinta marca, el tamaño no explica la diferencia
+  const otroTamano = porMedida && !renglon.tipo && ofrecidas
+    .filter(o => o.medida[0] !== elegida.medida[0])
+    .map(o => ({ medida: o.medida, ahorro: Math.round((1 - elegida.valor / o.valor) * 100) }))
+    .filter(o => o.ahorro >= ahorroMinimo)
+    .sort((a, b) => b.ahorro - a.ahorro)[0];
+
+  return {
+    ...elegida,
+    unidad: porMedida ? unidad : null,
+    precioPorMedida: precioPorMedida(elegida, cantidad),
+    otroTamano: otroTamano || null
+  };
+}
+
+// Precio por kilo, litro o metro; null si no se conoce la medida.
+function precioPorMedida({ total, medida }, cantidad) {
+  if (!medida) return null;
+  const base = medida[1] === "g" || medida[1] === "ml" ? 1000 : 1;
+  return { valor: total / cantidad / medida[0] * base, unidad: medida[1] };
+}
+
+// Lo que se puede elegir para un renglón, con dónde se vende cada cosa.
+// `sucursales` viene con las que se visitan primero: su precio es el que vale.
+function sugerirOpciones(renglon, sucursales, visitadas, cadenaDe, catalogo, hoy) {
+  const mejores = new Map();
+
+  sucursales.forEach(id => {
+    const cadena = cadenaDe(id);
+    buscarOfrecidas(renglon, renglon.cantidad, id, catalogo, hoy).forEach(o => {
+      const clave = `${cadena}|${o.opcion.ean}`;
+      const previa = mejores.get(clave);
+      if (!previa || (!visitadas.includes(previa.sucursal) && o.total < previa.total)) {
+        mejores.set(clave, {
+          ...o, cadena, sucursal: id, precioPorMedida: precioPorMedida(o, renglon.cantidad)
+        });
+      }
+    });
+  });
+
+  const lista = [...mejores.values()].map(o => ({ ...o, visitada: visitadas.includes(o.sucursal) }));
+  const comparables = mismaMedida(lista);
+  lista.sort((a, b) => valorDe(a, comparables) - valorDe(b, comparables));
+  if (!renglon.tipo) return lista;
+
+  // ✅ de un fiambre hay muchas: hasta tres por supermercado, para que se vean todos
+  const porCadena = {};
+  return lista.filter(o => (porCadena[o.cadena] = (porCadena[o.cadena] || 0) + 1) <= 3);
+}
+
+function mismaMedida(lista) {
+  const unidad = lista[0]?.precioPorMedida?.unidad;
+  return Boolean(unidad) && lista.every(o => o.precioPorMedida?.unidad === unidad);
+}
+
+function valorDe(o, comparables) {
+  return comparables ? o.precioPorMedida.valor : o.total;
+}
+
+// Una oferta de lo mismo que se compra siempre, pero de otra marca o tamaño, si ahorra
+// lo suficiente. Una sola: mejor donde ya se va a ir.
+function elegirNovedad(otras, habituales, ahorroMinimo, fijada) {
+  const elegidaAMano = otras.find(o => o.cadena === fijada?.cadena && o.opcion.ean === fijada?.ean);
+  if (elegidaAMano) return elegidaAMano;
+  if (!habituales.length || !mismaMedida([...habituales, ...otras])) return null;
+
+  const menor = Math.min(...habituales.map(o => o.precioPorMedida.valor));
+  const mejores = otras
+    .filter(o => o.promo)
+    .map(o => ({ ...o, ahorro: Math.round((1 - o.precioPorMedida.valor / menor) * 100) }))
+    // ✅ a menos de un tercio del precio, suele ser un error de carga
+    .filter(o => o.ahorro >= ahorroMinimo && o.precioPorMedida.valor > menor / 3);
+  return mejores.find(o => o.visitada) || mejores[0] || null;
+}
+
+// ---------- Reparto entre supermercados ----------
+
+function combinar(grupos) {
+  return grupos.reduce(
+    (listas, grupo) => listas.flatMap(l => grupo.map(x => (x ? [...l, x] : l))),
+    [[]]
+  );
+}
+
+// Lleva todos los precios de un renglón al mismo tamaño, para poder compararlos.
+function igualarTamano(ofertas) {
+  const unidad = ofertas[0]?.unidad;
+  if (!unidad || !ofertas.every(o => o.unidad === unidad)) return ofertas.map(o => o.total);
+  const referencia = ofertas.reduce((a, b) => (b.valor < a.valor ? b : a)).medida[0];
+  return ofertas.map(o => o.valor * referencia);
+}
+
+// Cuánto saldría comprar todo en un solo supermercado. Es informativo: no cambia el reparto.
+function compararCompletas({ renglones, libres, cadenas, repartidas }) {
+  const conPrecio = renglones.flatMap((_, i) => (Object.keys(libres[i]).length ? [i] : []));
+
+  const completas = cadenas.map(({ cadena, sucursales }) => sucursales
+    .map(id => {
+      const propias = conPrecio.filter(i => libres[i][id]);
+      return {
+        cadena,
+        sucursal: id,
+        cantidad: propias.length,
+        total: propias.reduce((t, i) => t + libres[i][id].total, 0),
+        faltan: conPrecio.filter(i => !libres[i][id]).map(i => renglones[i])
+      };
+    })
+    .sort((a, b) => b.cantidad - a.cantidad || a.total - b.total)[0]
+  ).filter(c => c.cantidad);
+
+  // ✅ a cada uno le faltan productos distintos: solo es justo comparar los que tienen todos
+  const comunes = conPrecio.filter(i => repartidas[i] && completas.every(c => libres[i][c.sucursal]));
+  const totales = completas.map(() => 0);
+  let repartida = 0;
+  comunes.forEach(i => {
+    const costos = igualarTamano([repartidas[i], ...completas.map(c => libres[i][c.sucursal])]);
+    repartida += costos[0];
+    completas.forEach((_, n) => { totales[n] += costos[n + 1]; });
+  });
+
+  return {
+    comunes: comunes.length,
+    repartida,
+    cadenas: completas
+      .map((c, n) => ({ ...c, totalComunes: totales[n] }))
+      .sort((a, b) => a.totalComunes - b.totalComunes || b.cantidad - a.cantidad)
+  };
+}
+
+// `costos[i][sucursal]`: gasto del renglón, llevado al mismo tamaño para comparar.
+function buscarMejorReparto({ renglones, ofertas, costos, minimos, cadenas, opciones, forzados, soloFijadas }) {
+  const grupos = cadenas.map(({ cadena, sucursales }) => {
+    const ids = sucursales.map(id => ({ cadena, id }));
+    return forzados[cadena] ? ids : [null, ...ids];
+  });
+
+  let mejor = null;
+
+  combinar(grupos).forEach(visitas => {
+    if (!visitas.length) return;
+
+    const asignadas = renglones.map((_, i) => {
+      let elegida = null;
+      visitas.forEach(v => {
+        const costo = costos[i][v.id];
+        if (costo !== undefined && (!elegida || costo < costos[i][elegida.id])) elegida = v;
+      });
+      return elegida;
+    });
+
+    // ✅ pasar un producto a otro supermercado no deja afuera al resto de la compra
+    const principales = visitas.filter(v => !soloFijadas.has(v.cadena));
+
+    const seJustifican = visitas.every(v => {
+      if (forzados[v.cadena]) return true;
+      const propias = renglones.flatMap((_, i) => (asignadas[i] === v ? [i] : []));
+      if (!propias.length) return false;
+      // ✅ a alguno hay que ir, aunque la compra sea chica
+      if (principales.length === 1) return true;
+
+      const monto = propias.reduce((t, i) => t + ofertas[i][v.id].total, 0);
+      if (monto >= opciones.minimoPedido) return true;
+
+      return propias.some(i => {
+        if (!renglones[i].valeIr) return false;
+        const otros = visitas.filter(o => o !== v).map(o => costos[i][o.id]).filter(c => c !== undefined);
+        // ✅ si solo está ahí, se avisa para que lo decida quien compra
+        if (!otros.length) return false;
+        if (ofertas[i][v.id].promo) return true;
+        return costos[i][v.id] <= Math.min(...otros) * (1 - opciones.diferenciaExcepcion / 100);
+      });
+    });
+    if (!seJustifican) return;
+
+    const gasto = renglones.reduce((t, _, i) =>
+      t + (asignadas[i] ? costos[i][asignadas[i].id] : (minimos[i] || 0) * RECARGO_FALTANTE
+        // ✅ lo elegido a mano tiene que estar en la sucursal que se visite
+        + (renglones[i].fijada ? 1e9 : 0)), 0);
+    const agregados = visitas.filter(v =>
+      !forzados[v.cadena] && opciones.supermercados[v.cadena].uso === "siConviene"
+    ).length;
+    // ✅ a igual gasto, menos supermercados
+    const puntaje = gasto + agregados * opciones.ahorroExtra + visitas.length * 0.01;
+
+    if (!mejor || puntaje < mejor.puntaje) mejor = { puntaje, visitas, asignadas };
+  });
+
+  return mejor;
+}
+
+// `forzados`: { [cadena]: true para ir igual, false para no ir }.
+// `fijada`, en un renglón: { cadena, ean, opcion } elegidos a mano; se respetan aunque haya algo más barato.
+export function comparar({ renglones: todos, catalogo, opciones, forzados: pedidos = {}, hoy }) {
+  const enUso = Object.entries(opciones.supermercados)
+    .filter(([, s]) => s.uso !== "no")
+    .map(([cadena, s]) => {
+      const propias = catalogo.sucursales.filter(x => x.cadena === cadena).map(x => x.id);
+      const elegidas = propias.filter(id => s.sucursales.includes(id));
+      return { cadena, sucursales: elegidas.length ? elegidas : propias };
+    })
+    .filter(c => c.sucursales.length);
+  const cadenas = enUso.filter(c => pedidos[c.cadena] !== false);
+  const sucursales = cadenas.flatMap(c => c.sucursales);
+
+  const renglones = todos.filter(r => r.cantidad > 0).map(r => {
+    const vale = r.fijada
+      && cadenas.some(c => c.cadena === r.fijada.cadena)
+      && catalogo.porEan.has(r.fijada.ean);
+    return vale ? r : { ...r, fijada: null };
+  });
+  const forzados = { ...pedidos };
+  const soloFijadas = new Set();
+  renglones.forEach(({ fijada }) => {
+    if (!fijada) return;
+    forzados[fijada.cadena] = true;
+    if (!pedidos[fijada.cadena]) soloFijadas.add(fijada.cadena);
+  });
+
+  const cadenaDe = id => catalogo.sucursales.find(s => s.id === id).cadena;
+
+  const preciosDe = (r, cantidad) => Object.fromEntries(
+    enUso.flatMap(c => c.sucursales)
+      .map(id => [id, elegirOpcion(r, cantidad, id, catalogo, opciones.ahorroMinimo, hoy)])
+      .filter(([, o]) => o)
+  );
+
+  const libres = renglones.map(r => preciosDe(r, r.cantidad));
+  const ofertas = renglones.map((r, i) => {
+    const propias = r.fijada
+      ? preciosDe({ ...r, opciones: [r.fijada.opcion] }, r.cantidad)
+      : libres[i];
+    return Object.fromEntries(Object.entries(propias).filter(([id]) => sucursales.includes(id)));
+  });
+  const equivalentes = ofertas.map(porSucursal => {
+    const ids = Object.keys(porSucursal);
+    const valores = igualarTamano(Object.values(porSucursal));
+    return Object.fromEntries(ids.map((id, n) => [id, valores[n]]));
+  });
+  const costos = equivalentes.map((porSucursal, i) => {
+    const { fijada } = renglones[i];
+    return fijada
+      ? Object.fromEntries(Object.entries(porSucursal).filter(([id]) => cadenaDe(id) === fijada.cadena))
+      : porSucursal;
+  });
+  const minimos = costos.map(c => (Object.keys(c).length ? Math.min(...Object.values(c)) : null));
+
+  const datos = { renglones, ofertas, costos, minimos, cadenas, opciones, soloFijadas };
+  const mejor = buscarMejorReparto({ ...datos, forzados });
+  const visitas = mejor?.visitas || [];
+  const idsVisitados = visitas.map(v => v.id);
+  const asignadas = mejor?.asignadas || renglones.map(() => null);
+
+  const supermercados = visitas.map(v => {
+    const compras = renglones.flatMap((r, i) => {
+      if (asignadas[i] !== v) return [];
+
+      // ✅ el mejor precio de cada uno de los otros supermercados
+      const otros = {};
+      Object.entries(ofertas[i]).forEach(([id, o]) => {
+        const cadena = cadenaDe(id);
+        if (cadena === v.cadena) return;
+        if (!otros[cadena] || equivalentes[i][id] < otros[cadena].costo) {
+          otros[cadena] = {
+            cadena,
+            costo: equivalentes[i][id],
+            total: o.total,
+            precioPorMedida: o.precioPorMedida,
+            mismo: o.opcion.ean === ofertas[i][v.id].opcion.ean
+          };
+        }
+      });
+
+      return [{
+        ...r,
+        ...ofertas[i][v.id],
+        otros: Object.values(otros).sort((a, b) => a.costo - b.costo),
+        // ✅ recién se calculan al abrir el producto
+        buscarSugeridas: () => {
+          const ordenadas = [...sucursales]
+            .sort((a, b) => idsVisitados.includes(b) - idsVisitados.includes(a));
+          const sugerir = opcionesDe =>
+            sugerirOpciones({ ...r, opciones: opcionesDe }, ordenadas, idsVisitados, cadenaDe, catalogo, hoy);
+          const habituales = sugerir(r.opciones);
+          return {
+            habituales,
+            novedad: elegirNovedad(
+              sugerir(buscarEquivalentes(r, catalogo)), habituales, opciones.ahorroMinimo, r.fijada
+            )
+          };
+        },
+        sinComparar: r.opciones.filter(o => !o.ean || !catalogo.porEan.has(o.ean))
+      }];
+    });
+
+    const total = compras.reduce((t, c) => t + c.total, 0);
+    return {
+      cadena: v.cadena,
+      sucursal: v.id,
+      compras,
+      total,
+      forzado: Boolean(pedidos[v.cadena]),
+      bajoMinimo: visitas.length > 1 && total < opciones.minimoPedido && compras.some(c => c.fijada)
+    };
+  }).sort((a, b) => b.total - a.total);
+
+  // ✅ qué se gana yendo también a cada uno de los que quedaron afuera
+  const descartados = cadenas
+    .filter(c => !visitas.some(v => v.cadena === c.cadena))
+    .map(({ cadena }) => {
+      const con = buscarMejorReparto({ ...datos, forzados: { ...forzados, [cadena]: true } });
+      const suyas = renglones.flatMap((r, i) =>
+        (con?.asignadas[i]?.cadena === cadena && asignadas[i] ? [i] : []));
+      const ahorro = renglones.reduce((t, _, i) =>
+        t + (asignadas[i] && con?.asignadas[i]
+          ? costos[i][asignadas[i].id] - costos[i][con.asignadas[i].id]
+          : 0), 0);
+      // ✅ a igual precio no hay motivo para ofrecerlo
+      return ahorro < 1 ? { cadena, cantidad: 0, ahorro: 0 } : { cadena, cantidad: suyas.length, ahorro };
+    });
+
+  const pendientes = renglones.flatMap((r, i) => {
+    if (asignadas[i]) return [];
+    return [{ ...r, cadenas: [...new Set(Object.keys(ofertas[i]).map(cadenaDe))] }];
+  });
+
+  // ✅ lo que se compra solo en oferta y hoy la tiene, donde ya se va a ir
+  const oportunidades = Object.fromEntries(todos.filter(r => r.soloOferta).map(r => {
+    const enOferta = visitas.flatMap(v => {
+      const o = elegirOpcion(r, Math.max(1, r.cantidad), v.id, catalogo, opciones.ahorroMinimo, hoy);
+      return o?.promo ? [{ cadena: v.cadena, precio: o.promo.precio, opcion: o.opcion }] : [];
+    }).sort((a, b) => a.precio - b.precio);
+    return [r.clave, enOferta[0] || null];
+  }));
+
+  return {
+    supermercados,
+    descartados,
+    soloAfuera: pendientes.filter(p => p.cadenas.length),
+    sinPrecio: pendientes.filter(p => !p.cadenas.length),
+    oportunidades,
+    completas: compararCompletas({
+      renglones,
+      libres,
+      cadenas: enUso,
+      repartidas: renglones.map((_, i) => asignadas[i] && ofertas[i][asignadas[i].id])
+    }),
+    total: supermercados.reduce((t, s) => t + s.total, 0)
+  };
+}

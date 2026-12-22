@@ -192,16 +192,17 @@ export function leerComercio(datos, localidad) {
       const lista = Number(fila.productos_precio_lista);
       if (!(lista > 0)) continue;
 
-      // Lo que se vende por peso usa un código propio de cada cadena:
-      // no se puede comparar con las demás.
-      if (fila.productos_ean !== "1" || !/^\d{8,14}$/.test(fila.id_producto)) {
-        sinCodigo++;
-        continue;
-      }
+      // Lo que se vende por peso usa un código propio de cada cadena: se guarda
+      // con el nombre de la cadena adelante, para no mezclarlo con otra.
+      const propio = fila.productos_ean !== "1";
+      if (propio) sinCodigo++;
+      else if (!/^\d{8,14}$/.test(fila.id_producto)) continue;
 
       filas.push({
         sucursal: sucursal.id,
-        ean: fila.id_producto.replace(/^0+(?=\d{8})/, ""),
+        ean: propio
+          ? `${cadena.id}-${fila.id_producto}`
+          : fila.id_producto.replace(/^0+(?=\d{8})/, ""),
         nombre: fila.productos_descripcion.replace(/\s+/g, " ").trim(),
         marca: fila.productos_marca.trim(),
         medida: medidaDeFila(fila, cadena.id),
@@ -277,5 +278,30 @@ export function armarCatalogo(comercios) {
     }))),
     leyendas,
     productos
+  };
+}
+
+// Versión para la app: junta las sucursales con el mismo precio y usa posiciones
+// en lugar de nombres. La lee `src/services/hogar.js`.
+// Cada producto: [ean, nombre, marca, medida, dudas, [[sucursales, lista, promos]]],
+// con dudas = 1 si es dudosa la medida, más 2 si es dudoso el precio.
+export function compactar({ fecha, avisos, sucursales, leyendas, productos }) {
+  const posicion = new Map(sucursales.map((s, i) => [s.id, i]));
+
+  return {
+    fecha,
+    avisos,
+    sucursales: sucursales.map(({ id, cadena }) => ({ id, cadena })),
+    leyendas,
+    productos: productos.map(p => {
+      const grupos = new Map();
+      Object.entries(p.precios).forEach(([sucursal, precio]) => {
+        const clave = JSON.stringify(precio);
+        if (!grupos.has(clave)) grupos.set(clave, [[], ...precio]);
+        grupos.get(clave)[0].push(posicion.get(sucursal));
+      });
+      const dudas = (p.medidaDudosa ? 1 : 0) + (p.precioDudoso ? 2 : 0);
+      return [p.ean, p.nombre, p.marca, p.medida || 0, dudas, [...grupos.values()]];
+    })
   };
 }

@@ -7,8 +7,10 @@ import { auth, db } from "./services/firebase";
 import { Toaster } from "react-hot-toast";
 import toast from "react-hot-toast";
 import {
+  guardarCantidades,
   guardarProducto,
 } from "./services/db";
+import { aplicarCantidades } from "./utils/comparador";
 import { cargarHogar, escucharOpciones, subirHogar } from "./services/hogar";
 import { obtenerPeriodoLista } from "./utils/fecha";
 import {
@@ -27,6 +29,7 @@ import Otros from "./components/Otros";
 import Estadisticas from "./components/Estadisticas";
 import Marcas from "./components/Marcas";
 import Opciones from "./components/Opciones";
+import Comparador from "./components/Comparador";
 
 export default function App({ usuario }) {
 
@@ -50,6 +53,8 @@ export default function App({ usuario }) {
   const [hogarPorSubir, setHogarPorSubir] = useState(null);
   const [opciones, setOpciones] = useState(null);
   const [opcionesSinGuardar, setOpcionesSinGuardar] = useState(null);
+  const [marcasPorRevisar, setMarcasPorRevisar] = useState(null);
+  const [ajustesComparador, setAjustesComparador] = useState({ cantidades: {}, forzados: {}, fijadas: {} });
   const [marcasSinGuardar, setMarcasSinGuardar] = useState({});
 
 
@@ -348,7 +353,8 @@ Object.entries(historial).forEach(([producto, meses]) => {
       .map(d => ({
         producto: d.producto,
         cantidad: d.cantidad || 1,
-        comentario: d.comentario || ""
+        comentario: d.comentario || "",
+        ...(d.variedades && { variedades: d.variedades })
       }));
 
     otros.forEach(o => {
@@ -371,6 +377,31 @@ Object.entries(historial).forEach(([producto, meses]) => {
     });
 
     return items;
+  }
+
+  // ✅ cantidades elegidas en el comparador: a la lista guardada o a la selección actual
+  async function guardarCantidadesLista(idLista, cambios) {
+    if (!idLista) {
+      const aplicar = o => aplicarCantidades([o], cambios)[0];
+      setDatos(prev => Object.fromEntries(Object.entries(prev).map(([id, d]) => [id, d?.checked ? aplicar(d) : d])));
+      setOtros(prev => prev.map(o => {
+        const nuevo = { ...aplicar({ ...o, producto: o.nombre }) };
+        delete nuevo.producto;
+        return nuevo;
+      }));
+      toast.success("Cantidades actualizadas. Se guardan con la lista, al tocar Guardar.");
+      return true;
+    }
+
+    try {
+      await guardarCantidades(idLista, cambios);
+      toast.success("Cantidades guardadas en la lista");
+      return true;
+    } catch (error) {
+      console.error(error);
+      toast.error("No se pudieron guardar las cantidades. Revisá la conexión.");
+      return false;
+    }
   }
 
   function seleccionarProducto(producto, o) {
@@ -1080,7 +1111,7 @@ onClick={() => {
         <button style={btn(categoria==="limpieza")} onClick={()=>setCategoria("limpieza")}>🧼<br/>Limpieza</button>
         <button style={btn(categoria==="otros")} onClick={()=>setCategoria("otros")}>➕<br/> Otros</button>
         <button style={btn(categoria==="stats")} onClick={()=>setCategoria("stats")}>📊<br/> Stats</button>
-        <button style={btn(categoria==="marcas")} onClick={()=>setCategoria("marcas")}>🏷️<br/> Marcas</button>
+        <button style={btn(categoria==="marcas")} onClick={()=>{ setMarcasPorRevisar(null); setCategoria("marcas"); }}>🏷️<br/> Marcas</button>
         <button style={btn(categoria==="listas")} onClick={() => setCategoria("listas")}>📁 <br/>Listas</button>
 
       </div>
@@ -1114,8 +1145,28 @@ onClick={() => {
     productos={productos}
     hogar={hogar}
     subirHogar={hogarPorSubir && subirDatosHogar}
+    porRevisar={marcasPorRevisar}
+    verTodas={() => setMarcasPorRevisar(null)}
+    volver={() => setCategoria("comparar")}
     borradores={marcasSinGuardar}
     setBorradores={setMarcasSinGuardar}
+    theme={theme}
+  />
+
+) : categoria === "comparar" ? (
+  <Comparador
+    listaActual={generarLista()}
+    listas={listas}
+    productos={productos}
+    hogar={hogar}
+    opciones={opciones}
+    ajustes={ajustesComparador}
+    setAjustes={setAjustesComparador}
+    revisarMarcas={nombres => {
+      setMarcasPorRevisar(nombres);
+      setCategoria("marcas");
+    }}
+    guardarCantidades={guardarCantidadesLista}
     theme={theme}
   />
 
@@ -1247,8 +1298,8 @@ onClick={() => {
   transform: "translateX(-50%)", 
   width: "calc(100% - 30px)",
   maxWidth: 450,
-  // ✅ acá "Guardar" es la lista del mes: en Marcas y Opciones confunde
-  display: ["marcas", "opciones"].includes(categoria) ? "none" : "flex",
+  // ✅ acá "Guardar" es la lista del mes: en estas pantallas confunde
+  display: ["marcas", "opciones", "comparar"].includes(categoria) ? "none" : "flex",
   justifyContent: "space-between",
   gap: 8,
   padding: "6px 8px",
@@ -1289,6 +1340,18 @@ onClick={() => {
 
 
   
+
+<button style={actionBtn("#9c27b0")} onClick={() => setCategoria("comparar")}>
+  <span style={{
+    height: 22,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center"
+  }}>
+    💲
+  </span>
+  <span>Comparar</span>
+</button>
 
 <button style={actionBtn("#25D366")} onClick={compartir}>
   <span style={{

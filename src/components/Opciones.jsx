@@ -50,6 +50,23 @@ function Sucursales({ sucursales, elegidas, cambiar, theme }) {
   );
 }
 
+function Numero({ texto, signo, valor, cambiar, campo }) {
+  return (
+    <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10, fontSize: 14, lineHeight: 1.4 }}>
+      <span style={{ flex: 1 }}>{texto}</span>
+      {signo === "$" && "$"}
+      <input
+        type="number"
+        min={0}
+        value={valor}
+        onChange={e => cambiar(e.target.value === "" ? "" : Number(e.target.value))}
+        style={{ ...campo, width: signo === "$" ? 92 : 64, marginTop: 0 }}
+      />
+      {signo === "%" && "%"}
+    </label>
+  );
+}
+
 // `borrador` guarda los cambios sin guardar, para no perderlos al cambiar de pestaña.
 export default function Opciones({ opciones, borrador, setBorrador, volver, theme }) {
   const [guardando, setGuardando] = useState(false);
@@ -140,7 +157,7 @@ export default function Opciones({ opciones, borrador, setBorrador, volver, them
       </div>
 
       <p style={{ margin: "0 0 10px", fontSize: 13, lineHeight: 1.4, color: theme.subText }}>
-        Las va a usar el comparador de precios, que todavía está en preparación.
+        Las usa el comparador de precios.
       </p>
 
       <Seccion titulo="📍 Ubicación" ayuda="Por ahora hay precios solo de Comodoro Rivadavia." theme={theme}>
@@ -173,7 +190,7 @@ export default function Opciones({ opciones, borrador, setBorrador, volver, them
 
       <Seccion
         titulo="🛒 Supermercados y sucursales"
-        ayuda={"\"Solo si conviene\": se propone cuando el ahorro justifica un pedido más."}
+        ayuda={"\"Solo si conviene\": se suma cuando ahorra lo que indiques más abajo."}
         theme={theme}
       >
         {Object.entries(SUPERMERCADOS).map(([cadena, nombre]) => {
@@ -214,19 +231,35 @@ export default function Opciones({ opciones, borrador, setBorrador, volver, them
         })}
       </Seccion>
 
-      <Seccion titulo="💰 Ahorro" theme={theme}>
-        <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, fontSize: 14, lineHeight: 1.4 }}>
-          <span style={{ flex: 1 }}>Avisar cuando otro tamaño o marca elegida cueste menos, desde</span>
-          <input
-            type="number"
-            min={1}
-            max={90}
-            value={actual.ahorroMinimo}
-            onChange={e => cambiar({ ahorroMinimo: e.target.value === "" ? "" : Number(e.target.value) })}
-            style={{ ...campo, width: 64, marginTop: 0 }}
-          />
-          %
-        </label>
+      <Seccion titulo="💰 Cuándo conviene" theme={theme}>
+        <Numero
+          texto="Compra mínima para ir a un supermercado"
+          signo="$"
+          valor={actual.minimoPedido}
+          cambiar={minimoPedido => cambiar({ minimoPedido })}
+          campo={campo}
+        />
+        <Numero
+          texto="Ahorro para sumar uno de &quot;Solo si conviene&quot;"
+          signo="$"
+          valor={actual.ahorroExtra}
+          cambiar={ahorroExtra => cambiar({ ahorroExtra })}
+          campo={campo}
+        />
+        <Numero
+          texto="Diferencia para ir solo por un producto marcado como &quot;vale la pena&quot;, si no está en oferta"
+          signo="%"
+          valor={actual.diferenciaExcepcion}
+          cambiar={diferenciaExcepcion => cambiar({ diferenciaExcepcion })}
+          campo={campo}
+        />
+        <Numero
+          texto="Ahorro por kilo o litro para preferir y avisar otro tamaño"
+          signo="%"
+          valor={actual.ahorroMinimo}
+          cambiar={ahorroMinimo => cambiar({ ahorroMinimo })}
+          campo={campo}
+        />
       </Seccion>
 
       <div style={{ display: "flex", gap: 8 }}>

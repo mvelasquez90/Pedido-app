@@ -1,7 +1,7 @@
 // node --test scripts/precios/sepa.test.js
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { armarCatalogo, CADENAS, elegirMedida, leerPromo, medidaDeFila, medidaDeTexto } from "./sepa.js";
+import { armarCatalogo, CADENAS, compactar, elegirMedida, leerPromo, medidaDeFila, medidaDeTexto } from "./sepa.js";
 
 const fila = (cantidad, unidad, cantidadRef = "", unidadRef = "") => ({
   productos_cantidad_presentacion: cantidad,
@@ -64,4 +64,27 @@ test("marca precios muy distintos entre cadenas", () => {
     filas: [{ sucursal: id, ean: "7790000000002", nombre: "Ricota", marca: "", medida: null, lista, promos: [] }]
   });
   assert.equal(armarCatalogo([con("anonima", 5950), con("masonline", 462)]).productos[0].precioDudoso, true);
+});
+
+test("la versión de la app junta sucursales con el mismo precio", () => {
+  const { sucursales, productos } = compactar({
+    fecha: "2026-12-21",
+    avisos: [],
+    sucursales: [
+      { id: "a-1", cadena: "a", nombre: "Uno", direccion: "" },
+      { id: "a-2", cadena: "a", nombre: "Dos", direccion: "" },
+      { id: "b-1", cadena: "b", nombre: "Tres", direccion: "" }
+    ],
+    leyendas: [],
+    productos: [{
+      ean: "7790000000001",
+      nombre: "Yerba",
+      marca: "M",
+      medida: null,
+      precioDudoso: true,
+      precios: { "a-1": [90], "a-2": [90], "b-1": [100, [[80, 0]]] }
+    }]
+  });
+  assert.deepEqual(sucursales[2], { id: "b-1", cadena: "b" });
+  assert.deepEqual(productos[0], ["7790000000001", "Yerba", "M", 0, 2, [[[0, 1], 90], [[2], 100, [[80, 0]]]]]);
 });

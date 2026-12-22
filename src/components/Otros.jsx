@@ -4,6 +4,7 @@ import { db } from "../services/firebase";
 import toast from "react-hot-toast";
 import { describirOpcion, proponerMarcas } from "../utils/marcas";
 import { buscarIgual, buscarSimilar } from "../utils/similares";
+import { buscarTipo } from "../utils/tipos";
 
 const ICONOS = { alimentos: "🍎", limpieza: "🧼" };
 
@@ -52,6 +53,14 @@ function AvisoRepetido({ o, anteriores, productos, usarExistente }) {
 // ✅ avisa con qué compras anteriores se va a vincular un producto nuevo
 function AvisoCompras({ o, productos, hogar, cambiarVinculo, theme }) {
   if (buscarIgual(o.nombre, productos)) return null;
+
+  if (buscarTipo(o.nombre)) {
+    return (
+      <div style={{ margin: "0 0 10px 26px", fontSize: 12, lineHeight: 1.4 }}>
+        🔎 Al comparar precios se buscan todas las marcas, por kilo.
+      </div>
+    );
+  }
 
   const propuesta = proponerMarcas(o.nombre, hogar, productos);
   if (!propuesta) return null;

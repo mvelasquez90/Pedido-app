@@ -3,8 +3,8 @@ import { db } from "./firebase";
 import { SUPERMERCADOS } from "../utils/opciones";
 import { normalizarNombre } from "../utils/similares";
 
-// Archivos que genera la computadora y que Git ignora. Solo los sirve
-// `npm run dev`: en la versión publicada no existen.
+// Archivo que genera la computadora y que Git ignora. Solo lo sirve
+// `npm run dev`: en la versión publicada no existe.
 async function leerPrivado(archivo) {
   if (!import.meta.env.DEV) return null;
 
@@ -63,23 +63,49 @@ export function guardarOpciones(opciones) {
 
 let catalogo;
 
-// Pesa varios MB: se pide recién al buscar una marca. Sin el archivo, da null.
+// Precios oficiales de la ciudad, en el formato de `compactar()` (scripts/precios).
+// Pesa cerca de 1 MB: se pide recién al buscar una marca o comparar.
 export function cargarCatalogo() {
-  catalogo ??= leerPrivado("comodoro.json").then(datos => {
-    if (!datos) return null;
-    const cadenaDe = Object.fromEntries(datos.sucursales.map(s => [s.id, s.cadena]));
-
-    return datos.productos.map(({ ean, nombre, marca, medida, precios }) => ({
-      ean,
-      nombre,
-      medida,
-      texto: ` ${normalizarNombre(`${nombre} ${marca || ""}`)}`,
-      cadenas: [...new Set(Object.keys(precios).map(id => SUPERMERCADOS[cadenaDe[id]]))]
-    }));
-  }).catch(error => {
+  catalogo ??= descargarCatalogo().catch(error => {
     catalogo = undefined;
     throw error;
   });
-
   return catalogo;
+}
+
+async function descargarCatalogo() {
+  const respuesta = await fetch("/datos/comodoro.json");
+  if (!respuesta.ok) throw new Error(`No están los precios (HTTP ${respuesta.status})`);
+  const { fecha, avisos, sucursales, leyendas, productos } = await respuesta.json();
+  const posicion = new Map(sucursales.map((s, i) => [s.id, i]));
+
+  const lista = productos.map(([ean, nombre, marca, medida, dudas, precios]) => ({
+    ean,
+    nombre,
+    marca,
+    medida: medida || null,
+    medidaDudosa: Boolean(dudas & 1),
+    precioDudoso: Boolean(dudas & 2),
+    // ✅ códigos propios de cada cadena, con el precio de 1 kilo
+    porPeso: /^([a-z]+-|2\d{12}$)/.test(ean) && medida?.[0] === 1000 && medida[1] === "g",
+    texto: ` ${normalizarNombre(`${nombre} ${marca}`)}`,
+    cadenas: [...new Set(precios.flatMap(([donde]) =>
+      donde.map(i => SUPERMERCADOS[sucursales[i].cadena])
+    ))],
+    precios
+  }));
+
+  return {
+    fecha,
+    avisos,
+    sucursales,
+    productos: lista,
+    porEan: new Map(lista.map(p => [p.ean, p])),
+    precioEn(producto, sucursal) {
+      const grupo = producto.precios.find(([donde]) => donde.includes(posicion.get(sucursal)));
+      if (!grupo) return null;
+      const [, precio, promos = []] = grupo;
+      return { lista: precio, promos: promos.map(([valor, i]) => ({ precio: valor, ...leyendas[i] })) };
+    }
+  };
 }

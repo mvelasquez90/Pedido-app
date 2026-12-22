@@ -1,4 +1,5 @@
 import { buscarIgual, normalizarNombre } from "./similares";
+import { buscarTipo } from "./tipos";
 
 const MAX_COMPRAS = 4;
 const MAX_RESULTADOS = 20;
@@ -36,6 +37,15 @@ function crearOpcion({ ean, nombre, oficial, medida }) {
   return opcion;
 }
 
+// Caros o que casi nunca están en oferta: por ellos puede valer la pena ir a otro
+// supermercado. Es el valor inicial; se cambia en cada producto.
+const VALE_IR = /\b(mc ?cain|paty|finish|cervezas?|vinos?|champagnes?|champan|espumantes?|licor(es)?|whisk(y|ys|ies)|fernet|gin|vodka|aperitivos?)\b/;
+
+export function sugerirValeIr(opciones = []) {
+  return opciones.map(o => normalizarNombre(o.nombre))
+    .some(nombre => VALE_IR.test(nombre) && !nombre.includes("vinagre"));
+}
+
 // Deja solo lo que se guarda: sin repetidos, vacíos ni campos sin valor.
 export function limpiarMarcas(marcas = []) {
   return marcas
@@ -44,6 +54,7 @@ export function limpiarMarcas(marcas = []) {
       return {
         variedad: (m.variedad || "").trim(),
         soloOferta: Boolean(m.soloOferta),
+        valeIr: m.valeIr ?? sugerirValeIr(m.opciones),
         opciones: (m.opciones || []).map(crearOpcion).filter(o => {
           const clave = claveOpcion(o);
           if (!clave || vistas.has(clave)) return false;
@@ -107,7 +118,8 @@ export function marcasDesdeCompras(compras) {
 // Marcas sugeridas para un producto que todavía no tiene. `confirmada` indica
 // que salieron de la propuesta revisada y no de una búsqueda por nombre.
 export function proponerMarcas(nombre, hogar, productos) {
-  if (!hogar) return null;
+  // ✅ de los fiambres se comparan todas las marcas, salvo que se elijan algunas
+  if (!hogar || buscarTipo(nombre)) return null;
 
   const clave = Object.keys(hogar.propuesta || {})
     .find(p => normalizarNombre(p) === normalizarNombre(nombre));

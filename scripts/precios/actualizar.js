@@ -10,13 +10,15 @@ import path from "node:path";
 import process from "node:process";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { armarCatalogo, CADENAS, leerComercio, leerZip } from "./sepa.js";
+import { armarCatalogo, CADENAS, compactar, leerComercio, leerZip } from "./sepa.js";
 
 const FICHA = "https://datos.produccion.gob.ar/api/3/action/package_show?id=sepa-precios";
 const LOCALIDAD = /comodoro rivadavia/i;
 const DIAS_MAXIMOS = 3;
 const MINIMO_PRODUCTOS = 1000;
 const SALIDA = path.join("precios", "comodoro.json");
+// Versión reducida que publica la app.
+const SALIDA_APP = path.join("public", "datos", "comodoro.json");
 
 async function bajar(destino) {
   const ficha = await fetch(FICHA, { signal: AbortSignal.timeout(30000) });
@@ -83,9 +85,11 @@ async function main() {
     const catalogo = procesar(archivo);
 
     // Se escribe aparte y se renombra: si algo falla, queda el archivo anterior.
-    fs.mkdirSync(path.dirname(SALIDA), { recursive: true });
-    fs.writeFileSync(`${SALIDA}.tmp`, JSON.stringify(catalogo));
-    fs.renameSync(`${SALIDA}.tmp`, SALIDA);
+    for (const [destino, datos] of [[SALIDA, catalogo], [SALIDA_APP, compactar(catalogo)]]) {
+      fs.mkdirSync(path.dirname(destino), { recursive: true });
+      fs.writeFileSync(`${destino}.tmp`, JSON.stringify(datos));
+      fs.renameSync(`${destino}.tmp`, destino);
+    }
 
     catalogo.avisos.forEach(a => console.warn(`AVISO: ${a}`));
     const mb = (fs.statSync(SALIDA).size / 1e6).toFixed(1);

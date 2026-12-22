@@ -34,25 +34,30 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 | `src/components/Estadisticas.jsx`, `GraficoEstadisticas.jsx` | Más y menos comprados; gráficos con Recharts |
 | `src/components/Marcas.jsx` | Marcas, tamaños y variedades aceptados por producto |
 | `src/components/Opciones.jsx` | Ciudad, código postal, supermercados, sucursales y aviso de ahorro |
+| `src/components/Comparador.jsx` | Reparte una lista entre supermercados según el precio |
 | `src/components/SearchBar.jsx` | Campo de búsqueda |
 | `src/services/firebase.js` | Inicializa Firebase y exporta `db` y `auth`; si falta una variable, muestra cuál y corta |
-| `src/services/db.js` | Accesos a Firestore; la app solo usa `guardarProducto` y `guardarMarcas` |
+| `src/services/db.js` | Accesos a Firestore; la app solo usa `guardarProducto`, `guardarMarcas` y `guardarCantidades` |
 | `src/services/hogar.js` | Propuesta de marcas, historial de compras, opciones y catálogo de supermercados |
 | `src/utils/fecha.js` | Mes y año de la lista |
 | `src/utils/items.js` | Normaliza, ordena y formatea los ítems de las listas |
 | `src/utils/marcas.js` | Propone marcas, vincula compras anteriores y busca opciones |
+| `src/utils/comparador.js` | Variedades, ofertas, precio por medida y reparto entre supermercados |
+| `src/utils/medidas.js` | Medida para comparar rollos y bolsas |
+| `src/utils/equivalentes.js` | Busca lo mismo que se compra, de otra marca o tamaño |
 | `src/utils/opciones.js` | Valores iniciales y validación de las opciones |
+| `src/utils/tipos.js` | Fiambres y quesos que se comparan por tipo y no por marca |
 | `src/utils/pdf.js` | Escribe los PDF, con salto de página |
 | `src/utils/similares.js` | Detecta productos iguales o parecidos |
 | `src/utils/search.js` | Filtro por nombre |
 
 ### Datos en Firestore
 
-- `productos`: `{ nombre, categoria }`, con `categoria` = `alimentos`, `limpieza` u `otros`, y opcionalmente `marcas`: `[{ variedad, soloOferta, opciones: [{ nombre, ean?, medida? }] }]`. Con `marcas: []`, sirve cualquiera. La carga inicial (`productos.json`) incluye `activo`, que la app no usa.
-- `listas`: `{ mes, anio, fecha, items: [{ producto, cantidad, comentario }] }`. `mes` va de 1 a 12. Los ítems de "Otros" también pueden tener `categoria`.
+- `productos`: `{ nombre, categoria }`, con `categoria` = `alimentos`, `limpieza` u `otros`, y opcionalmente `marcas`: `[{ variedad, soloOferta, valeIr, opciones: [{ nombre, ean?, medida? }] }]`. Con `marcas: []`, sirve cualquiera. La carga inicial (`productos.json`) incluye `activo`, que la app no usa.
+- `listas`: `{ mes, anio, fecha, items: [{ producto, cantidad, comentario }] }`. `mes` va de 1 a 12. Un ítem puede tener `variedades: [{ variedad, cantidad }]`, que vale mientras sume su `cantidad`. Los ítems de "Otros" también pueden tener `categoria`.
 
 - `hogar/datos`: `{ generado, propuesta, compras }`, un solo documento con las marcas propuestas y las compras de los últimos 24 meses.
-- `hogar/opciones`: `{ ciudad, codigoPostal, ahorroMinimo, supermercados: { [cadena]: { uso, sucursales } } }`, con `uso` = `siempre`, `siConviene` o `no`. `sucursales` vacío: se comparan todas.
+- `hogar/opciones`: `{ ciudad, codigoPostal, ahorroMinimo, minimoPedido, ahorroExtra, diferenciaExcepcion, supermercados: { [cadena]: { uso, sucursales } } }`, con `uso` = `siempre`, `siConviene` o `no`. `sucursales` vacío: se comparan todas.
 
 `productos`, `listas` y `hogar/opciones` se leen en tiempo real con `onSnapshot`; `hogar/datos`, una vez al abrir.
 
@@ -72,6 +77,10 @@ En `localStorage` se guardan `darkMode` y `autoSel`.
 - **Repetidos:** `buscarIgual()` ignora mayúsculas y tildes; `buscarSimilar()` tolera plurales y errores de tipeo. "Pan" y "Pan rallado" son distintos. Lo escrito en "Otros" no cambia la selección hasta tocar "Usar ese" o "Guardar productos".
 - **Marcas:** entre las opciones de una variedad se busca la más barata por kilo, litro o metro. Las variedades no se reemplazan entre sí. La propuesta se guarda recién al tocar "Guardar".
 - **Vínculo:** un producto nuevo de "Otros" se guarda con las marcas de sus compras anteriores, salvo que se toque "No vincular".
+- **Fiambres y quesos:** jamón, salame, queso en fetas, muzzarella, provolone y port salut se comparan por kilo entre todas las marcas, salvo que el producto tenga marcas guardadas. Lo que se vende por peso se calcula por porción (200 g; muzzarella, 500 g).
+- **Reparto:** no se va a un supermercado por menos de `minimoPedido`, salvo por un producto con `valeIr` que ahí esté en oferta o cueste `diferenciaExcepcion` % menos. Los de "Solo si conviene" se suman si ahorran `ahorroExtra`. Lo que queda afuera siempre se muestra, y se puede incluir igual.
+- **Edición en el comparador:** cantidad, opción, supermercado y productos sacados valen solo para esa comparación; no cambian las marcas ni la lista guardada, salvo las cantidades al tocar "Guardar cantidades en la lista". Lo elegido a mano se respeta aunque no llegue al mínimo, con aviso. "Si compraras todo en un solo supermercado" es informativo: no influye en el reparto.
+- **Ofertas fuera de lo habitual:** al abrir un producto en el comparador, si lo mismo de otra marca o tamaño está en oferta y ahorra `ahorroMinimo` % o más, aparece primero una sola sugerencia. Nunca se elige sola.
 - La autoselección solo borra la selección al apagarla.
 - Las listas se relacionan con el catálogo por nombre, no por ID: renombrar un producto lo separa de su historial.
 
@@ -100,11 +109,10 @@ Las seis variables `VITE_FIREBASE_*` de `.env.example` van en `.env.local` y en 
 
 ## Precios oficiales y datos del hogar
 
-- `node scripts/precios/actualizar.js` descarga los precios oficiales (SEPA) de Comodoro Rivadavia y genera `precios/comodoro.json`. Pruebas: `node --test scripts/precios/sepa.test.js`.
+- `node scripts/precios/actualizar.js` descarga los precios oficiales (SEPA) de Comodoro Rivadavia y genera `precios/comodoro.json` y `public/datos/comodoro.json`, la versión reducida que usa la app. Son datos públicos: esa sí se sube al repo. Lo vendido por peso tiene código propio de cada cadena y se guarda como `cadena-código`, con el precio de 1 kilo. Pruebas: `node --test scripts/precios/sepa.test.js`.
 - `/precios/` está en `.gitignore`: `hogar.json` tiene compras privadas y no se sube al repo. `npm run dev` sirve la carpeta; el build no la incluye.
 - Si `precios/hogar.json` difiere de `hogar/datos`, la pestaña Marcas muestra en desarrollo un botón para subirlo. Las reglas tienen que permitir `hogar`; sin ese permiso, la app funciona sin sugerencias.
 - `src/data/ciudades.json` tiene las sucursales de cada ciudad, con los mismos ID que `precios/comodoro.json`. Hoy solo está Comodoro Rivadavia.
-- El buscador de supermercados solo funciona en desarrollo.
 
 ## Sin integrar
 

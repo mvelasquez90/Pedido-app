@@ -4,12 +4,15 @@ import SearchBar from "./SearchBar";
 import { cargarCatalogo } from "../services/hogar";
 import { guardarMarcas } from "../services/db";
 import { searchProducts } from "../utils/search";
+import { normalizarNombre } from "../utils/similares";
+import { buscarTipo } from "../utils/tipos";
 import {
   buscarOpciones,
   claveOpcion,
   describirOpcion,
   limpiarMarcas,
-  proponerMarcas
+  proponerMarcas,
+  sugerirValeIr
 } from "../utils/marcas";
 
 const ICONOS = { alimentos: "🍎", limpieza: "🧼" };
@@ -19,13 +22,15 @@ const ESTADOS = {
   guardadas: { texto: "Guardado", color: "#4CAF50" },
   propuesta: { texto: "Propuesta", color: "#2196F3" },
   revisar: { texto: "Para revisar", color: "#FF9800" },
-  vacio: { texto: "Sin marcas", color: "#888" }
+  vacio: { texto: "Sin marcas", color: "#888" },
+  tipo: { texto: "Todas las marcas", color: "#4CAF50" }
 };
 
 const FILTROS = [
-  ["todos", "Todos"],
-  ["pendientes", "Por guardar"],
-  ["vacio", "Sin marcas"]
+  ["todos", "Todos", () => true],
+  ["revisar", "Para revisar", f => f.estado === "revisar"],
+  ["guardar", "Sin guardar", f => f.estado === "propuesta" || f.estado === "cambios"],
+  ["vacio", "Sin marcas", f => f.estado !== "tipo" && !f.marcas.length]
 ];
 
 function boton(fondo, extra) {
@@ -83,7 +88,7 @@ function BuscadorMarcas({ nombre, compras, elegidas, agregar, cerrar, theme }) {
   }, []);
 
   const escrito = texto.trim();
-  const resultados = buscarOpciones(escrito, compras, catalogo || []);
+  const resultados = buscarOpciones(escrito, compras, catalogo?.productos);
 
   return (
     <div style={{ marginTop: 8 }}>
@@ -132,7 +137,7 @@ function BuscadorMarcas({ nombre, compras, elegidas, agregar, cerrar, theme }) {
             <div style={{ padding: 8, fontSize: 12, color: theme.subText }}>
               {catalogo === undefined
                 ? "Buscando en los supermercados..."
-                : "Por ahora acá solo se busca en sus compras."}
+                : "No se pudieron cargar los supermercados: solo busco en sus compras."}
             </div>
           )}
 
@@ -155,6 +160,7 @@ function Editor({ producto, marcas, estado, compras, cambiar, descartar, guardar
   const [buscando, setBuscando] = useState(null);
 
   // ✅ siempre hay al menos un grupo donde agregar marcas
+  const alDia = estado === "guardadas" || estado === "tipo";
   const grupos = marcas.length ? marcas : [{ variedad: "", soloOferta: false, opciones: [] }];
 
   function actualizar(indice, cambios) {
@@ -203,7 +209,9 @@ function Editor({ producto, marcas, estado, compras, cambiar, descartar, guardar
 
           {!g.opciones.length && (
             <div style={{ fontSize: 13, color: theme.subText }}>
-              Sin marcas elegidas: sirve cualquiera.
+              {estado === "tipo"
+                ? "Se comparan todas las marcas, por kilo. Si agregás alguna, se comparan solo esas."
+                : "Sin marcas elegidas: sirve cualquiera."}
             </div>
           )}
 
@@ -267,6 +275,15 @@ function Editor({ producto, marcas, estado, compras, cambiar, descartar, guardar
             />
             Comprar solo si está en oferta
           </label>
+
+          <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8, fontSize: 13 }}>
+            <input
+              type="checkbox"
+              checked={g.valeIr ?? sugerirValeIr(g.opciones)}
+              onChange={e => actualizar(i, { valeIr: e.target.checked })}
+            />
+            Vale la pena ir a otro súper solo por esto
+          </label>
         </div>
       ))}
 
@@ -283,8 +300,8 @@ function Editor({ producto, marcas, estado, compras, cambiar, descartar, guardar
       <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
         <button
           onClick={guardar}
-          disabled={guardando || estado === "guardadas"}
-          style={boton("#4CAF50", { flex: 1, opacity: guardando || estado === "guardadas" ? 0.5 : 1 })}
+          disabled={guardando || alDia}
+          style={boton("#4CAF50", { flex: 1, opacity: guardando || alDia ? 0.5 : 1 })}
         >
           {guardando ? "Guardando..." : estado === "guardadas" ? "Guardado" : "Guardar"}
         </button>
@@ -296,17 +313,32 @@ function Editor({ producto, marcas, estado, compras, cambiar, descartar, guardar
   );
 }
 
-export default function Marcas({ productos, hogar, subirHogar, borradores, setBorradores, theme }) {
+// `porRevisar`: nombres que manda el comparador, para mostrar solo esos.
+export default function Marcas({
+  productos,
+  hogar,
+  subirHogar,
+  porRevisar,
+  verTodas,
+  volver,
+  borradores,
+  setBorradores,
+  theme
+}) {
   const [busqueda, setBusqueda] = useState("");
   const [filtro, setFiltro] = useState("todos");
   const [abierto, setAbierto] = useState(null);
   const [guardando, setGuardando] = useState(false);
 
+  const pedidos = porRevisar && new Set(porRevisar.map(normalizarNombre));
+
   const filas = productos
+    .filter(p => !pedidos || pedidos.has(normalizarNombre(p.nombre)))
     .map(p => {
       const propuesta = p.marcas ? null : proponerMarcas(p.nombre, hogar, productos);
       const marcas = borradores[p.id] || p.marcas || propuesta?.marcas || [];
       const estado = borradores[p.id] ? "cambios"
+        : !p.marcas?.length && buscarTipo(p.nombre) ? "tipo"
         : p.marcas ? "guardadas"
         : !propuesta ? "vacio"
         : propuesta.confirmada ? "propuesta" : "revisar";
@@ -318,9 +350,7 @@ export default function Marcas({ productos, hogar, subirHogar, borradores, setBo
 
   const visibles = searchProducts(filas, busqueda.trim()).filter(f =>
     // ✅ el abierto no desaparece al editarlo
-    f.id === abierto
-    || filtro === "todos"
-    || (filtro === "vacio" ? !f.marcas.length : !["guardadas", "vacio"].includes(f.estado))
+    f.id === abierto || FILTROS.find(([clave]) => clave === filtro)[2](f)
   );
 
   function descartar(ids) {
@@ -352,12 +382,26 @@ export default function Marcas({ productos, hogar, subirHogar, borradores, setBo
         Entre las marcas y tamaños que elijas, se va a buscar el más barato por kilo, litro o metro.
       </p>
 
-      <div style={{ background: theme.card, borderRadius: 12 }}>
-        <SearchBar value={busqueda} onChange={setBusqueda} />
-      </div>
+      {pedidos ? (
+        <div style={{ background: theme.card, borderRadius: 10, padding: 12, marginBottom: 10 }}>
+          <div style={{ fontSize: 14, lineHeight: 1.4, marginBottom: 8 }}>
+            <b>{filas.length === 1 ? "1 producto de tu compra" : `${filas.length} productos de tu compra`}</b>
+            <br />
+            Tocá cada uno para ver o cambiar sus marcas, y guardalo.
+          </div>
+          <div style={{ display: "flex", gap: 6 }}>
+            <button onClick={volver} style={botonSimple(theme, { flex: 1 })}>Volver a comparar</button>
+            <button onClick={verTodas} style={botonSimple(theme, { flex: 1 })}>Ver todos</button>
+          </div>
+        </div>
+      ) : (
+        <div style={{ background: theme.card, borderRadius: 12 }}>
+          <SearchBar value={busqueda} onChange={setBusqueda} />
+        </div>
+      )}
 
-      <div style={{ display: "flex", gap: 6, margin: "10px 0" }}>
-        {FILTROS.map(([clave, texto]) => (
+      <div style={{ display: pedidos ? "none" : "grid", gridTemplateColumns: "1fr 1fr", gap: 6, margin: "10px 0" }}>
+        {FILTROS.map(([clave, texto, cumple]) => (
           <button
             key={clave}
             onClick={() => {
@@ -366,17 +410,16 @@ export default function Marcas({ productos, hogar, subirHogar, borradores, setBo
             }}
             aria-pressed={filtro === clave}
             style={botonSimple(theme, {
-              flex: 1,
-              padding: "6px 4px",
+              padding: "8px 4px",
               ...(filtro === clave && { background: "#4CAF50", border: "1px solid #4CAF50", color: "white" })
             })}
           >
-            {texto}
+            {texto} ({filas.filter(cumple).length})
           </button>
         ))}
       </div>
 
-      {subirHogar && (
+      {subirHogar && !pedidos && (
         <button onClick={subirHogar} style={botonSimple(theme, { width: "100%", marginBottom: 10 })}>
           ☁️ Subir propuesta e historial a Firebase
         </button>
@@ -386,13 +429,13 @@ export default function Marcas({ productos, hogar, subirHogar, borradores, setBo
         <button
           disabled={guardando}
           onClick={() => {
-            if (confirm(`¿Guardar las marcas propuestas de ${propuestas.length} productos? Después podés cambiarlas.`)) {
+            if (confirm(`¿Guardar las marcas propuestas de ${propuestas.length === 1 ? "1 producto" : `${propuestas.length} productos`}? Después podés cambiarlas.`)) {
               guardar(propuestas);
             }
           }}
           style={boton("#2196F3", { width: "100%", marginBottom: 10 })}
         >
-          Guardar las {propuestas.length} propuestas
+          {propuestas.length === 1 ? "Guardar la propuesta" : `Guardar las ${propuestas.length} propuestas`}
         </button>
       )}
 
