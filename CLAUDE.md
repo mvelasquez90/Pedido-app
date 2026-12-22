@@ -24,17 +24,18 @@ No hay tests automáticos. Para validar un cambio: build, lint sin errores nuevo
 
 ## Arquitectura
 
-Una sola pantalla, sin router. El estado vive en `src/App.jsx` y baja por props.
+Una sola pantalla, sin router, detrás del inicio de sesión con Google. El estado vive en `src/App.jsx` y baja por props.
 
 | Archivo | Responsabilidad |
 |---|---|
 | `src/App.jsx` | Estado, suscripciones, autoselección, guardar, historial, WhatsApp, PDF, tema y modo administrador |
+| `src/components/Acceso.jsx` | Inicio de sesión con Google; muestra la app solo con sesión iniciada |
 | `src/components/CategoryView.jsx` | Productos de una categoría, con búsqueda |
 | `src/components/ProductItem.jsx` | Fila de producto; en modo administrador, editar y borrar |
 | `src/components/Otros.jsx` | Productos escritos a mano; en modo administrador, borrar todo el historial |
 | `src/components/Estadisticas.jsx`, `GraficoEstadisticas.jsx` | Más y menos comprados; gráficos con Recharts |
 | `src/components/SearchBar.jsx` | Campo de búsqueda |
-| `src/services/firebase.js` | Inicializa Firebase; si falta una variable, muestra cuál y corta |
+| `src/services/firebase.js` | Inicializa Firebase y exporta `db` y `auth`; si falta una variable, muestra cuál y corta |
 | `src/services/db.js` | Accesos a Firestore; la app solo usa `guardarProducto` |
 | `src/utils/fecha.js` | Mes y año de la lista |
 | `src/utils/items.js` | Normaliza los ítems de las listas |
@@ -70,6 +71,15 @@ En `localStorage` se guardan `darkMode` y `autoSel`.
 - La lógica nueva sin interfaz va en `src/utils/`, para no agrandar `App.jsx`.
 - Cambios chicos y puntuales: no reformatear `App.jsx` al corregir otra cosa.
 
+## Acceso
+
+- `main.jsx` envuelve `App` con `Acceso`, que le pasa el `usuario` de Firebase Authentication.
+- Quién puede leer o escribir lo deciden las reglas de Firestore, que se editan en la consola de Firebase y no están en el repo. Los correos autorizados van solo ahí: no escribirlos en el código.
+- Si las reglas rechazan la cuenta (`permission-denied`), la app muestra "Cuenta sin acceso".
+- Publicar una versión compatible **antes** de endurecer las reglas: si no, la app en producción deja de cargar datos.
+- Cada dominio desde el que se ingresa, incluidos los de Preview, tiene que estar en Authentication > Dominios autorizados.
+- Hoy todos los usuarios autorizados comparten los mismos datos. Antes de abrir la app a otras personas hay que separarlos por hogar.
+
 ## Entorno y Vercel
 
 Las seis variables `VITE_FIREBASE_*` de `.env.example` van en `.env.local` y en Vercel (Production y Preview). Vite las incorpora al compilar: cambiarlas exige un nuevo deploy y sus valores quedan visibles en el navegador. No usar el prefijo `VITE_` para secretos.
@@ -83,7 +93,7 @@ Las seis variables `VITE_FIREBASE_*` de `.env.example` van en `.env.local` y en 
 
 ## Problemas conocidos
 
-- No hay autenticación. El modo administrador usa un código visible en el navegador: es comodidad, no seguridad. Las reglas de Firestore no están en el repo.
+- El modo administrador usa un código visible en el navegador: es comodidad, no seguridad.
 - `guardarProductos` usa `p.id`, que no existe en los productos de "Otros".
 - Al escribir en "Otros", un nombre intermedio que coincide con el catálogo queda seleccionado ("Pan" al escribir "Pan rallado").
 - Los PDF no agregan páginas: las listas largas se cortan.
