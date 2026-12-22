@@ -10,7 +10,11 @@ import {
   guardarProducto,
 } from "./services/db";
 import { obtenerPeriodoLista } from "./utils/fecha";
-import { normalizarItem } from "./utils/items";
+import {
+  compararMasRecientes,
+  compararPorProducto,
+  normalizarItem
+} from "./utils/items";
 
 import CategoryView from "./components/CategoryView";
 import Otros from "./components/Otros";
@@ -140,9 +144,9 @@ useEffect(() => {
       return {
         id: doc.id,
         ...lista,
-        items: lista.items?.map(normalizarItem)
+        items: lista.items?.map(normalizarItem).sort(compararPorProducto)
       };
-    });
+    }).sort(compararMasRecientes);
 
     setListas(data);
   }, manejarErrorFirebase);
@@ -210,9 +214,7 @@ function generarTextoLista(items) {
   const otros = [];
 
   // ✅ orden alfabético dentro de cada categoría
-  const ordenados = [...items].sort((a, b) =>
-    a.producto.localeCompare(b.producto, "es", { sensitivity: "base" })
-  );
+  const ordenados = [...items].sort(compararPorProducto);
 
   ordenados.forEach(i => {
     const prod = productos.find(p => p.nombre === i.producto);
