@@ -1,7 +1,7 @@
 // node --test scripts/precios/sepa.test.js
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { armarCatalogo, CADENAS, compactar, elegirMedida, leerPromo, medidaDeFila, medidaDeTexto } from "./sepa.js";
+import { armarCatalogo, CADENAS, compactar, elegirMedida, leerPromo, medidaDeFila, medidaDeTexto, revisarCambio } from "./sepa.js";
 
 const fila = (cantidad, unidad, cantidadRef = "", unidadRef = "") => ({
   productos_cantidad_presentacion: cantidad,
@@ -87,4 +87,24 @@ test("la versión de la app junta sucursales con el mismo precio", () => {
   });
   assert.deepEqual(sucursales[2], { id: "b-1", cadena: "b" });
   assert.deepEqual(productos[0], ["7790000000001", "Yerba", "M", 0, 2, [[[0, 1], 90], [[2], 100, [[80, 0]]]]]);
+});
+
+test("se conservan los precios anteriores si a un supermercado le faltan", () => {
+  const version = (fecha, anonima, jumbo) => ({
+    fecha,
+    sucursales: [{ id: "a-1", cadena: "anonima" }, { id: "j-1", cadena: "jumbo" }],
+    productos: [[0, anonima], [1, jumbo]].flatMap(([sucursal, cantidad]) =>
+      Array.from({ length: cantidad }, () => ["", "", "", 0, 0, [[[sucursal], 100]]])
+    )
+  });
+  const anterior = version("2026-12-21", 100, 100);
+
+  assert.equal(revisarCambio(version("2026-12-22", 95, 70), anterior), null);
+  assert.match(revisarCambio(version("2026-12-22", 100, 69), anterior), /Jumbo pasó de 100 a 69/);
+  assert.match(revisarCambio(version("2026-12-24", 0, 100), anterior), /La Anónima pasó de 100 a 0/);
+  // Pasada la espera se publica igual, y nunca se vuelve atrás.
+  assert.equal(revisarCambio(version("2026-12-25", 0, 100), anterior), null);
+  assert.match(revisarCambio(version("2026-12-20", 100, 100), anterior), /más viejos/);
+  // Un supermercado que se suma no es un problema.
+  assert.equal(revisarCambio(version("2026-12-22", 100, 100), version("2026-12-21", 100, 0)), null);
 });

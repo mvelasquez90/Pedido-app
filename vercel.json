@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/datos/diarios.json",
+      "destination": "https://raw.githubusercontent.com/mvelasquez90/Pedido-app/precios/comodoro.json"
+    }
+  ]
+}

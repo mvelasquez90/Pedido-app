@@ -1,0 +1,66 @@
+# Actualiza los precios oficiales todos los días.
+#
+# Los publica en la rama "precios", que tiene un solo commit con la última versión:
+# así el repositorio no crece y no hace falta volver a publicar la app.
+name: Precios
+
+on:
+  schedule:
+    # El archivo oficial sale cerca de las 16:20 (UTC). Los otros dos son reintentos:
+    # si los precios del día ya están publicados, terminan sin bajar nada.
+    - cron: "37 17 * * *"
+    - cron: "37 20 * * *"
+    - cron: "37 0 * * *"
+  workflow_dispatch:
+  # Para probar los cambios del programa antes de pasarlos a main.
+  push:
+    branches: [feat/precios-diarios]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: precios
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Probar el programa
+        run: node --test scripts/precios/sepa.test.js
+
+      - name: Traer los precios publicados
+        run: |
+          # Si no se puede saber qué hay publicado, falla: no se pisa a ciegas.
+          if [ -n "$(git ls-remote --heads origin precios)" ]; then
+            git fetch --depth=1 origin precios
+            git show FETCH_HEAD:comodoro.json > "$RUNNER_TEMP/anterior.json"
+          fi
+
+      - name: Bajar y controlar los precios nuevos
+        run: node scripts/precios/actualizar.js --anterior "$RUNNER_TEMP/anterior.json" --salida "$RUNNER_TEMP/publicar/comodoro.json"
+
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -f "$RUNNER_TEMP/publicar/comodoro.json" ]; then
+            echo "No hay precios nuevos"
+            exit 0
+          fi
+          cd "$RUNNER_TEMP/publicar"
+          # Esta rama no es la app: Vercel no tiene que publicarla.
+          echo '{ "git": { "deploymentEnabled": false } }' > vercel.json
+          git init --quiet --initial-branch=precios
+          git add comodoro.json vercel.json
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit --quiet --message "chore: actualizar precios"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" precios

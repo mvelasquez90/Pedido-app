@@ -39,7 +39,7 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 | `src/services/firebase.js` | Inicializa Firebase y exporta `db` y `auth`; si falta una variable, muestra cuál y corta |
 | `src/services/db.js` | Accesos a Firestore; la app solo usa `guardarProducto`, `guardarMarcas` y `guardarCantidades` |
 | `src/services/hogar.js` | Propuesta de marcas, historial de compras, opciones y catálogo de supermercados |
-| `src/utils/fecha.js` | Mes y año de la lista |
+| `src/utils/fecha.js` | Mes y año de la lista; días desde una fecha |
 | `src/utils/items.js` | Normaliza, ordena y formatea los ítems de las listas |
 | `src/utils/marcas.js` | Propone marcas, vincula compras anteriores y busca opciones |
 | `src/utils/comparador.js` | Variedades, ofertas, precio por medida y reparto entre supermercados |
@@ -110,6 +110,8 @@ Las seis variables `VITE_FIREBASE_*` de `.env.example` van en `.env.local` y en 
 ## Precios oficiales y datos del hogar
 
 - `node scripts/precios/actualizar.js` descarga los precios oficiales (SEPA) de Comodoro Rivadavia y genera `precios/comodoro.json` y `public/datos/comodoro.json`, la versión reducida que usa la app. Son datos públicos: esa sí se sube al repo. Lo vendido por peso tiene código propio de cada cadena y se guarda como `cadena-código`, con el precio de 1 kilo. Pruebas: `node --test scripts/precios/sepa.test.js`.
+- **Actualización diaria:** `.github/workflows/precios.yml` publica los precios en la rama `precios`, de un solo commit que se reemplaza: no pasarla a `main` ni trabajar en ella. Si a un supermercado le falta más del 30 % de los productos, conserva los anteriores hasta 3 días.
+- La app pide `/datos/diarios.json`, que Vercel trae de esa rama (`vercel.json`; exige que el repo sea público). Si falla o tiene más de 3 días, usa `public/datos/comodoro.json` cuando es más nuevo. En desarrollo usa siempre ese archivo.
 - `/precios/` está en `.gitignore`: `hogar.json` tiene compras privadas y no se sube al repo. `npm run dev` sirve la carpeta; el build no la incluye.
 - Si `precios/hogar.json` difiere de `hogar/datos`, la pestaña Marcas muestra en desarrollo un botón para subirlo. Las reglas tienen que permitir `hogar`; sin ese permiso, la app funciona sin sugerencias.
 - `src/data/ciudades.json` tiene las sucursales de cada ciudad, con los mismos ID que `precios/comodoro.json`. Hoy solo está Comodoro Rivadavia.

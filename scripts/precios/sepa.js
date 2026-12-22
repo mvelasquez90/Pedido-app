@@ -305,3 +305,32 @@ export function compactar({ fecha, avisos, sucursales, leyendas, productos }) {
     })
   };
 }
+
+function contarPorCadena({ sucursales, productos }) {
+  const cantidades = {};
+  productos.forEach(p => {
+    const cadenas = new Set(p[5].flatMap(([donde]) => donde.map(i => sucursales[i].cadena)));
+    cadenas.forEach(c => { cantidades[c] = (cantidades[c] || 0) + 1; });
+  });
+  return cantidades;
+}
+
+const DIAS_DE_ESPERA = 3;
+const PROPORCION_MINIMA = 0.7;
+
+// Compara dos versiones reducidas. Devuelve por qué conviene quedarse con la anterior,
+// o null. Si a un supermercado le faltan precios se espera unos días a que los vuelva a
+// informar; después se publica igual, para que los demás no queden viejos.
+export function revisarCambio(nueva, anterior) {
+  const dias = (new Date(nueva.fecha) - new Date(anterior.fecha)) / 86400000;
+  if (dias < 0) return `los precios nuevos (${nueva.fecha}) son más viejos que los publicados (${anterior.fecha})`;
+  if (dias > DIAS_DE_ESPERA) return null;
+
+  const antes = contarPorCadena(anterior);
+  const ahora = contarPorCadena(nueva);
+  const incompletas = CADENAS.filter(({ id }) => (ahora[id] || 0) < (antes[id] || 0) * PROPORCION_MINIMA);
+  if (!incompletas.length) return null;
+
+  const detalle = incompletas.map(({ id, nombre }) => `${nombre} pasó de ${antes[id]} a ${ahora[id] || 0} productos`);
+  return `${detalle.join("; ")}. Se conservan los del ${anterior.fecha}`;
+}

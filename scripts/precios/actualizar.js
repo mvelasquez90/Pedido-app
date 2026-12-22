@@ -3,14 +3,19 @@
 //   node scripts/precios/actualizar.js                    baja el archivo más nuevo
 //   node scripts/precios/actualizar.js --archivo x.zip    usa uno ya bajado
 //
-// No usa claves, no toca Firestore y solo escribe en la carpeta precios/.
+// Para la actualización diaria (.github/workflows/precios.yml):
+//   --anterior a.json   lo ya publicado: si no hay nada nuevo termina, y si faltan
+//                       precios da error
+//   --salida b.json     escribe solo la versión de la app, en ese archivo
+//
+// No usa claves ni toca Firestore.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { armarCatalogo, CADENAS, compactar, leerComercio, leerZip } from "./sepa.js";
+import { armarCatalogo, CADENAS, compactar, leerComercio, leerZip, revisarCambio } from "./sepa.js";
 
 const FICHA = "https://datos.produccion.gob.ar/api/3/action/package_show?id=sepa-precios";
 const LOCALIDAD = /comodoro rivadavia/i;
@@ -20,7 +25,7 @@ const SALIDA = path.join("precios", "comodoro.json");
 // Versión reducida que publica la app.
 const SALIDA_APP = path.join("public", "datos", "comodoro.json");
 
-async function bajar(destino) {
+async function buscarUltimo() {
   const ficha = await fetch(FICHA, { signal: AbortSignal.timeout(30000) });
   if (!ficha.ok) throw new Error(`no se pudo consultar Precios Claros (HTTP ${ficha.status})`);
 
@@ -30,6 +35,10 @@ async function bajar(destino) {
     .sort((a, b) => String(b.last_modified).localeCompare(String(a.last_modified)));
   if (!ultimo) throw new Error("Precios Claros no tiene archivos publicados");
 
+  return ultimo;
+}
+
+async function bajar(ultimo, destino) {
   console.log(`Bajando ${path.basename(ultimo.url)}. Pesa más de 300 MB y puede tardar varios minutos.`);
   const respuesta = await fetch(ultimo.url, { signal: AbortSignal.timeout(15 * 60000) });
   if (!respuesta.ok) throw new Error(`no se pudo bajar el archivo (HTTP ${respuesta.status})`);
@@ -74,26 +83,50 @@ function procesar(archivo) {
   return { fecha, generado: new Date().toISOString(), avisos, ...armarCatalogo(confiables) };
 }
 
+function parametro(nombre) {
+  const i = process.argv.indexOf(nombre);
+  return i > 0 ? process.argv[i + 1] : null;
+}
+
+function leerAnterior(archivo) {
+  return archivo && fs.existsSync(archivo) ? JSON.parse(fs.readFileSync(archivo, "utf8")) : null;
+}
+
 async function main() {
-  const i = process.argv.indexOf("--archivo");
-  const propio = i > 0 ? process.argv[i + 1] : null;
+  const propio = parametro("--archivo");
+  const salida = parametro("--salida");
+  const anterior = leerAnterior(parametro("--anterior"));
+
+  const ultimo = propio ? null : await buscarUltimo();
+  const fuente = ultimo?.last_modified || null;
+  if (fuente && anterior?.fuente === fuente) {
+    console.log(`Ya están publicados los precios del ${anterior.fecha}`);
+    return;
+  }
+
   const carpeta = propio ? null : fs.mkdtempSync(path.join(os.tmpdir(), "sepa-"));
   const archivo = propio || path.join(carpeta, "sepa.zip");
 
   try {
-    if (!propio) await bajar(archivo);
+    if (!propio) await bajar(ultimo, archivo);
     const catalogo = procesar(archivo);
+    const reducido = { ...compactar(catalogo), fuente };
+    if (anterior) {
+      const problema = revisarCambio(reducido, anterior);
+      if (problema) throw new Error(problema);
+    }
 
     // Se escribe aparte y se renombra: si algo falla, queda el archivo anterior.
-    for (const [destino, datos] of [[SALIDA, catalogo], [SALIDA_APP, compactar(catalogo)]]) {
+    const archivos = salida ? [[salida, reducido]] : [[SALIDA, catalogo], [SALIDA_APP, reducido]];
+    for (const [destino, datos] of archivos) {
       fs.mkdirSync(path.dirname(destino), { recursive: true });
       fs.writeFileSync(`${destino}.tmp`, JSON.stringify(datos));
       fs.renameSync(`${destino}.tmp`, destino);
     }
 
     catalogo.avisos.forEach(a => console.warn(`AVISO: ${a}`));
-    const mb = (fs.statSync(SALIDA).size / 1e6).toFixed(1);
-    console.log(`Listo: ${SALIDA}, ${catalogo.productos.length} productos, ${mb} MB, precios del ${catalogo.fecha}`);
+    const mb = (fs.statSync(archivos[0][0]).size / 1e6).toFixed(1);
+    console.log(`Listo: ${archivos[0][0]}, ${catalogo.productos.length} productos, ${mb} MB, precios del ${catalogo.fecha}`);
   } finally {
     if (!propio) {
       fs.rmSync(archivo, { force: true });

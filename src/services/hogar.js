@@ -1,5 +1,6 @@
 import { doc, getDoc, onSnapshot, setDoc } from "firebase/firestore";
 import { db } from "./firebase";
+import { diasDesde } from "../utils/fecha";
 import { SUPERMERCADOS } from "../utils/opciones";
 import { normalizarNombre } from "../utils/similares";
 
@@ -73,10 +74,39 @@ export function cargarCatalogo() {
   return catalogo;
 }
 
-async function descargarCatalogo() {
-  const respuesta = await fetch("/datos/comodoro.json");
+const DIAS_VIEJOS = 3;
+
+async function pedirPrecios(direccion, espera) {
+  const respuesta = await fetch(direccion, { signal: AbortSignal.timeout(espera) });
   if (!respuesta.ok) throw new Error(`No están los precios (HTTP ${respuesta.status})`);
-  const { fecha, avisos, sucursales, leyendas, productos } = await respuesta.json();
+  return respuesta.json();
+}
+
+// Los del día se piden a la propia app, que los trae de la rama "precios" (vercel.json).
+// Si no están o quedaron viejos, sirven los que se publicaron con la app.
+async function descargarPrecios() {
+  // ✅ `npm run dev` no tiene esa dirección: usa los de esta computadora
+  const diarios = import.meta.env.DEV ? null : await pedirPrecios("/datos/diarios.json", 20000).catch(error => {
+    console.error(error);
+    return null;
+  });
+  if (diarios && diasDesde(diarios.fecha) <= DIAS_VIEJOS) return diarios;
+
+  try {
+    const incluidos = await pedirPrecios("/datos/comodoro.json", 60000);
+    return diarios && diarios.fecha >= incluidos.fecha ? diarios : incluidos;
+  } catch (error) {
+    if (diarios) return diarios;
+    throw error;
+  }
+}
+
+async function descargarCatalogo() {
+  const { fecha, avisos: informados, sucursales, leyendas, productos } = await descargarPrecios();
+  const dias = diasDesde(fecha);
+  const avisos = dias > DIAS_VIEJOS
+    ? [`Los precios son de hace ${dias} días: puede haber cambios y ofertas vencidas.`, ...informados]
+    : informados;
   const posicion = new Map(sucursales.map((s, i) => [s.id, i]));
 
   const lista = productos.map(([ean, nombre, marca, medida, dudas, precios]) => ({
