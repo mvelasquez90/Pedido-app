@@ -170,14 +170,22 @@ function sinErrores(ofrecidas) {
 }
 
 // El precio web, si se conoce para esa cantidad, trae las ofertas que solo hay ahí.
-function aplicarWeb(calculo, dato, lista, cantidad) {
+// `socio`: si se tiene el programa del supermercado; si no, se paga sin esos descuentos.
+function aplicarWeb(calculo, dato, lista, cantidad, socio) {
   if (!dato?.disponible) return calculo;
-  const enOferta = dato.total < lista * cantidad * 0.99;
+  const descuento = dato.descuentoSocio || 0;
+  const total = dato.total + (socio ? 0 : descuento);
+  const enOferta = total < lista * cantidad * 0.99;
+  const conMas = (dato.ofertas || [])
+    .filter(o => (socio || !o.socio) && o.minimo > cantidad && o.precio * cantidad < total)
+    .sort((a, b) => a.precio - b.precio)[0];
   return {
-    total: dato.total,
-    promo: enOferta ? { precio: dato.total / cantidad, texto: "" } : null,
-    conMas: null,
-    web: true
+    total,
+    promo: enOferta ? { precio: total / cantidad, texto: "" } : null,
+    conMas: conMas || null,
+    web: true,
+    deSocio: socio && descuento > 0,
+    totalSocio: !socio && descuento > 0 ? dato.total : null
   };
 }
 
@@ -196,7 +204,8 @@ function buscarOfrecidas(renglon, cantidad, sucursal, catalogo, hoy) {
       calcularPrecio(precio, cantidad, hoy),
       enWeb,
       precio.lista,
-      cantidad
+      cantidad,
+      catalogo.esSocio(sucursal)
     );
     // ✅ por peso: el precio es de 1 kilo y se lleva una porción
     const porcion = p.porPeso && renglon.porcion;
@@ -448,6 +457,7 @@ export function comparar({ renglones: todos, catalogo: oficial, web = {}, opcion
   const dudosas = buscarWebsDudosas(web);
   const catalogo = {
     ...oficial,
+    esSocio: sucursal => Boolean(opciones.supermercados[cadenaDe(sucursal)].socio),
     webDe: (sucursal, ean, cantidad) => {
       const cadena = cadenaDe(sucursal);
       return dudosas.includes(cadena) ? undefined : web[claveWeb(cadena, ean, cantidad)];
@@ -554,7 +564,6 @@ export function comparar({ renglones: todos, catalogo: oficial, web = {}, opcion
         // ✅ solo donde habría salido menos: explica por qué no se compra ahí
         sinStock: sinStock[i].filter(s => s.total < ofertas[i][v.id].total).map(s => s.cadena),
         otros: Object.values(otros).sort((a, b) => a.costo - b.costo),
-        // ✅ recién se calculan al abrir el producto
         buscarSugeridas: () => {
           const ordenadas = [...sucursales]
             .sort((a, b) => idsVisitados.includes(b) - idsVisitados.includes(a));

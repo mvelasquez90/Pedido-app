@@ -12,7 +12,7 @@ App de compras del hogar, pensada para el celular: se eligen productos, se guard
 ## Comandos
 
 ```
-npm run dev       # desarrollo local; de /api solo atiende precios-web (vite.config.js)
+npm run dev       # desarrollo local; de /api atiende precios-web y promos-bancarias (vite.config.js)
 npm run build     # build de producción en dist/
 npm run preview   # sirve el build
 npm run lint      # ESLint; ya tiene errores previos: no agregar nuevos
@@ -35,6 +35,7 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 | `src/components/Marcas.jsx` | Marcas, tamaños y variedades aceptados por producto |
 | `src/components/Opciones.jsx` | Ciudad, código postal, supermercados, sucursales y aviso de ahorro |
 | `src/components/Comparador.jsx` | Reparte una lista entre supermercados según el precio |
+| `src/components/PromosBancarias.jsx` | Promociones bancarias del día elegido, dentro del comparador |
 | `src/components/SearchBar.jsx` | Campo de búsqueda |
 | `src/services/firebase.js` | Inicializa Firebase y exporta `db` y `auth`; si falta una variable, muestra cuál y corta |
 | `src/services/db.js` | Accesos a Firestore; la app solo usa `guardarProducto`, `guardarMarcas` y `guardarCantidades` |
@@ -45,9 +46,10 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 | `src/utils/comparador.js` | Variedades, ofertas, precio por medida y reparto entre supermercados |
 | `src/utils/medidas.js` | Medida para comparar rollos y bolsas |
 | `src/utils/equivalentes.js` | Busca lo mismo que se compra, de otra marca o tamaño |
-| `src/services/web.js` | Consulta y guarda por 30 minutos los precios web |
+| `src/services/web.js` | Consulta y guarda por 30 minutos los precios web y las promociones bancarias |
 | `src/utils/web.js` | Pedidos de precios web y enlace que arma el carrito |
 | `src/utils/favorito.js` | Código del favorito que carga el carrito de Jumbo |
+| `src/utils/bancos.js` | Bancos, tarjetas y billeteras; elige qué promociones se pueden usar |
 | `src/utils/opciones.js` | Valores iniciales y validación de las opciones |
 | `src/utils/tipos.js` | Fiambres y quesos que se comparan por tipo y no por marca |
 | `src/utils/pdf.js` | Escribe los PDF, con salto de página |
@@ -60,7 +62,7 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 - `listas`: `{ mes, anio, fecha, items: [{ producto, cantidad, comentario }] }`. `mes` va de 1 a 12. Un ítem puede tener `variedades: [{ variedad, cantidad }]`, que vale mientras sume su `cantidad`. Los ítems de "Otros" también pueden tener `categoria`.
 
 - `hogar/datos`: `{ generado, propuesta, compras }`, un solo documento con las marcas propuestas y las compras de los últimos 24 meses.
-- `hogar/opciones`: `{ ciudad, codigoPostal, ahorroMinimo, minimoPedido, ahorroExtra, diferenciaExcepcion, supermercados: { [cadena]: { uso, sucursales, armado } } }`, con `uso` = `siempre`, `siConviene` o `no`. `sucursales` vacío: se comparan todas. `armado`: costo de preparar el pedido; en MasOnline, $1.500 si no se cambió.
+- `hogar/opciones`: `{ ciudad, codigoPostal, medios, ahorroMinimo, minimoPedido, ahorroExtra, diferenciaExcepcion, supermercados: { [cadena]: { uso, sucursales, armado, socio } } }`, con `uso` = `siempre`, `siConviene` o `no`. `sucursales` vacío: se comparan todas. `armado`: costo de preparar el pedido; en MasOnline, $1.500 si no se cambió. `socio`: si se tiene Mi Carrefour; solo se usa en Carrefour. `medios`: ID de `src/utils/bancos.js`.
 
 `productos`, `listas` y `hogar/opciones` se leen en tiempo real con `onSnapshot`; `hogar/datos`, una vez al abrir.
 
@@ -84,7 +86,9 @@ En `localStorage` se guardan `darkMode` y `autoSel`.
 - **Reparto:** no se va a un supermercado por menos de `minimoPedido`, salvo por un producto con `valeIr` que ahí esté en oferta o cueste `diferenciaExcepcion` % menos. Los de "Solo si conviene" se suman si ahorran `ahorroExtra`. El `armado` de cada supermercado cuenta como gasto de ir, pero no suma para llegar al mínimo. Lo que queda afuera siempre se muestra, y se puede incluir igual.
 - **Edición en el comparador:** cantidad, opción, supermercado y productos sacados valen solo para esa comparación; no cambian las marcas ni la lista guardada, salvo las cantidades al tocar "Guardar cantidades en la lista". Lo elegido a mano se respeta aunque no llegue al mínimo, con aviso. "Si compraras todo en un solo supermercado" es informativo: no influye en el reparto.
 - **Precios web:** en Carrefour, MasOnline y Jumbo el precio de la web reemplaza al oficial, porque trae ofertas que SEPA no informa y que dependen de la cantidad. Lo que la web no tiene disponible no se asigna a ese supermercado: se busca otra opción u otro supermercado, y si no hay, se muestra en "No disponibles en la web". Si la web falla, o de 5 o más productos no tiene ninguno, vale el oficial. "Armar carrito" solo abre un enlace: la app no pide ni guarda cuentas de los supermercados. Jumbo no acepta ese enlace: el pedido va en la dirección (`#pedido=canal/vendedor/sku:cantidad,...`) y lo carga un favorito que cada persona crea en su navegador; si cambia `favorito.js`, hay que volver a crearlo. En La Anónima, que no permite nada de eso, y también en Jumbo, se abre la búsqueda de cada producto, por código de barras, y se va tildando.
-- **Ofertas fuera de lo habitual:** al abrir un producto en el comparador, si lo mismo de otra marca o tamaño está en oferta y ahorra `ahorroMinimo` % o más, aparece primero una sola sugerencia. Nunca se elige sola.
+- **Programas de socios:** Carrefour informa qué descuentos son de Mi Carrefour: se restan solo si `socio` está marcado. Los de La Anónima Plus, MasClub, la Coope y Jumbo Prime no se pueden consultar de forma confiable: no se tienen en cuenta, y el carrito puede dar menos que la app.
+- **Promociones bancarias:** se muestran las del día elegido que se pueden usar con `medios`. Son informativas: no se restan del total ni cambian el reparto, porque tienen topes y exclusiones. Si piden banco y billetera, hace falta tener el banco. No se muestran las de otras provincias, las de MasGo, Maxi Carrefour o electrodomésticos, ni las que son solo para jubilados o empleados públicos.
+- **Ofertas fuera de lo habitual:** en el comparador, si lo mismo de otra marca o tamaño está en oferta y ahorra `ahorroMinimo` % o más, aparece primero una sola sugerencia. El producto se resalta y su supermercado, que empieza plegado, indica cuántos hay para revisar. Nunca se elige sola.
 - La autoselección solo borra la selección al apagarla.
 - Las listas se relacionan con el catálogo por nombre, no por ID: renombrar un producto lo separa de su historial.
 
@@ -110,6 +114,8 @@ En `localStorage` se guardan `darkMode` y `autoSel`.
 Las seis variables `VITE_FIREBASE_*` de `.env.example` van en `.env.local` y en Vercel (Production y Preview). Vite las incorpora al compilar: cambiarlas exige un nuevo deploy y sus valores quedan visibles en el navegador. No usar el prefijo `VITE_` para secretos.
 
 `api/precios-web.js` consulta la web de Carrefour, MasOnline y Jumbo (VTEX). Los dos primeros usan el código postal; en Jumbo la sucursal es el vendedor `jumboargentinaj5277comodoro`: al sumar otra ciudad hay que cambiarlo. Jumbo muestra algunos descuentos solo con la sesión iniciada: esos no se ven. La Anónima bloquea las consultas automáticas: no intentar evitarlo.
+
+`api/promos-bancarias.js` lee en el momento las promociones que publican Carrefour, MasOnline, Jumbo y la Coope: no dependen de la actualización diaria de precios, y cada día se piden de nuevo. La consulta de Carrefour lleva un código (`sha256Hash`) que puede cambiar si actualizan su web: en ese caso se muestra que no se pudo consultar. En la Coope, el porcentaje y el tope están solo en una imagen.
 
 `api/search.js` es una función de Vercel que lee `carrefour_full.json` desde la raíz. Para probarla hace falta `vercel dev` o un deploy de Preview.
 

@@ -1,0 +1,160 @@
+// Promociones bancarias que publica cada supermercado en su web. Solo consulta datos
+// públicos: no usa claves ni cuentas. La Anónima bloquea las consultas automáticas.
+//
+//   /api/promos-bancarias?cadena=carrefour&dia=2026-12-23
+//
+// `dia` no filtra: hace que Vercel no responda con lo que guardó el día anterior.
+//
+// Cada promoción: { id, porcentaje, cuotas, titulo, detalle, medio, dias, desde, hasta, lugar }
+//   `medio`: texto donde se busca el banco o la billetera (src/utils/bancos.js)
+//   `dias`: de 1 (lunes) a 7. `lugar`: "web", "local", o null si no lo aclara.
+//   `locales`: solo en la Coope, los números de sucursal donde vale.
+const DIAS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+
+async function pedir(direccion) {
+  const respuesta = await fetch(direccion, { signal: AbortSignal.timeout(9000) });
+  if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
+  return respuesta.json();
+}
+
+// Sin espacios de más ni los códigos que remiten a la letra chica: "(MP)*".
+function limpiar(texto) {
+  return String(texto ?? "")
+    .replace(/\(+[A-Z0-9-]{1,7}\)\*?/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// Carrefour y MasOnline usan los mismos campos; Carrefour los manda todos como texto.
+function leerComun(x) {
+  const si = campo => x[campo] === true || x[campo] === "true";
+  const numero = campo => Number(x[campo]) || null;
+  const texto = campo => (x[campo] === "null" ? "" : limpiar(x[campo]));
+  return {
+    id: x.id,
+    porcentaje: numero("discount_percentage"),
+    cuotas: numero("discount_percentage") ? null : numero("discounts_amount_installments"),
+    titulo: texto("title"),
+    detalle: texto("sub_title"),
+    medio: [x.title, x.sub_title, x.img_card, x.img_card_2].filter(t => t && t !== "null").join(" "),
+    dias: DIAS.flatMap((d, i) => (si(d) ? [i + 1] : [])),
+    desde: x.active_from.slice(0, 10),
+    // ✅ termina a las 0 del día siguiente
+    hasta: new Date(new Date(x.active_to) - 1000).toISOString().slice(0, 10)
+  };
+}
+
+async function leerCarrefour() {
+  const extensiones = {
+    persistedQuery: {
+      version: 1,
+      sha256Hash: "a0d4b1a173de19eaa40b6dc09774b09b05873b4a9a4f25bc7714130ae3207526",
+      sender: "valtech.carrefourar-bank-promotions@0.x",
+      provider: "valtech.carrefourar-bank-promotions@0.x"
+    }
+  };
+  const parametros = new URLSearchParams({
+    operationName: "GetPromotions", variables: "{}", extensions: JSON.stringify(extensiones)
+  });
+  const { data } = await pedir(`https://www.carrefour.com.ar/_v/public/graphql/v1?${parametros}`);
+
+  return data.bankPromotions
+    .map(p => Object.fromEntries(p.fields.map(f => [f.key, f.value])))
+    // ✅ las que son solo de Maxi Carrefour no valen en los demás
+    .filter(x => [x.ecommerce, x.hyper, x.market, x.express].includes("true"))
+    .map(x => ({ ...leerComun(x), lugar: x.ecommerce === "true" ? "web" : "local" }));
+}
+
+async function leerMasOnline() {
+  const campos = [
+    "id", "title", "sub_title", "discount_percentage", "discounts_amount_installments",
+    "img_card", "active_from", "active_to", "ecommerce", ...DIAS
+  ];
+  const promos = await pedir(
+    "https://www.masonline.com.ar/_v/private/gdn-services/content/banks-promotions"
+    + `?_fields=${campos}&_from=0&_to=999&_where=${encodeURIComponent("active=true")}`
+  );
+  return promos
+    .filter(x => !/mas ?(go|club)\b/i.test(`${x.title} ${x.sub_title} ${x.img_card}`.replace(/_/g, " ")))
+    .map(x => ({
+      ...leerComun(x),
+      lugar: x.ecommerce ? "web" : /exclusivo en sucursales/i.test(x.sub_title) ? "local" : null
+    }));
+}
+
+async function leerJumbo() {
+  const { value } = await pedir(
+    "https://www.jumbo.com.ar/api/dataentities/JN/documents/bankDiscount?_fields=value,id&an=jumboargentina"
+  );
+  const fecha = segundos => new Date((segundos - 3 * 3600) * 1000).toISOString().slice(0, 10);
+  // ✅ la misma lista trae Disco, Vea, otras ciudades y las promociones de electrodomésticos
+  return JSON.parse(value).flatMap((x, i) => {
+    const titulo = limpiar(`${x.discountText || ""} ${x.installmentsText || ""}`.replace("undefined", ""));
+    const propia = x.websites?.some(w => w.startsWith("jumbo"))
+      && (!x.stores?.length || x.stores.some(s => /comodoro/i.test(s.name)));
+    const deElectro = /electro/i.test(titulo)
+      || /(cuotas sin inter[eé]s|\d{4}) en (productos seleccionados de |toda la compra de )?electro/i.test(x.info)
+      || /televisores|en productos seleccionados de electro/i.test(x.info);
+    if (!propia || deElectro || !x.days?.length || !x.banks?.length) return [];
+
+    const valor = Math.round(Number(x.discount)) || null;
+    // ✅ "25 % y 3 cuotas" es un porcentaje
+    const enCuotas = /^[^%]*cuotas/i.test(x.discountText)
+      && !new RegExp(`\\b${valor} ?%`).test(x.info);
+    const enPlata = /\$/.test(x.discountText);
+    return [{
+      id: `jumbo-${i}`,
+      porcentaje: enCuotas || enPlata ? null : valor,
+      cuotas: enCuotas ? valor : null,
+      titulo: enPlata ? `${valor} ${titulo}` : titulo.replace(/^%\s*/, ""),
+      detalle: limpiar(x.info),
+      medio: x.banks.map(b => b.name).join(" "),
+      dias: x.days.map(d => Number(d) || 7),
+      desde: fecha(x.dateStart),
+      hasta: fecha(x.dateEnd),
+      lugar: /online|\bweb\b|jumbo\.com/i.test(`${titulo} ${x.info}`)
+        ? "web"
+        : /exclusivo para compras presenciales|v[aá]lido para compras presenciales/i.test(x.info) ? "local" : null
+    }];
+  });
+}
+
+async function leerCoope() {
+  const { datos } = await pedir("https://api.lacoopeencasa.coop/api/contenido/promociones_bancarias");
+  // El porcentaje y el tope están solo en la imagen.
+  return datos.map(x => ({
+    id: x.id_promocion_bancaria,
+    porcentaje: null,
+    cuotas: null,
+    titulo: limpiar(x.descripcion).replace(/\bCSI\b/, "cuotas sin interés"),
+    detalle: "",
+    medio: `${x.descripcion} ${x.descripcion_banco}`,
+    dias: x.dias.split(",").map(Number),
+    desde: x.fecha_desde,
+    hasta: x.fecha_hasta,
+    lugar: "web",
+    locales: x.id_local.split(","),
+    imagen: x.imagen_detalle?.url
+  }));
+}
+
+const LECTORES = { carrefour: leerCarrefour, masonline: leerMasOnline, jumbo: leerJumbo, cooperativa: leerCoope };
+
+export async function consultarPromos(cadena) {
+  const hoy = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+  return (await LECTORES[cadena]()).filter(p => p.hasta >= hoy);
+}
+
+export default async function handler(req, res) {
+  const cadena = String(req.query.cadena);
+  if (!Object.hasOwn(LECTORES, cadena)) return res.status(400).json({ error: "Pedido inválido" });
+
+  try {
+    const promos = await consultarPromos(cadena);
+    res.setHeader("Cache-Control", "public, max-age=1800, s-maxage=10800");
+    res.status(200).json(promos);
+  } catch (error) {
+    console.error(cadena, error.message);
+    res.status(502).json({ error: "No se pudieron consultar las promociones" });
+  }
+}

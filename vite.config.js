@@ -1,12 +1,13 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import preciosWeb from './api/precios-web.js'
+import promosBancarias from './api/promos-bancarias.js'
 
-// En desarrollo no están las funciones de Vercel: se atiende la que usa el comparador.
+// En desarrollo no están las funciones de Vercel: se atienden las que usa el comparador.
 const apiLocal = {
   name: 'api-local',
   configureServer(server) {
-    server.middlewares.use('/api/precios-web', (req, res) => {
+    const atender = funcion => (req, res) => {
       req.query = Object.fromEntries(new URL(req.url, 'http://localhost').searchParams)
       res.status = codigo => {
         res.statusCode = codigo
@@ -16,8 +17,10 @@ const apiLocal = {
         res.setHeader('Content-Type', 'application/json')
         res.end(JSON.stringify(datos))
       }
-      preciosWeb(req, res)
-    })
+      funcion(req, res)
+    }
+    server.middlewares.use('/api/precios-web', atender(preciosWeb))
+    server.middlewares.use('/api/promos-bancarias', atender(promosBancarias))
   }
 }
 

@@ -2,6 +2,7 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import ciudades from "../data/ciudades.json";
 import { guardarOpciones } from "../services/hogar";
+import { MEDIOS } from "../utils/bancos";
 import { SUPERMERCADOS, USOS, revisarCodigoPostal, revisarOpciones } from "../utils/opciones";
 
 function Seccion({ titulo, ayuda, theme, children }) {
@@ -194,7 +195,7 @@ export default function Opciones({ opciones, borrador, setBorrador, volver, them
         theme={theme}
       >
         {Object.entries(SUPERMERCADOS).map(([cadena, nombre]) => {
-          const { uso, sucursales, armado } = actual.supermercados[cadena];
+          const { uso, sucursales, armado, socio } = actual.supermercados[cadena];
           const disponibles = ciudad.sucursales.filter(s => s.cadena === cadena);
           if (!disponibles.length) return null;
 
@@ -226,6 +227,22 @@ export default function Opciones({ opciones, borrador, setBorrador, volver, them
                   Única sucursal: {disponibles[0].direccion}
                 </div>
               ))}
+              {uso !== "no" && cadena === "carrefour" && (
+                <label style={{ display: "flex", alignItems: "flex-start", gap: 10, marginTop: 10, fontSize: 14, lineHeight: 1.4 }}>
+                  <input
+                    type="checkbox"
+                    checked={socio}
+                    onChange={e => cambiarSupermercado(cadena, { socio: e.target.checked })}
+                    style={{ width: 18, height: 18, flexShrink: 0 }}
+                  />
+                  <span>
+                    Tengo Mi Carrefour
+                    <span style={{ display: "block", fontSize: 12, color: theme.subText }}>
+                      Se aplican sus descuentos.
+                    </span>
+                  </span>
+                </label>
+              )}
               {uso !== "no" && (
                 <Numero
                   texto="Costo de armado del pedido"
@@ -238,6 +255,35 @@ export default function Opciones({ opciones, borrador, setBorrador, volver, them
             </div>
           );
         })}
+      </Seccion>
+
+      <Seccion
+        titulo="💳 Bancos, tarjetas y billeteras"
+        ayuda="Marcá lo que tenés, para ver qué promociones podés usar al comparar. No se guarda ningún número de tarjeta."
+        theme={theme}
+      >
+        {Object.values(MEDIOS).map(({ titulo, medios }) => (
+          <div key={titulo} style={{ marginTop: 10 }}>
+            <b style={{ fontSize: 13 }}>{titulo}</b>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: 10 }}>
+              {medios.map(m => (
+                <label key={m.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 0", fontSize: 14, lineHeight: 1.3 }}>
+                  <input
+                    type="checkbox"
+                    checked={actual.medios.includes(m.id)}
+                    onChange={e => cambiar({
+                      medios: e.target.checked
+                        ? [...actual.medios, m.id]
+                        : actual.medios.filter(id => id !== m.id)
+                    })}
+                    style={{ width: 18, height: 18, flexShrink: 0 }}
+                  />
+                  {m.nombre}
+                </label>
+              ))}
+            </div>
+          </div>
+        ))}
       </Seccion>
 
       <Seccion titulo="💰 Cuándo conviene" theme={theme}>

@@ -7,6 +7,28 @@ function vigente(entrada) {
   return entrada && Date.now() - entrada.hora < MINUTOS_VIGENTES * 60000;
 }
 
+const promos = new Map();
+
+// Promociones bancarias de un supermercado, en el formato de api/promos-bancarias.js.
+export function pedirPromos(cadena) {
+  // ✅ hay promociones de un solo día: al cambiar la fecha se piden de nuevo
+  const dia = new Date().toLocaleDateString("sv");
+  const clave = `${cadena}|${dia}`;
+  if (!vigente(promos.get(clave))) {
+    const pedido = fetch(`/api/promos-bancarias?cadena=${cadena}&dia=${dia}`, { signal: AbortSignal.timeout(20000) })
+      .then(respuesta => {
+        if (!respuesta.ok) throw new Error(`Sin promociones de ${cadena} (HTTP ${respuesta.status})`);
+        return respuesta.json();
+      })
+      .catch(error => {
+        promos.delete(clave);
+        throw error;
+      });
+    promos.set(clave, { hora: Date.now(), pedido });
+  }
+  return promos.get(clave).pedido;
+}
+
 // Precios web ya consultados para ese código postal, por `claveWeb()`.
 export function leerPreciosWeb(cp) {
   return Object.fromEntries([...guardados]

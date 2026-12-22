@@ -8,6 +8,7 @@ import { FAVORITO_JUMBO } from "../utils/favorito";
 import { normalizarItem } from "../utils/items";
 import { describirOpcion } from "../utils/marcas";
 import { SUPERMERCADOS } from "../utils/opciones";
+import PromosBancarias from "./PromosBancarias";
 import { armarCarrito, armarPedidos, CON_BUSCADOR, CON_CARRITO, CON_FAVORITO, CON_WEB, enlaceBusqueda } from "../utils/web";
 
 const POR_MEDIDA = { g: "kilo", ml: "litro", m: "metro", paños: "paño", u: "unidad" };
@@ -102,7 +103,7 @@ function Sugerida({ sugerida: s, cantidad, elegida, elegir, boton, theme }) {
 }
 
 // Edición de un producto: vale solo para esta comparación.
-function Editor({ compra, cadena, fijar, cambiar, elegirMarcas, theme }) {
+function Editor({ compra, cadena, sugerencias, fijar, cambiar, elegirMarcas, cerrar, theme }) {
   const boton = {
     padding: "8px 10px",
     borderRadius: 8,
@@ -113,12 +114,13 @@ function Editor({ compra, cadena, fijar, cambiar, elegirMarcas, theme }) {
     cursor: "pointer"
   };
   const [todas, setTodas] = useState(false);
-  const { habituales: sugeridas, novedad } = compra.buscarSugeridas();
+  const { habituales: sugeridas, novedad } = sugerencias;
   const esElegida = s => s.cadena === cadena && s.opcion.ean === compra.opcion.ean;
   // ✅ al abrir, la mejor de cada supermercado y la elegida
-  const visibles = sugeridas.filter((s, i) =>
-    todas || esElegida(s) || sugeridas.findIndex(x => x.cadena === s.cadena) === i
+  const principales = sugeridas.filter((s, i) =>
+    esElegida(s) || sugeridas.findIndex(x => x.cadena === s.cadena) === i
   );
+  const visibles = todas ? sugeridas : principales;
 
   const mostrar = s => (
     <Sugerida
@@ -175,21 +177,32 @@ function Editor({ compra, cadena, fijar, cambiar, elegirMarcas, theme }) {
 
       <div style={{ margin: "10px 0 4px", color: theme.subText }}>Elegí cuál llevar y dónde:</div>
       {visibles.map(mostrar)}
-      {!todas && sugeridas.length > visibles.length && (
-        <button style={{ ...boton, width: "100%", marginTop: 6 }} onClick={() => setTodas(true)}>
-          Ver las {sugeridas.length} opciones
+      {sugeridas.length > principales.length && (
+        <button style={{ ...boton, width: "100%", marginTop: 6 }} onClick={() => setTodas(!todas)}>
+          {todas ? "Ver menos opciones" : `Ver las ${sugeridas.length} opciones`}
         </button>
       )}
+
+      <button style={{ ...boton, width: "100%", marginTop: 10 }} onClick={cerrar}>▴ Cerrar</button>
     </div>
   );
 }
 
-function Compra({ compra, abierta, abrir, theme, children }) {
+function Compra({ compra, sugerida, abierta, abrir, theme, children }) {
   const { cantidad, opcion, total, promo, otros, otroTamano, conMas, sinComparar, unidad, precioPorMedida } = compra;
   const detalle = { fontSize: 12, lineHeight: 1.4, color: theme.subText };
 
   return (
-    <div style={{ padding: "8px 0", borderTop: `1px solid ${theme.background}` }}>
+    <div style={{
+      padding: "8px 0",
+      borderTop: `1px solid ${theme.background}`,
+      ...(sugerida && {
+        margin: "0 -8px",
+        padding: 8,
+        borderLeft: "4px solid #FFB300",
+        background: "rgba(255, 179, 0, 0.18)"
+      })
+    }}>
       <button
         onClick={abrir}
         aria-expanded={abierta}
@@ -222,6 +235,12 @@ function Compra({ compra, abierta, abrir, theme, children }) {
         {compra.porcion && ` · se vende por peso: calculado por ${compra.porcion} g`}
       </div>
 
+      {sugerida && !abierta && (
+        <div style={{ ...detalle, color: theme.text, fontWeight: 600 }}>
+          💡 Hay otra opción en oferta: {sugerida.ahorro}% menos por {POR_MEDIDA[sugerida.precioPorMedida.unidad]}. Tocá para verla
+        </div>
+      )}
+
       {precioPorMedida && (
         <div style={{ ...detalle, color: theme.text, fontWeight: compra.tipo ? 600 : 400 }}>
           {porMedida(precioPorMedida)}
@@ -230,8 +249,14 @@ function Compra({ compra, abierta, abrir, theme, children }) {
 
       {promo && (
         <div style={{ ...detalle, color: theme.text }}>
-          🏷️ En oferta{compra.web && " en la web"}{promo.hasta && ` hasta el ${fechaCorta(promo.hasta)}`}
+          🏷️ En oferta{compra.web && " en la web"}
+          {promo.minimo > 1 && ` llevando ${promo.minimo}: ${pesos(promo.precio)} cada uno`}
+          {compra.deSocio && ` con Mi Carrefour`}
+          {promo.hasta && ` hasta el ${fechaCorta(promo.hasta)}`}
         </div>
+      )}
+      {compra.totalSocio && (
+        <div style={detalle}>💡 Con Mi Carrefour, {pesos(compra.totalSocio)}</div>
       )}
       {conMas && (
         <div style={detalle}>💡 Llevando {conMas.minimo}, {pesos(conMas.precio)} cada uno</div>
@@ -459,7 +484,8 @@ function CompraCompleta({ completas, total, conArmado, theme }) {
 }
 
 // Cantidades de una lista de renglones, con "−" y "+".
-function Cantidades({ renglones, oportunidades, cambiar, theme }) {
+// `aclarar`: texto opcional para mostrar debajo de cada nombre.
+function Cantidades({ renglones, oportunidades, cambiar, aclarar, theme }) {
   const boton = {
     width: 32,
     height: 32,
@@ -477,6 +503,9 @@ function Cantidades({ renglones, oportunidades, cambiar, theme }) {
       <div key={r.clave} style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 0", fontSize: 14 }}>
         <div style={{ flex: 1, minWidth: 0, lineHeight: 1.3 }}>
           {nombreRenglon(r)}
+          {aclarar && (
+            <div style={{ fontSize: 12, color: theme.subText, overflowWrap: "anywhere" }}>{aclarar(r)}</div>
+          )}
           {r.soloOferta && (
             <div style={{ fontSize: 12, color: theme.subText }}>
               {oferta
@@ -524,7 +553,7 @@ export default function Comparador({
   const [abierta, setAbierta] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [consulta, setConsulta] = useState({ web: {}, buscando: true, fallaron: [] });
-  const { cantidades, forzados, fijadas } = ajustes;
+  const { cantidades, forzados, fijadas, desplegados = {} } = ajustes;
   const elegida = ajustes.elegida
     || (listaActual.length || !listas.length ? "actual" : listas[0].id);
 
@@ -589,6 +618,12 @@ export default function Comparador({
     return comparar({ renglones: ajustados, catalogo, web: consulta.web, opciones, forzados, hoy });
   }, [ajustados, catalogo, consulta.web, opciones, forzados]);
 
+  const sugerencias = useMemo(() => new Map(
+    (resultado?.supermercados || []).flatMap(s => s.compras.map(c => [c.clave, c.buscarSugeridas()]))
+  ), [resultado]);
+  // ✅ lo que ya se eligió a mano no hace falta sugerirlo
+  const sugeridaDe = c => (c.fijada ? null : sugerencias.get(c.clave)?.novedad);
+
   const simple = {
     padding: "6px 10px",
     borderRadius: 8,
@@ -631,6 +666,10 @@ export default function Comparador({
   const sinAgregar = [...new Set(
     [...renglones.filter(r => !r.confirmado), ...sinMarcas].filter(r => !r.enCatalogo).map(r => r.producto)
   )];
+  // ✅ los fiambres se comparan entre todas las marcas: no hay cuál cambiar
+  const sinPrecioEditables = [...new Set(
+    (resultado?.sinPrecio || []).filter(r => r.enCatalogo && !r.tipo).map(r => r.producto)
+  )];
   const sinElegir = sinMarcas.filter(i => i.enCatalogo).map(i => i.producto);
   const cambiarCantidad = (clave, cantidad) => ajustar("cantidades", clave, cantidad);
   const cambios = juntarCantidades([...renglones, ...sinOpciones], cantidades);
@@ -661,7 +700,7 @@ export default function Comparador({
       <select
         value={guardada ? elegida : "actual"}
         onChange={e => {
-          setAjustes({ elegida: e.target.value, cantidades: {}, forzados: {}, fijadas: {} });
+          setAjustes({ elegida: e.target.value, cantidades: {}, forzados: {}, fijadas: {}, desplegados });
           setAbierta(null);
         }}
         aria-label="Lista para comparar"
@@ -767,9 +806,22 @@ export default function Comparador({
                   ⚠️ No llega al mínimo de {pesos(opciones.minimoPedido)}. Se incluye porque elegiste comprar algo acá.
                 </p>
               )}
-              {s.compras.map(c => (
+              <button
+                style={{ ...simple, width: "100%", padding: 10, textAlign: "left", lineHeight: 1.4 }}
+                aria-expanded={Boolean(desplegados[s.cadena])}
+                onClick={() => ajustar("desplegados", s.cadena, !desplegados[s.cadena])}
+              >
+                {desplegados[s.cadena] ? "▴ Ocultar productos" : "▾ Ver productos"}
+                {s.compras.some(sugeridaDe) && (
+                  <span style={{ marginLeft: 8, padding: "2px 8px", borderRadius: 10, background: "#FFB300", color: "#222", fontWeight: 600 }}>
+                    💡 {s.compras.filter(sugeridaDe).length} para revisar
+                  </span>
+                )}
+              </button>
+              {desplegados[s.cadena] && s.compras.map(c => (
                 <Compra
                   key={c.clave}
+                  sugerida={sugeridaDe(c)}
                   compra={c}
                   abierta={abierta === c.clave}
                   abrir={() => setAbierta(abierta === c.clave ? null : c.clave)}
@@ -779,6 +831,8 @@ export default function Comparador({
                     <Editor
                       compra={c}
                       cadena={s.cadena}
+                      sugerencias={sugerencias.get(c.clave)}
+                      cerrar={() => setAbierta(null)}
                       fijar={fijar}
                       cambiar={cambiarCantidad}
                       elegirMarcas={revisarMarcas}
@@ -802,6 +856,15 @@ export default function Comparador({
               )}
             </Tarjeta>
           ))}
+
+          <PromosBancarias
+            opciones={opciones}
+            cadenas={[
+              ...resultado.supermercados.map(s => s.cadena),
+              ...resultado.descartados.map(d => d.cadena)
+            ]}
+            theme={theme}
+          />
 
           {sacados.length > 0 && (
             <Tarjeta titulo="Sacados de esta compra" theme={theme}>
@@ -886,14 +949,25 @@ export default function Comparador({
           )}
 
           {resultado.sinPrecio.length > 0 && (
-            <Tarjeta titulo="Sin precio oficial" theme={theme}>
-              <p style={{ ...texto, marginBottom: 4 }}>No están en el total.</p>
+            <Tarjeta titulo="No se pudieron comparar" theme={theme}>
+              <p style={{ ...texto, marginBottom: 4 }}>
+                No hay precio de la marca que elegiste. No están en el total: compralos aparte
+                o sumá otra marca.
+              </p>
               <Cantidades
                 renglones={resultado.sinPrecio}
                 oportunidades={resultado.oportunidades}
                 cambiar={cambiarCantidad}
+                aclarar={r => (r.opciones.length && !r.tipo
+                  ? `Buscamos: ${resumir(r.opciones.map(describirOpcion))}`
+                  : null)}
                 theme={theme}
               />
+              {sinPrecioEditables.length > 0 && (
+                <button style={{ ...simple, marginTop: 6 }} onClick={() => revisarMarcas(sinPrecioEditables)}>
+                  Cambiar marcas
+                </button>
+              )}
             </Tarjeta>
           )}
 

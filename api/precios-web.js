@@ -8,6 +8,8 @@ const TIENDAS = {
   masonline: { url: "https://www.masonline.com.ar", canal: 1 },
   jumbo: { url: "https://www.jumbo.com.ar", canal: 32, vendedor: "jumboargentinaj5277comodoro" }
 };
+// Así nombra Carrefour las ofertas que exigen estar registrado en Mi Carrefour.
+const DE_SOCIO = /\bmi c(rf|arrefour)\b/i;
 const MAXIMO = 50;
 const CODIGOS_POR_PEDIDO = 25;
 
@@ -28,6 +30,19 @@ function leerItems(texto) {
   return validos && items.length <= MAXIMO ? items : null;
 }
 
+// Ofertas por llevar varias, leídas del nombre: "PROMO-2do al 70% Mi Crf Max 8 unidades".
+// `factor`: qué parte del precio se paga por cada una.
+function leerOfertas(vendedor) {
+  return (vendedor?.commertialOffer?.PromotionTeasers || []).flatMap(({ Name: nombre = "" }) => {
+    const segunda = nombre.match(/\b2do al (\d{1,2})%/i);
+    const porCantidad = nombre.match(/\b(\d)x(\d)\b/i);
+    const [minimo, factor] = segunda
+      ? [2, 1 - segunda[1] / 200]
+      : porCantidad ? [Number(porCantidad[1]), porCantidad[2] / porCantidad[1]] : [];
+    return factor > 0 && factor < 1 ? [{ minimo, factor, socio: DE_SOCIO.test(nombre) }] : [];
+  });
+}
+
 // Código de barras -> código del producto en esa web.
 async function buscarCodigos({ url, vendedor }, eans) {
   const pedidos = [];
@@ -40,7 +55,7 @@ async function buscarCodigos({ url, vendedor }, eans) {
   (await Promise.all(pedidos)).flat().flatMap(p => p.items).forEach(i => {
     // Lo que se vende por peso o por pack tiene otra unidad: no se puede comparar.
     if (eans.includes(i.ean) && i.unitMultiplier === 1 && !codigos.has(i.ean)) {
-      codigos.set(i.ean, { sku: i.itemId, vendedor: vendedor || i.sellers[0]?.sellerId || "1" });
+      codigos.set(i.ean, { sku: i.itemId, vendedor: vendedor || i.sellers[0]?.sellerId || "1", ofertas: leerOfertas(i.sellers[0]) });
     }
   });
   return codigos;
@@ -68,11 +83,35 @@ export async function consultar(cadena, cp, items) {
     })
   });
 
-  (simulacion.items || []).forEach(s => {
-    const pedido = hallados[s.requestIndex];
-    if (!pedido || s.availability !== "available" || s.quantity !== pedido.cantidad) return;
-    const total = (s.priceDefinition?.total ?? s.sellingPrice * s.quantity) / 100;
-    if (total > 0) precios[pedido.ean] = { disponible: true, total, ...codigos.get(pedido.ean) };
+  const deSocio = (simulacion.ratesAndBenefitsData?.rateAndBenefitsIdentifiers || [])
+    .filter(b => DE_SOCIO.test(b.name))
+    .map(b => b.id);
+
+  hallados.forEach((pedido, n) => {
+    // ✅ con "2do al 70%" y 3 unidades, la web responde en dos partes: 2 con oferta y 1 sin
+    const partes = (simulacion.items || []).filter(s => s.requestIndex === n);
+    const cantidad = partes.reduce((t, s) => t + s.quantity, 0);
+    if (cantidad !== pedido.cantidad || partes.some(s => s.availability !== "available")) return;
+
+    const total = partes.reduce((t, s) => t + (s.priceDefinition?.total ?? s.sellingPrice * s.quantity), 0) / 100;
+    if (!(total > 0)) return;
+
+    // Lo que descuentan las ofertas para socios: sin el programa, se paga de más.
+    const descuentoSocio = partes
+      .flatMap(s => s.priceTags || [])
+      .filter(t => deSocio.some(id => t.name.includes(id)))
+      .reduce((t, { value }) => t - value, 0) / 100;
+    const { sku, vendedor, ofertas } = codigos.get(pedido.ean);
+    precios[pedido.ean] = {
+      disponible: true,
+      total,
+      sku,
+      vendedor,
+      ...(descuentoSocio > 0 && { descuentoSocio }),
+      ...(ofertas.length && {
+        ofertas: ofertas.map(({ minimo, factor, socio }) => ({ minimo, precio: partes[0].price * factor / 100, socio }))
+      })
+    };
   });
   return precios;
 }
