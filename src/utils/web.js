@@ -1,0 +1,102 @@
+import { normalizarNombre } from "./similares";
+
+// Supermercados con precios web (api/precios-web.js).
+export const CON_WEB = ["carrefour", "masonline", "jumbo"];
+
+// Los que permiten cargar el carrito con un enlace. Jumbo lo tiene desactivado.
+export const CON_CARRITO = {
+  carrefour: "https://www.carrefour.com.ar/checkout/cart/add?sc=1",
+  masonline: "https://www.masonline.com.ar/checkout/cart/add?sc=1"
+};
+
+const MAX_POR_PEDIDO = 50;
+const MAX_FIAMBRES = 8;
+
+export function claveWeb(cadena, ean, cantidad) {
+  return `${cadena}|${ean}|${cantidad}`;
+}
+
+// Pedidos para una cadena: en cada uno va una sola opción de cada producto, como en un
+// carrito real. Si fueran juntas, se activarían ofertas por llevar varias.
+export function armarPedidos(cadena, renglones, catalogo) {
+  const sucursales = catalogo.sucursales.filter(s => s.cadena === cadena).map(s => s.id);
+  const precioDe = ean => {
+    const producto = /^\d{8,14}$/.test(ean || "") && catalogo.porEan.get(ean);
+    if (!producto || producto.porPeso) return null;
+    const precios = sucursales.map(id => catalogo.precioEn(producto, id)?.lista).filter(Boolean);
+    return precios.length ? Math.min(...precios) / (producto.medida?.[0] || 1) : null;
+  };
+
+  const pedidos = [];
+  renglones.filter(r => r.cantidad > 0).forEach(r => {
+    const candidatas = [...r.opciones, r.fijada?.opcion]
+      .map(o => ({ ean: o?.ean, precio: precioDe(o?.ean) }))
+      .filter(o => o.precio !== null);
+    // ✅ de los fiambres hay decenas: alcanza con los más baratos por kilo
+    const elegidas = r.tipo
+      ? candidatas.sort((a, b) => a.precio - b.precio).slice(0, MAX_FIAMBRES)
+      : candidatas;
+
+    [...new Set(elegidas.map(o => o.ean))].forEach(ean => {
+      if (pedidos.some(p => p.some(i => i.ean === ean && i.cantidad === r.cantidad))) return;
+      let destino = pedidos.find(p =>
+        p.length < MAX_POR_PEDIDO && !p.some(i => i.ean === ean || i.renglon === r.clave)
+      );
+      if (!destino) pedidos.push(destino = []);
+      destino.push({ ean, cantidad: r.cantidad, renglon: r.clave });
+    });
+  });
+  return pedidos;
+}
+
+// Productos de una compra que se pueden cargar en el carrito, con el enlace que los
+// agrega, y los que hay que buscar a mano.
+export function armarCarrito(cadena, compras, web) {
+  const cantidades = new Map();
+  const faltan = [];
+
+  compras.forEach(c => {
+    const dato = web[claveWeb(cadena, c.opcion.ean, c.cantidad)];
+    if (!dato?.disponible) {
+      faltan.push(c);
+      return;
+    }
+    const previa = cantidades.get(dato.sku);
+    cantidades.set(dato.sku, { vendedor: dato.vendedor, cantidad: (previa?.cantidad || 0) + c.cantidad });
+  });
+
+  const productos = [...cantidades].map(([sku, { vendedor, cantidad }]) =>
+    `sku=${encodeURIComponent(sku)}&qty=${cantidad}&seller=${encodeURIComponent(vendedor)}`
+  );
+  return {
+    enlace: productos.length ? `${CON_CARRITO[cadena]}&${productos.join("&")}` : null,
+    listos: compras.length - faltan.length,
+    faltan
+  };
+}
+
+// Sin carrito automático: se abre la búsqueda de cada producto en el navegador.
+export const CON_BUSCADOR = {
+  anonima: texto => `https://www.laanonima.com.ar/buscar/${texto}`,
+  jumbo: texto => `https://www.jumbo.com.ar/${texto}?_q=${texto}&map=ft`
+};
+
+// Pocas palabras y la marca: "ACEITE DE GIRASOL, COCINERO, 1500 cm3" -> "aceite girasol cocinero".
+// Los nombres oficiales tienen abreviaturas ("liq.", "c/palo") que un buscador no entiende.
+export function textoBusqueda({ ean, nombre }, marca = "") {
+  // ✅ el código de barras lleva al producto exacto; lo que se vende por peso no tiene
+  if (/^\d{8,14}$/.test(ean || "")) return ean;
+
+  const deMarca = normalizarNombre(marca).split(" ").filter(Boolean);
+  const palabras = nombre
+    .split(/[\s,]+/)
+    .filter(p => !/[./\d]/.test(p))
+    .map(normalizarNombre)
+    .filter(p => p.length > 3 && !p.includes(" ") && !deMarca.includes(p));
+  return [...new Set(palabras)].slice(0, deMarca.length ? 2 : 3).concat(deMarca).join(" ")
+    || normalizarNombre(nombre);
+}
+
+export function enlaceBusqueda(cadena, opcion, marca) {
+  return CON_BUSCADOR[cadena](encodeURIComponent(textoBusqueda(opcion, marca)));
+}

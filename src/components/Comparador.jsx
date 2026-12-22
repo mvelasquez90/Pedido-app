@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import ciudades from "../data/ciudades.json";
 import { cargarCatalogo } from "../services/hogar";
+import { leerPreciosWeb, pedirPreciosWeb } from "../services/web";
 import { armarRenglones, comparar, juntarCantidades } from "../utils/comparador";
 import { normalizarItem } from "../utils/items";
 import { describirOpcion } from "../utils/marcas";
 import { SUPERMERCADOS } from "../utils/opciones";
+import { armarCarrito, armarPedidos, CON_BUSCADOR, CON_CARRITO, CON_WEB, enlaceBusqueda } from "../utils/web";
 
 const POR_MEDIDA = { g: "kilo", ml: "litro", m: "metro", paños: "paño", u: "unidad" };
 
@@ -32,6 +34,11 @@ function resumir(nombres) {
   return nombres.length > 3 ? `${visibles} y ${nombres.length - 3} más` : visibles;
 }
 
+// "Carrefour, MasOnline y Jumbo"
+function enumerar(cadenas) {
+  return new Intl.ListFormat("es").format(cadenas.map(c => SUPERMERCADOS[c]));
+}
+
 function describirSucursal(id) {
   const sucursal = ciudades.flatMap(c => c.sucursales).find(s => s.id === id);
   if (!sucursal) return "";
@@ -54,7 +61,7 @@ function armarTexto({ supermercados, soloAfuera, sinPrecio, total }, sinMarcas, 
   ];
   if (pendientes.length) partes.push(["*Para resolver*", ...pendientes].join("\n"));
 
-  partes.push(`Total estimado: ${pesos(total)}\nPrecios oficiales del ${fechaCorta(fecha)}`);
+  partes.push(`Total estimado: ${pesos(total)}\nLos precios pueden cambiar. Oficiales del ${fechaCorta(fecha)}`);
   return partes.join("\n\n");
 }
 
@@ -221,7 +228,7 @@ function Compra({ compra, abierta, abrir, theme, children }) {
 
       {promo && (
         <div style={{ ...detalle, color: theme.text }}>
-          🏷️ En oferta{promo.hasta && ` hasta el ${fechaCorta(promo.hasta)}`}
+          🏷️ En oferta{compra.web && " en la web"}{promo.hasta && ` hasta el ${fechaCorta(promo.hasta)}`}
         </div>
       )}
       {conMas && (
@@ -250,6 +257,94 @@ function Compra({ compra, abierta, abrir, theme, children }) {
       )}
       {children}
     </div>
+  );
+}
+
+// Abre la web del supermercado con los productos cargados: ahí se elige el retiro y se paga.
+function Carrito({ cadena, compras, web, theme }) {
+  const { enlace, listos, faltan } = armarCarrito(cadena, compras, web);
+  const detalle = { margin: "6px 0 0", fontSize: 12, lineHeight: 1.4, color: theme.subText };
+  if (!enlace) return null;
+
+  return (
+    <div style={{ marginTop: 6, paddingTop: 10, borderTop: `1px solid ${theme.background}` }}>
+      <a
+        href={enlace}
+        target="_blank"
+        rel="noreferrer"
+        style={{
+          display: "block",
+          padding: 12,
+          borderRadius: 8,
+          background: "#1976D2",
+          color: "white",
+          fontSize: 14,
+          fontWeight: 600,
+          textAlign: "center",
+          textDecoration: "none"
+        }}
+      >
+        🛒 Armar carrito en {SUPERMERCADOS[cadena]} ({listos} de {compras.length})
+      </a>
+      <p style={detalle}>
+        Se abre la web del supermercado: ahí elegís el retiro y pagás. Si ya lo habías armado,
+        vaciá el carrito antes, porque las cantidades se suman.
+      </p>
+      {faltan.length > 0 && (
+        <p style={{ ...detalle, color: theme.text }}>
+          ⚠️ No {faltan.length === 1 ? "está disponible" : "están disponibles"} en la web:{" "}
+          {faltan.map(c => `${c.cantidad} x ${describirOpcion(c.opcion)}`).join("; ")}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// Donde no hay carrito automático: abre la búsqueda de cada producto y se va tildando.
+function CompraGuiada({ cadena, compras, catalogo, agregados, tildar, theme }) {
+  const listos = compras.filter(c => agregados[c.clave]).length;
+
+  return (
+    <details style={{ marginTop: 6, paddingTop: 10, borderTop: `1px solid ${theme.background}` }}>
+      <summary style={{ fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
+        🛒 Comprar en la web de {SUPERMERCADOS[cadena]} ({listos} de {compras.length})
+      </summary>
+      <p style={{ margin: "6px 0", fontSize: 12, lineHeight: 1.4, color: theme.subText }}>
+        Iniciá sesión en su web. Después, buscá cada producto, agregalo al carrito y tildalo acá.
+        {cadena === "jumbo" && " Con tu cuenta puede haber descuentos que acá no se ven."}
+      </p>
+      {compras.map(c => (
+        <div key={c.clave} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 0", fontSize: 14 }}>
+          <label style={{ display: "flex", alignItems: "center", gap: 8, flex: 1, minWidth: 0, lineHeight: 1.3 }}>
+            <input
+              type="checkbox"
+              checked={Boolean(agregados[c.clave])}
+              onChange={e => tildar(c.clave, e.target.checked)}
+              style={{ width: 20, height: 20, flexShrink: 0 }}
+            />
+            <span style={{ minWidth: 0, overflowWrap: "anywhere", opacity: agregados[c.clave] ? 0.5 : 1 }}>
+              <b>{c.cantidad} x</b> {describirOpcion(c.opcion)}
+            </span>
+          </label>
+          {/* ✅ siempre la misma pestaña, para no abrir una por producto */}
+          <a
+            href={enlaceBusqueda(cadena, c.opcion, catalogo.porEan.get(c.opcion.ean)?.marca)}
+            target={`super-${cadena}`}
+            referrerPolicy="no-referrer"
+            style={{
+              padding: "8px 10px",
+              borderRadius: 8,
+              border: `1px solid ${theme.subText}`,
+              color: theme.text,
+              fontSize: 13,
+              textDecoration: "none"
+            }}
+          >
+            Buscar
+          </a>
+        </div>
+      ))}
+    </details>
   );
 }
 
@@ -351,6 +446,7 @@ export default function Comparador({
   const [fallo, setFallo] = useState(false);
   const [abierta, setAbierta] = useState(null);
   const [guardando, setGuardando] = useState(false);
+  const [consulta, setConsulta] = useState({ web: {}, buscando: true, fallaron: [] });
   const { cantidades, forzados, fijadas } = ajustes;
   const elegida = ajustes.elegida
     || (listaActual.length || !listas.length ? "actual" : listas[0].id);
@@ -383,12 +479,38 @@ export default function Comparador({
     .map(i => ({ ...i, cantidad: cantidades[i.clave] ?? i.cantidad }))
     .filter(i => i.cantidad > 0);
 
+  // ✅ precios web de lo que se está comparando, y otra vez al cambiar una cantidad
+  const cp = opciones?.codigoPostal;
+  const cadenasWeb = CON_WEB
+    .filter(c => opciones && opciones.supermercados[c]?.uso !== "no")
+    .join();
+  useEffect(() => {
+    if (!catalogo || !cp) return;
+    let vigente = true;
+
+    const espera = setTimeout(async () => {
+      const mostrar = cambios => vigente && setConsulta(prev => ({ ...prev, web: leerPreciosWeb(cp), ...cambios }));
+      mostrar({ buscando: true });
+      const cadenas = cadenasWeb.split(",").filter(Boolean);
+      const resultados = await Promise.allSettled(cadenas.map(c =>
+        Promise.all(armarPedidos(c, ajustados, catalogo).map(items => pedirPreciosWeb(c, cp, items)))
+      ));
+      resultados.filter(r => r.reason).forEach(r => console.error(r.reason));
+      mostrar({ buscando: false, fallaron: cadenas.filter((_, i) => resultados[i].status === "rejected") });
+    }, 400);
+
+    return () => {
+      vigente = false;
+      clearTimeout(espera);
+    };
+  }, [ajustados, catalogo, cp, cadenasWeb]);
+
   const resultado = useMemo(() => {
     if (!catalogo || !opciones) return null;
     // ✅ fecha local: con toISOString, a la noche ya sería mañana
     const hoy = new Date().toLocaleDateString("sv");
-    return comparar({ renglones: ajustados, catalogo, opciones, forzados, hoy });
-  }, [ajustados, catalogo, opciones, forzados]);
+    return comparar({ renglones: ajustados, catalogo, web: consulta.web, opciones, forzados, hoy });
+  }, [ajustados, catalogo, consulta.web, opciones, forzados]);
 
   const simple = {
     padding: "6px 10px",
@@ -450,6 +572,9 @@ export default function Comparador({
   }
 
   const sacados = [...renglones, ...sinOpciones].filter(r => r.cantidad > 0 && cantidades[r.clave] === 0);
+  const conWeb = CON_WEB.filter(c =>
+    Object.entries(consulta.web).some(([clave, dato]) => dato.disponible && clave.startsWith(`${c}|`))
+  );
   const omitidos = Object.keys(forzados).filter(c => forzados[c] === false);
 
   return (
@@ -504,9 +629,18 @@ export default function Comparador({
             <div style={{ fontSize: 13 }}>Total estimado</div>
             <div style={{ fontSize: 24, fontWeight: 600, lineHeight: 1.3 }}>{pesos(resultado.total)}</div>
             <div style={{ fontSize: 12, lineHeight: 1.4 }}>
-              Precios oficiales del {fechaCorta(catalogo.fecha)}. En la web pueden ser distintos.
+              Precios oficiales del {fechaCorta(catalogo.fecha)}
+              {conWeb.length > 0 && `, y de la web en ${enumerar(conWeb)}`}.
+              {consulta.buscando && " Buscando precios web..."}
             </div>
           </div>
+
+          {!consulta.buscando && consulta.fallaron.length > 0 && (
+            <p style={{ ...texto, marginBottom: 8 }}>
+              ⚠️ No se pudo consultar la web de {enumerar(consulta.fallaron)}:
+              se usan los precios oficiales, que no incluyen las ofertas de la web.
+            </p>
+          )}
 
           {catalogo.avisos.map(a => <p key={a} style={{ ...texto, marginBottom: 8 }}>⚠️ {a}</p>)}
 
@@ -570,6 +704,19 @@ export default function Comparador({
                   )}
                 </Compra>
               ))}
+              {CON_CARRITO[s.cadena] && !consulta.buscando && !consulta.fallaron.includes(s.cadena) && (
+                <Carrito cadena={s.cadena} compras={s.compras} web={consulta.web} theme={theme} />
+              )}
+              {CON_BUSCADOR[s.cadena] && (
+                <CompraGuiada
+                  cadena={s.cadena}
+                  compras={s.compras}
+                  catalogo={catalogo}
+                  agregados={ajustes.agregados || {}}
+                  tildar={(clave, valor) => ajustar("agregados", clave, valor)}
+                  theme={theme}
+                />
+              )}
             </Tarjeta>
           ))}
 

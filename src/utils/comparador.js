@@ -3,6 +3,7 @@ import { limpiarMarcas, proponerMarcas } from "./marcas";
 import { medidaComparable } from "./medidas";
 import { buscarIgual, normalizarNombre } from "./similares";
 import { buscarTipo, opcionesDeTipo } from "./tipos";
+import { claveWeb } from "./web";
 
 // Comprar algo que solo está en otro supermercado vale un poco más que ahorrar.
 const RECARGO_FALTANTE = 1.15;
@@ -165,6 +166,18 @@ function sinErrores(ofrecidas) {
   return ofrecidas.filter(o => o.listaPorGramo > habitual / 3);
 }
 
+// El precio web, si se conoce para esa cantidad, trae las ofertas que solo hay ahí.
+function aplicarWeb(calculo, dato, lista, cantidad) {
+  if (!dato?.disponible) return calculo;
+  const enOferta = dato.total < lista * cantidad * 0.99;
+  return {
+    total: dato.total,
+    promo: enOferta ? { precio: dato.total / cantidad, texto: "" } : null,
+    conMas: null,
+    web: true
+  };
+}
+
 // Lo que ofrece una sucursal para un renglón.
 function buscarOfrecidas(renglon, cantidad, sucursal, catalogo, hoy) {
   const ofrecidas = renglon.opciones.flatMap(o => {
@@ -172,7 +185,12 @@ function buscarOfrecidas(renglon, cantidad, sucursal, catalogo, hoy) {
     const precio = p && catalogo.precioEn(p, sucursal);
     if (!precio) return [];
 
-    const calculo = calcularPrecio(precio, cantidad, hoy);
+    const calculo = aplicarWeb(
+      calcularPrecio(precio, cantidad, hoy),
+      catalogo.webDe?.(sucursal, o.ean, cantidad),
+      precio.lista,
+      cantidad
+    );
     // ✅ por peso: el precio es de 1 kilo y se lleva una porción
     const porcion = p.porPeso && renglon.porcion;
     if (porcion) calculo.total *= porcion / p.medida[0];
@@ -398,7 +416,14 @@ function buscarMejorReparto({ renglones, ofertas, costos, minimos, cadenas, opci
 
 // `forzados`: { [cadena]: true para ir igual, false para no ir }.
 // `fijada`, en un renglón: { cadena, ean, opcion } elegidos a mano; se respetan aunque haya algo más barato.
-export function comparar({ renglones: todos, catalogo, opciones, forzados: pedidos = {}, hoy }) {
+// `web`: precios de la web de cada supermercado, por `claveWeb()`.
+export function comparar({ renglones: todos, catalogo: oficial, web = {}, opciones, forzados: pedidos = {}, hoy }) {
+  const cadenaDe = id => oficial.sucursales.find(s => s.id === id).cadena;
+  const catalogo = {
+    ...oficial,
+    webDe: (sucursal, ean, cantidad) => web[claveWeb(cadenaDe(sucursal), ean, cantidad)]
+  };
+
   const enUso = Object.entries(opciones.supermercados)
     .filter(([, s]) => s.uso !== "no")
     .map(([cadena, s]) => {
@@ -424,7 +449,6 @@ export function comparar({ renglones: todos, catalogo, opciones, forzados: pedid
     if (!pedidos[fijada.cadena]) soloFijadas.add(fijada.cadena);
   });
 
-  const cadenaDe = id => catalogo.sucursales.find(s => s.id === id).cadena;
 
   const preciosDe = (r, cantidad) => Object.fromEntries(
     enUso.flatMap(c => c.sucursales)
@@ -492,7 +516,7 @@ export function comparar({ renglones: todos, catalogo, opciones, forzados: pedid
           return {
             habituales,
             novedad: elegirNovedad(
-              sugerir(buscarEquivalentes(r, catalogo)), habituales, opciones.ahorroMinimo, r.fijada
+              sugerir(buscarEquivalentes(r, oficial)), habituales, opciones.ahorroMinimo, r.fijada
             )
           };
         },

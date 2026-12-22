@@ -12,7 +12,7 @@ App de compras del hogar, pensada para el celular: se eligen productos, se guard
 ## Comandos
 
 ```
-npm run dev       # desarrollo local; no ejecuta /api
+npm run dev       # desarrollo local; de /api solo atiende precios-web (vite.config.js)
 npm run build     # build de producción en dist/
 npm run preview   # sirve el build
 npm run lint      # ESLint; ya tiene errores previos: no agregar nuevos
@@ -45,6 +45,8 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 | `src/utils/comparador.js` | Variedades, ofertas, precio por medida y reparto entre supermercados |
 | `src/utils/medidas.js` | Medida para comparar rollos y bolsas |
 | `src/utils/equivalentes.js` | Busca lo mismo que se compra, de otra marca o tamaño |
+| `src/services/web.js` | Consulta y guarda por 30 minutos los precios web |
+| `src/utils/web.js` | Pedidos de precios web y enlace que arma el carrito |
 | `src/utils/opciones.js` | Valores iniciales y validación de las opciones |
 | `src/utils/tipos.js` | Fiambres y quesos que se comparan por tipo y no por marca |
 | `src/utils/pdf.js` | Escribe los PDF, con salto de página |
@@ -80,6 +82,7 @@ En `localStorage` se guardan `darkMode` y `autoSel`.
 - **Fiambres y quesos:** jamón, salame, queso en fetas, muzzarella, provolone y port salut se comparan por kilo entre todas las marcas, salvo que el producto tenga marcas guardadas. Lo que se vende por peso se calcula por porción (200 g; muzzarella, 500 g).
 - **Reparto:** no se va a un supermercado por menos de `minimoPedido`, salvo por un producto con `valeIr` que ahí esté en oferta o cueste `diferenciaExcepcion` % menos. Los de "Solo si conviene" se suman si ahorran `ahorroExtra`. Lo que queda afuera siempre se muestra, y se puede incluir igual.
 - **Edición en el comparador:** cantidad, opción, supermercado y productos sacados valen solo para esa comparación; no cambian las marcas ni la lista guardada, salvo las cantidades al tocar "Guardar cantidades en la lista". Lo elegido a mano se respeta aunque no llegue al mínimo, con aviso. "Si compraras todo en un solo supermercado" es informativo: no influye en el reparto.
+- **Precios web:** en Carrefour, MasOnline y Jumbo el precio de la web reemplaza al oficial, porque trae ofertas que SEPA no informa y que dependen de la cantidad. Si la web falla o no tiene el producto, vale el oficial. "Armar carrito" solo abre un enlace: la app no pide ni guarda cuentas de los supermercados. En La Anónima y Jumbo, que no lo permiten, se abre la búsqueda de cada producto, por código de barras, y se va tildando.
 - **Ofertas fuera de lo habitual:** al abrir un producto en el comparador, si lo mismo de otra marca o tamaño está en oferta y ahorra `ahorroMinimo` % o más, aparece primero una sola sugerencia. Nunca se elige sola.
 - La autoselección solo borra la selección al apagarla.
 - Las listas se relacionan con el catálogo por nombre, no por ID: renombrar un producto lo separa de su historial.
@@ -104,6 +107,8 @@ En `localStorage` se guardan `darkMode` y `autoSel`.
 ## Entorno y Vercel
 
 Las seis variables `VITE_FIREBASE_*` de `.env.example` van en `.env.local` y en Vercel (Production y Preview). Vite las incorpora al compilar: cambiarlas exige un nuevo deploy y sus valores quedan visibles en el navegador. No usar el prefijo `VITE_` para secretos.
+
+`api/precios-web.js` consulta la web de Carrefour, MasOnline y Jumbo (VTEX). Los dos primeros usan el código postal; en Jumbo la sucursal es el vendedor `jumboargentinaj5277comodoro`: al sumar otra ciudad hay que cambiarlo. Jumbo muestra algunos descuentos solo con la sesión iniciada: esos no se ven. La Anónima bloquea las consultas automáticas: no intentar evitarlo.
 
 `api/search.js` es una función de Vercel que lee `carrefour_full.json` desde la raíz. Para probarla hace falta `vercel dev` o un deploy de Preview.
 
