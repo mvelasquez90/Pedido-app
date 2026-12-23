@@ -20,12 +20,13 @@ import {
   normalizarItem
 } from "./utils/items";
 import { escribirCategorias, escribirTexto } from "./utils/pdf";
+import { categoriaDe } from "./utils/lista";
 import { proponerMarcas } from "./utils/marcas";
 import { completarOpciones } from "./utils/opciones";
-import { buscarIgual, buscarSimilar, normalizarNombre } from "./utils/similares";
+import { buscarIgual, normalizarNombre } from "./utils/similares";
 
-import CategoryView from "./components/CategoryView";
-import Otros from "./components/Otros";
+import Lista from "./components/Lista";
+import BorrarHistorial from "./components/BorrarHistorial";
 import Estadisticas from "./components/Estadisticas";
 import Marcas from "./components/Marcas";
 import Opciones from "./components/Opciones";
@@ -38,7 +39,7 @@ export default function App({ usuario }) {
 
   // ✅ ESTADOS
   const [productos, setProductos] = useState([]);
-  const [categoria, setCategoria] = useState("alimentos");
+  const [categoria, setCategoria] = useState("lista");
   const [datos, setDatos] = useState({});
   const [otros, setOtros] = useState([]);
   const [listas, setListas] = useState([]);
@@ -48,7 +49,6 @@ export default function App({ usuario }) {
   const [showLogin, setShowLogin] = useState(false);
   const [password, setPassword] = useState("");
   const [sinPermiso, setSinPermiso] = useState(false);
-  const [guardandoProductos, setGuardandoProductos] = useState(false);
   const [hogar, setHogar] = useState(null);
   const [hogarPorSubir, setHogarPorSubir] = useState(null);
   const [opciones, setOpciones] = useState(null);
@@ -233,9 +233,11 @@ function generarTextoLista(items) {
     
 const linea = formatearItem(i);
 
-    if (prod?.categoria === "alimentos") {
+    // ✅ lo escrito a mano va en la categoría que se le eligió
+    const categoria = categoriaDe(prod || i);
+    if (categoria === "alimentos") {
       alimentos.push(linea);
-    } else if (prod?.categoria === "limpieza") {
+    } else if (categoria === "limpieza") {
       limpieza.push(linea);
     } else {
       otros.push(linea);
@@ -416,11 +418,32 @@ Object.entries(historial).forEach(([producto, meses]) => {
     }));
   }
 
-  // ✅ reemplaza lo escrito en "Otros" por el producto del catálogo
-  function usarExistente(o, producto) {
-    seleccionarProducto(producto, o);
-    setOtros(prev => prev.filter(x => x !== o));
-    toast.success(`${producto.nombre} seleccionado`);
+  // ✅ usa el del catálogo en lugar de lo que se estaba escribiendo
+  function usarExistente(producto, previo) {
+    const actual = datos[producto.id];
+    seleccionarProducto(producto, previo || (actual?.checked ? actual : {}));
+    if (previo) setOtros(prev => prev.filter(o => o !== previo));
+    toast.success(`${producto.nombre} está en la lista`);
+  }
+
+  // ✅ suma un producto nuevo: al catálogo, o solo a esta lista. `previo` es el que reemplaza
+  async function agregarProducto({ nombre, categoria, guardar, sinVincular }, previo) {
+    const elegido = { cantidad: previo?.cantidad || 1, comentario: previo?.comentario || "" };
+
+    if (!guardar) {
+      const nuevo = { nombre, ...elegido, categoria };
+      setOtros(prev => (previo ? prev.map(o => (o === previo ? nuevo : o)) : [...prev, nuevo]));
+      return;
+    }
+
+    const nuevo = { nombre, categoria };
+    // ✅ lo que ya se compró queda vinculado con sus marcas
+    const propuesta = !sinVincular && proponerMarcas(nombre, hogar, productos);
+    if (propuesta) nuevo.marcas = propuesta.marcas;
+    const id = await guardarProducto(nuevo);
+    seleccionarProducto({ ...nuevo, id }, elegido);
+    if (previo) setOtros(prev => prev.filter(o => o !== previo));
+    toast.success(`${nombre} se guardó en el catálogo`);
   }
 
 
@@ -550,57 +573,6 @@ async function eliminarLista(id) {
 
 
 
-async function guardarProductos() {
-  const aGuardar = otros.filter(
-    o => o.nombre?.trim() && (o.categoria || "otros") !== "otros"
-  );
-
-  if (!aGuardar.length) {
-    toast("Escribí un producto y elegí 🍎 o 🧼 para guardarlo");
-    return;
-  }
-
-  const catalogo = [...productos];
-  const listos = new Set();
-  setGuardandoProductos(true);
-
-  try {
-    for (const o of aGuardar) {
-      const nombre = o.nombre.trim();
-      let producto = buscarIgual(nombre, catalogo);
-
-      if (!producto) {
-        const similar = buscarSimilar(nombre, catalogo);
-
-        if (similar && !confirm(
-          `"${nombre}" se parece a "${similar.nombre}", que ya existe. ¿Agregarlo igual como producto nuevo?`
-        )) continue;
-
-        const nuevo = { nombre, categoria: o.categoria };
-        // ✅ lo que ya se compró queda vinculado con sus marcas
-        const propuesta = !o.sinVincular && proponerMarcas(nombre, hogar, catalogo);
-        if (propuesta) nuevo.marcas = propuesta.marcas;
-        producto = { ...nuevo, id: await guardarProducto(nuevo) };
-        catalogo.push(producto);
-      }
-
-      seleccionarProducto(producto, o);
-      listos.add(o);
-    }
-
-    if (listos.size) toast.success("✅ Productos guardados");
-  } catch (error) {
-    console.error(error);
-    toast.error("No se pudieron guardar todos los productos");
-  } finally {
-    // ✅ los que no se guardaron quedan para revisar
-    setOtros(prev => prev.filter(o => !listos.has(o)));
-    setGuardandoProductos(false);
-  }
-}
-
-
-
   
 function generarTexto() {
   return generarTextoLista(generarLista());
@@ -626,8 +598,8 @@ function generarTexto() {
       padding: "8px 0",
       borderRadius: 12,
       border: "none",
-      background: active ? "#4CAF50" : theme.card,
-      color: active ? "white" : theme.text,
+      background: active ? "var(--verde)" : theme.card,
+      color: active ? "var(--sobre-verde)" : theme.text,
       fontSize: 11,
       textAlign: "center",
       lineHeight: "1.2",
@@ -668,7 +640,8 @@ function enviarLista(lista) {
 const itemsNormalizados = lista.items.map(i => ({
   producto: i.producto,
   cantidad: i.cantidad || 1,
-  comentario: i.comentario || ""
+  comentario: i.comentario || "",
+  categoria: i.categoria
 }));
 
 const texto = generarTextoLista(itemsNormalizados);
@@ -701,9 +674,10 @@ function agruparItemsPDF(items) {
   items.forEach(i => {
     const prod = productos.find(p => p.nombre === i.producto);
 
-    if (prod?.categoria === "alimentos") {
+    const categoria = categoriaDe(prod || i);
+    if (categoria === "alimentos") {
       alimentos.push(i);
-    } else if (prod?.categoria === "limpieza") {
+    } else if (categoria === "limpieza") {
       limpieza.push(i);
     } else {
       otros.push(i);
@@ -747,7 +721,7 @@ function reutilizarLista(lista) {
   setDatos(nuevoDatos);
   setOtros(nuevosOtros);
 
-  setCategoria("alimentos");
+  setCategoria("lista");
 }
 
 
@@ -830,7 +804,7 @@ const faltantes = sugeridos.filter(
   return (
     
 
-<div style={{
+<div data-tema={darkMode ? "oscuro" : "claro"} style={{
   width: "100%",
   maxWidth: 480,
   minWidth: 320,
@@ -888,7 +862,7 @@ onClick={() => {
   </button>
 
   <button
-    onClick={() => setCategoria(categoria === "opciones" ? "alimentos" : "opciones")}
+    onClick={() => setCategoria(categoria === "opciones" ? "lista" : "opciones")}
     title="Opciones"
     aria-label="Opciones"
     style={{
@@ -1107,12 +1081,10 @@ onClick={() => {
 
       {/* CATEGORÍAS */}
       <div style={{ display: "flex", gap: 4, marginBottom: 15 }}>        
-        <button style={btn(categoria==="alimentos")} onClick={()=>setCategoria("alimentos")}>🍎 <br/>Alimentos</button>
-        <button style={btn(categoria==="limpieza")} onClick={()=>setCategoria("limpieza")}>🧼<br/>Limpieza</button>
-        <button style={btn(categoria==="otros")} onClick={()=>setCategoria("otros")}>➕<br/> Otros</button>
+        <button style={btn(categoria==="lista")} onClick={()=>setCategoria("lista")}>🛒<br/>Lista</button>
         <button style={btn(categoria==="stats")} onClick={()=>setCategoria("stats")}>📊<br/> Stats</button>
         <button style={btn(categoria==="marcas")} onClick={()=>{ setMarcasPorRevisar(null); setCategoria("marcas"); }}>🏷️<br/> Marcas</button>
-        <button style={btn(categoria==="listas")} onClick={() => setCategoria("listas")}>📁 <br/>Listas</button>
+        <button style={btn(categoria==="listas")} onClick={() => setCategoria("listas")}>📁 <br/>Historial</button>
 
       </div>
 
@@ -1123,22 +1095,11 @@ onClick={() => {
       }}>
 
         
-{categoria === "otros" ? (
- 
-  <Otros
-    otros={otros}
-    setOtros={setOtros}
-    guardarProductos={guardarProductos}
-    guardando={guardandoProductos}
-    productos={productos}
-    usarExistente={usarExistente}
-    hogar={hogar}
-    theme={theme}
-    devMode={devMode}
-  />
-
-) : categoria === "stats" ? (
-  <Estadisticas stats={stats} productos={productos} />
+{categoria === "stats" ? (
+  <>
+    <Estadisticas stats={stats} productos={productos} />
+    {devMode && <BorrarHistorial />}
+  </>
 
 ) : categoria === "marcas" ? (
   <Marcas
@@ -1175,7 +1136,7 @@ onClick={() => {
     opciones={opciones}
     borrador={opcionesSinGuardar}
     setBorrador={setOpcionesSinGuardar}
-    volver={() => setCategoria("alimentos")}
+    volver={() => setCategoria("lista")}
     theme={theme}
   />
 
@@ -1273,12 +1234,15 @@ onClick={() => {
   </div>
 
 ) : (
-  <CategoryView
+  <Lista
     productos={productos}
-    categoria={categoria}
     datos={datos}
     setDatos={setDatos}
-    theme={theme}
+    otros={otros}
+    setOtros={setOtros}
+    agregarProducto={agregarProducto}
+    usarExistente={usarExistente}
+    hogar={hogar}
     devMode={devMode}
   />
 )}

@@ -37,6 +37,33 @@ body {
   font-family: var(--sans);
 }
 
+/* ✅ COLORES DE LAS PANTALLAS NUEVAS: App indica el tema con data-tema */
+[data-tema="claro"] {
+  --fondo: #ffffff;
+  --tinta: #17211b;
+  --gris: #5b6860;
+  --linea: #e3e9e5;
+  --campo: #f0f4f1;
+  --verde: #17693f;
+  --suave: #e4f3ea;
+  --sobre-verde: #ffffff;
+  --rojo: #b8321f;
+  color-scheme: light;
+}
+
+[data-tema="oscuro"] {
+  --fondo: #121212;
+  --tinta: #eef3ef;
+  --gris: #a3b0a8;
+  --linea: #29312c;
+  --campo: #1e2521;
+  --verde: #5fce93;
+  --suave: #1a3325;
+  --sobre-verde: #08150d;
+  --rojo: #ff9a87;
+  color-scheme: dark;
+}
+
 /* ✅ PLACEHOLDER CLARO */
 input::placeholder {
   color: #888;

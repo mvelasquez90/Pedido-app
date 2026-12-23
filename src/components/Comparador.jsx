@@ -778,7 +778,7 @@ export default function Comparador({
 
           {sinAgregar.length > 0 && (
             <p style={{ ...texto, marginBottom: 10 }}>
-              Para elegirles marcas, primero guardá en "Otros":{" "}
+              Para elegirles marcas, primero guardá en el catálogo, desde la Lista:{" "}
               <b style={{ color: theme.text }}>{resumir(sinAgregar)}</b>
             </p>
           )}

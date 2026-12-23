@@ -28,9 +28,11 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 |---|---|
 | `src/App.jsx` | Estado, suscripciones, autoselección, guardar, historial, WhatsApp, PDF, tema y modo administrador |
 | `src/components/Acceso.jsx` | Inicio de sesión con Google; muestra la app solo con sesión iniciada |
-| `src/components/CategoryView.jsx` | Productos de una categoría, con búsqueda |
-| `src/components/ProductItem.jsx` | Fila de producto; en modo administrador, editar y borrar |
-| `src/components/Otros.jsx` | Productos escritos a mano; en modo administrador, borrar todo el historial |
+| `src/components/Lista.jsx` | Lista única: catálogo y productos escritos a mano, con buscador y filtros |
+| `src/components/FilaProducto.jsx` | Fila de producto: marcar, cantidad y comentario; en modo administrador, editar y borrar |
+| `src/components/AgregarProducto.jsx` | Ventana para agregar un producto, al catálogo o solo a esta lista |
+| `src/components/BorrarHistorial.jsx` | En modo administrador, borra todas las listas, desde Stats |
+| `src/components/Icono.jsx` | Íconos de las pantallas nuevas |
 | `src/components/Estadisticas.jsx`, `GraficoEstadisticas.jsx` | Más y menos comprados; gráficos con Recharts |
 | `src/components/Marcas.jsx` | Marcas, tamaños y variedades aceptados por producto |
 | `src/components/Opciones.jsx` | Ciudad, código postal, supermercados, sucursales y aviso de ahorro |
@@ -43,6 +45,7 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 | `src/services/hogar.js` | Propuesta de marcas, historial de compras, opciones y catálogo de supermercados |
 | `src/utils/fecha.js` | Mes y año de la lista; días desde una fecha |
 | `src/utils/items.js` | Normaliza, ordena y formatea los ítems de las listas |
+| `src/utils/lista.js` | Categorías; arma los grupos que muestra la lista |
 | `src/utils/marcas.js` | Propone marcas, vincula compras anteriores y busca opciones |
 | `src/utils/comparador.js` | Variedades, ofertas, precio por medida y reparto entre supermercados |
 | `src/utils/buscador.js` | Busca en los precios oficiales y ordena por kilo, litro o metro |
@@ -82,9 +85,9 @@ En `localStorage` se guardan `darkMode` y `autoSel`.
 - **Autoselección:** marca los productos comprados en 2 o más meses consecutivos, si todavía no hay nada seleccionado.
 - **Orden:** alfabético en español dentro de cada categoría, en pantalla, WhatsApp y PDF.
 - **`nombre` y `producto`:** el catálogo y "Otros" usan `nombre`; los ítems de una lista usan `producto`. Hay listas viejas guardadas con `nombre`, así que todo ítem leído o guardado pasa por `normalizarItem()`.
-- **Repetidos:** `buscarIgual()` ignora mayúsculas y tildes; `buscarSimilar()` tolera plurales y errores de tipeo. "Pan" y "Pan rallado" son distintos. Lo escrito en "Otros" no cambia la selección hasta tocar "Usar ese" o "Guardar productos".
+- **Repetidos:** `buscarIgual()` ignora mayúsculas y tildes; `buscarSimilar()` tolera plurales y errores de tipeo. "Pan" y "Pan rallado" son distintos. Al agregar uno que ya existe solo se puede tocar "Usar ese"; si es parecido, se avisa.
 - **Marcas:** entre las opciones de una variedad se busca la más barata por kilo, litro o metro. Las variedades no se reemplazan entre sí. La propuesta se guarda recién al tocar "Guardar".
-- **Vínculo:** un producto nuevo de "Otros" se guarda con las marcas de sus compras anteriores, salvo que se toque "No vincular".
+- **Vínculo:** un producto nuevo que se guarda en el catálogo queda con las marcas de sus compras anteriores, salvo que se toque "No vincular".
 - **Fiambres y quesos:** jamón, salame, queso en fetas, muzzarella, provolone y port salut se comparan por kilo entre todas las marcas, salvo que el producto tenga marcas guardadas. Lo que se vende por peso se calcula por porción (200 g; muzzarella, 500 g).
 - **Reparto:** no se va a un supermercado por menos de `minimoPedido`, salvo por un producto con `valeIr` que ahí esté en oferta o cueste `diferenciaExcepcion` % menos. Los de "Solo si conviene" se suman si ahorran `ahorroExtra`. El `armado` de cada supermercado cuenta como gasto de ir, pero no suma para llegar al mínimo. Lo que queda afuera siempre se muestra, y se puede incluir igual.
 - **Edición en el comparador:** cantidad, opción, supermercado y productos sacados valen solo para esa comparación; no cambian las marcas ni la lista guardada, salvo las cantidades al tocar "Guardar cantidades en la lista". Lo elegido a mano se respeta aunque no llegue al mínimo, con aviso. "Si compraras todo en un solo supermercado" es informativo: no influye en el reparto.
@@ -100,6 +103,7 @@ En `localStorage` se guardan `darkMode` y `autoSel`.
 
 - Interfaz, nombres de funciones y comentarios en español (rioplatense en la interfaz).
 - Componentes funcionales con hooks y estilos en línea. Los colores del tema salen de `theme`, en `App.jsx`. `src/index.css` tiene los estilos globales; `src/App.css` no se importa.
+- **Rediseño en curso, por etapas:** las pantallas nuevas (hoy, la lista) usan CSS Modules y los colores de `src/index.css` (`--verde`, `--tinta`...), que cambian con `data-tema`. Las demás siguen con estilos en línea y `theme` hasta que les toque. Faltan la barra de abajo, Comparar y el resto.
 - Avisos con `react-hot-toast`.
 - La lógica nueva sin interfaz va en `src/utils/`, para no agrandar `App.jsx`.
 - Cambios chicos y puntuales: no reformatear `App.jsx` al corregir otra cosa.

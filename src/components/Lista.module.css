@@ -1,0 +1,408 @@
+.lista {
+  min-height: 300px;
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.35;
+  letter-spacing: normal;
+  color: var(--tinta);
+}
+
+.lista button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lista :focus-visible {
+  outline: 3px solid var(--verde);
+  outline-offset: 1px;
+}
+
+.lista svg {
+  flex: none;
+}
+
+/* Buscador y filtros */
+.buscador {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 14px;
+  border-radius: 14px;
+  background: var(--campo);
+  color: var(--gris);
+}
+
+.buscador:focus-within {
+  outline: 2px solid var(--verde);
+}
+
+.buscador input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--tinta);
+  font-size: 16px;
+}
+
+.lista .icono {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  color: var(--gris);
+}
+
+.filtros {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 12px 2px 4px;
+  scrollbar-width: none;
+}
+
+.lista .filtro {
+  flex: none;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  background: var(--campo);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.lista .filtro[aria-pressed="true"] {
+  background: var(--tinta);
+  color: var(--fondo);
+}
+
+.titulo {
+  margin: 18px 0 4px;
+  color: var(--gris);
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: normal;
+}
+
+.vacio {
+  padding: 32px 0;
+  color: var(--gris);
+  text-align: center;
+}
+
+/* Filas */
+.fila {
+  border-bottom: 1px solid var(--linea);
+}
+
+.elegida {
+  margin: 4px 0;
+  border-color: transparent;
+  border-radius: 14px;
+  background: var(--suave);
+}
+
+.principal {
+  display: flex;
+  align-items: center;
+  padding-right: 8px;
+}
+
+.lista .marcar {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 8px;
+}
+
+.nombre {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.elegida .nombre {
+  font-weight: 700;
+}
+
+.tilde {
+  display: grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--gris);
+  border-radius: 50%;
+  color: transparent;
+}
+
+.elegida .tilde {
+  border-color: var(--verde);
+  background: var(--verde);
+  color: var(--sobre-verde);
+}
+
+.cantidad {
+  display: flex;
+  align-items: center;
+  flex: none;
+  border-radius: 12px;
+  background: var(--fondo);
+}
+
+.cantidad .icono {
+  color: var(--verde);
+}
+
+.cantidad input {
+  width: 32px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tinta);
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+  appearance: textfield;
+}
+
+.cantidad input::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+.extra {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 8px 46px;
+}
+
+.extra input,
+.extra select {
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--gris);
+  border-radius: 0;
+  background: none;
+  color: var(--tinta);
+  font-size: 16px;
+}
+
+.extra option {
+  background: var(--fondo);
+}
+
+.extra small {
+  flex: 1;
+  color: var(--gris);
+  font-size: 13px;
+}
+
+.lista .enlace {
+  min-height: 44px;
+  padding: 0 8px;
+  color: var(--verde);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.lista .peligro {
+  color: var(--rojo);
+}
+
+.lista .agregar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 60px;
+  margin-top: 8px;
+  padding: 8px;
+  color: var(--verde);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* Agregar un producto */
+.hoja {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 480px;
+  max-height: 90dvh;
+  margin: auto auto 0;
+  padding: 20px;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 22px 22px 0 0;
+  background: var(--fondo);
+  color: var(--tinta);
+}
+
+.lista .hoja:focus {
+  outline: 0;
+}
+
+.hoja::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.hoja h2 {
+  margin: 0 0 14px;
+  font-family: var(--sans);
+  font-size: 22px;
+}
+
+.campo {
+  box-sizing: border-box;
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--campo);
+  color: var(--tinta);
+  font-size: 16px;
+}
+
+.aviso {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 14px;
+  background: var(--suave);
+  font-size: 15px;
+}
+
+.lista .aviso button {
+  flex: none;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--fondo);
+  color: var(--verde);
+  font-weight: 700;
+}
+
+.categorias {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.lista .categorias button {
+  height: 44px;
+  border-radius: 12px;
+  background: var(--campo);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.lista .categorias button[aria-pressed="true"] {
+  background: var(--tinta);
+  color: var(--fondo);
+}
+
+.lista .interruptor {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  min-height: 60px;
+  margin-top: 6px;
+  padding: 8px 0;
+}
+
+.interruptor small,
+.detalle {
+  display: block;
+  color: var(--gris);
+  font-size: 14px;
+}
+
+.detalle ul {
+  margin: 2px 0;
+  padding-left: 18px;
+}
+
+.llave {
+  flex: none;
+  box-sizing: border-box;
+  width: 52px;
+  height: 32px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--gris);
+}
+
+.llave::after {
+  display: block;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--fondo);
+  content: "";
+}
+
+.interruptor[aria-checked="true"] .llave {
+  background: var(--verde);
+}
+
+.interruptor[aria-checked="true"] .llave::after {
+  margin-left: 20px;
+}
+
+.error {
+  margin-top: 8px;
+  color: var(--rojo);
+  font-size: 15px;
+}
+
+.botones {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.lista .botones button {
+  min-height: 52px;
+  border-radius: 14px;
+  background: var(--campo);
+  font-weight: 700;
+  text-align: center;
+}
+
+.lista .botones .confirmar {
+  background: var(--verde);
+  color: var(--sobre-verde);
+}
+
+.lista button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
