@@ -34,6 +34,7 @@ import BorrarHistorial from "./components/BorrarHistorial";
 import Estadisticas from "./components/Estadisticas";
 import Marcas from "./components/Marcas";
 import Opciones from "./components/Opciones";
+import BuscarPrecio from "./components/BuscarPrecio";
 import Comparador from "./components/Comparador";
 
 export default function App({ usuario }) {
@@ -44,6 +45,7 @@ export default function App({ usuario }) {
   // ✅ ESTADOS
   const [productos, setProductos] = useState([]);
   const [categoria, setCategoria] = useState("lista");
+  const [precioBuscado, setPrecioBuscado] = useState("");
   const [datos, setDatos] = useState({});
   const [otros, setOtros] = useState([]);
   const [listas, setListas] = useState([]);
@@ -838,6 +840,9 @@ const faltantes = sugeridos.filter(
     borradores={marcasSinGuardar}
     setBorradores={setMarcasSinGuardar}
   />
+
+) : categoria === "buscar" ? (
+  <BuscarPrecio opciones={opciones} texto={precioBuscado} setTexto={setPrecioBuscado} />
 
 ) : categoria === "comparar" ? (
   <Comparador

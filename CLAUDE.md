@@ -32,7 +32,7 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 | `src/components/FilaProducto.jsx` | Fila de producto: marcar, cantidad y comentario; en modo administrador, editar y borrar |
 | `src/components/AgregarProducto.jsx` | Ventana para agregar un producto, al catálogo o solo a esta lista |
 | `src/components/BorrarHistorial.jsx` | En modo administrador, borra todas las listas, desde Estadísticas |
-| `src/components/BarraInferior.jsx` | Secciones (Lista, Comparar, Historial y Más) y acciones de la lista |
+| `src/components/BarraInferior.jsx` | Secciones (Lista, Buscar, Comparar, Historial y Más) y acciones de la lista |
 | `src/components/Mas.jsx` | Entrada a Marcas, Estadísticas y Opciones; autoselección, modo oscuro, administrador y sesión |
 | `src/components/Historial.jsx` | Listas guardadas: usar, enviar, PDF y borrar |
 | `src/components/Hoja.jsx`, `Fila.jsx` | Ventana que sube desde abajo y renglón de menú |
@@ -41,7 +41,8 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 | `src/components/Marcas.jsx` | Marcas, tamaños y variedades aceptados por producto |
 | `src/components/Opciones.jsx` | Ciudad, código postal, supermercados, sucursales y aviso de ahorro |
 | `src/components/Comparador.jsx` | Reparte una lista entre supermercados según el precio |
-| `src/components/BuscarPrecio.jsx` | Busca un producto suelto y muestra dónde está más barato |
+| `src/components/BuscarPrecio.jsx` | Sección Buscar: dónde está más barato un producto suelto, también con las promociones bancarias |
+| `src/hooks/usePromos.js` | Trae las promociones bancarias de cada supermercado |
 | `src/components/PromosBancarias.jsx` | Promociones bancarias del día elegido, dentro del comparador |
 | `src/components/Contador.jsx` | Cantidad con "−" y "+", en el comparador |
 | `src/components/SearchBar.jsx` | Campo de búsqueda |
@@ -60,7 +61,7 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 | `src/services/web.js` | Consulta y guarda por 30 minutos los precios web y las promociones bancarias |
 | `src/utils/web.js` | Pedidos de precios web y enlace que arma el carrito |
 | `src/utils/favorito.js` | Código del favorito que carga el carrito de Jumbo |
-| `src/utils/bancos.js` | Bancos, tarjetas y billeteras; elige qué promociones se pueden usar |
+| `src/utils/bancos.js` | Bancos, tarjetas y billeteras; elige qué promociones se pueden usar y estima el precio con ellas |
 | `src/utils/opciones.js` | Valores iniciales y validación de las opciones |
 | `src/utils/tipos.js` | Fiambres y quesos que se comparan por tipo y no por marca |
 | `src/utils/pdf.js` | Escribe los PDF, con salto de página |
@@ -73,7 +74,7 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 - `listas`: `{ mes, anio, fecha, items: [{ producto, cantidad, comentario }] }`. `mes` va de 1 a 12. Un ítem puede tener `variedades: [{ variedad, cantidad }]`, que vale mientras sume su `cantidad`. Los ítems de "Otros" también pueden tener `categoria`.
 
 - `hogar/datos`: `{ generado, propuesta, compras }`, un solo documento con las marcas propuestas y las compras de los últimos 24 meses.
-- `hogar/opciones`: `{ ciudad, codigoPostal, medios, ahorroMinimo, minimoPedido, ahorroExtra, diferenciaExcepcion, supermercados: { [cadena]: { uso, sucursales, armado, socio } } }`, con `uso` = `siempre`, `siConviene` o `no`. `sucursales` vacío: se comparan todas. `armado`: costo de preparar el pedido; en MasOnline, $1.500 si no se cambió. `socio`: si se tiene Mi Carrefour; solo se usa en Carrefour. `medios`: ID de `src/utils/bancos.js`.
+- `hogar/opciones`: `{ ciudad, codigoPostal, medios, jubilado, ahorroMinimo, minimoPedido, ahorroExtra, diferenciaExcepcion, supermercados: { [cadena]: { uso, sucursales, armado, socio } } }`, con `uso` = `siempre`, `siConviene` o `no`. `sucursales` vacío: se comparan todas. `armado`: costo de preparar el pedido; en MasOnline, $1.500 si no se cambió. `socio`: si se tiene Mi Carrefour; solo se usa en Carrefour. `medios`: ID de `src/utils/bancos.js`. `jubilado`: suma las promociones para jubilados y Anses.
 
 `productos`, `listas` y `hogar/opciones` se leen en tiempo real con `onSnapshot`; `hogar/datos`, una vez al abrir.
 
@@ -97,9 +98,10 @@ En `localStorage` se guardan `darkMode` y `autoSel`.
 - **Reparto:** no se va a un supermercado por menos de `minimoPedido`, salvo por un producto con `valeIr` que ahí esté en oferta o cueste `diferenciaExcepcion` % menos. Los de "Solo si conviene" se suman si ahorran `ahorroExtra`. El `armado` de cada supermercado cuenta como gasto de ir, pero no suma para llegar al mínimo. Lo que queda afuera siempre se muestra, y se puede incluir igual.
 - **Edición en el comparador:** cantidad, opción, supermercado y productos sacados valen solo para esa comparación; no cambian las marcas ni la lista guardada, salvo las cantidades al tocar "Guardar cantidades en la lista". Lo elegido a mano se respeta aunque no llegue al mínimo, con aviso. "Si compraras todo en un solo supermercado" es informativo: no influye en el reparto.
 - **Precios web:** en Carrefour, MasOnline y Jumbo el precio de la web reemplaza al oficial, porque trae ofertas que SEPA no informa y que dependen de la cantidad. Lo que la web no tiene disponible no se asigna a ese supermercado: se busca otra opción u otro supermercado, y si no hay, se muestra en "No disponibles en la web". Si la web falla, o de 5 o más productos no tiene ninguno, vale el oficial. "Armar carrito" solo abre un enlace: la app no pide ni guarda cuentas de los supermercados. Jumbo no acepta ese enlace: el pedido va en la dirección (`#pedido=canal/vendedor/sku:cantidad,...`) y lo carga un favorito que cada persona crea en su navegador; si cambia `favorito.js`, hay que volver a crearlo. En La Anónima, que no permite nada de eso, y también en Jumbo, se abre la búsqueda de cada producto, por código de barras, y se va tildando. En Jumbo esa lista es lo principal y el favorito queda plegado, como opcional: un carrito armado desde la app o un servidor no se puede pasar al navegador de quien compra.
-- **Buscador de precios:** busca en todos los productos oficiales, aunque no estén en la lista, y solo en los supermercados que se usan. Compara una unidad. No cambia la lista ni el reparto. Consulta la web de a 8 productos, para no hacer pedidos de más. Lo que un supermercado no informa a SEPA no aparece, aunque lo venda.
+- **Buscador de precios:** busca en todos los productos oficiales, aunque no estén en la lista, y solo en los supermercados que se usan. Compara una unidad. No cambia la lista ni el reparto. Consulta la web de a 8 productos, para no hacer pedidos de más. Lo que un supermercado no informa a SEPA no aparece, aunque lo venda. Con las sucursales marcadas en Opciones, lo que está solo en otra no se muestra.
+- **Precio con promoción:** solo en Buscar, y estimado: no se sabe qué productos excluye cada promoción, y el tope vale para toda la compra. Un banco puede tener varios porcentajes según la tarjeta o el plan: se muestra el rango y se decide con el menor. No se estima si es para una primera compra o algunas categorías, ni si el producto está en oferta y la promoción no se suma. La Coope no informa el porcentaje y La Anónima no se puede consultar.
 - **Programas de socios:** Carrefour informa qué descuentos son de Mi Carrefour: se restan solo si `socio` está marcado. Los de La Anónima Plus, MasClub, la Coope y Jumbo Prime no se pueden consultar de forma confiable: no se tienen en cuenta, y el carrito puede dar menos que la app.
-- **Promociones bancarias:** se muestran las del día elegido que se pueden usar con `medios`. Son informativas: no se restan del total ni cambian el reparto, porque tienen topes y exclusiones. Si piden banco y billetera, hace falta tener el banco. No se muestran las de otras provincias, las de MasGo, Maxi Carrefour o electrodomésticos, ni las que son solo para jubilados o empleados públicos.
+- **Promociones bancarias:** se muestran las del día elegido que se pueden usar con `medios`. Son informativas: en el comparador no se restan del total ni cambian el reparto, porque tienen topes y exclusiones. Si piden banco y billetera, hace falta tener el banco. No se muestran las de otras provincias, las de MasGo, Maxi Carrefour o electrodomésticos, ni las que son solo para empleados públicos. Las de jubilados y Anses, solo con `jubilado` marcado; la de Carrefour pide además `socio`.
 - **Ofertas fuera de lo habitual:** en el comparador, si lo mismo de otra marca o tamaño está en oferta y ahorra `ahorroMinimo` % o más, aparece primero una sola sugerencia. El producto se resalta y su supermercado, que empieza plegado, indica cuántos hay para revisar. Nunca se elige sola.
 - La autoselección solo borra la selección al apagarla. Eso, vaciar la selección y usar una lista vieja se pueden deshacer desde el aviso.
 - Las listas se relacionan con el catálogo por nombre, no por ID: renombrar un producto lo separa de su historial.

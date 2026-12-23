@@ -6,6 +6,7 @@ import estilos from "./Pantalla.module.css";
 
 const SECCIONES = [
   { id: "lista", nombre: "Lista", icono: "lista" },
+  { id: "buscar", nombre: "Buscar", icono: "buscar" },
   { id: "comparar", nombre: "Comparar", icono: "comparar" },
   { id: "listas", nombre: "Historial", icono: "historial" },
   { id: "mas", nombre: "Más", icono: "menu" }

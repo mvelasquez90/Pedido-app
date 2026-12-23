@@ -1,3 +1,4 @@
+import ciudades from "../data/ciudades.json";
 import { normalizarNombre } from "./similares";
 
 // Con qué se paga. `patron` se busca en el texto de cada promoción, sin tildes ni signos.
@@ -58,7 +59,9 @@ export const PAGINAS = {
 export const CON_PROMOS = ["carrefour", "masonline", "jumbo", "cooperativa"];
 
 // Son para algunas personas, y no por cómo se paga.
-const SOLO_ALGUNOS = /exclusivo jubilados|\banses\b|emplead\w*( \w+)? publico/;
+const JUBILADOS = /(exclusivo|para) jubilados|\banses\b|mayor(es)? de 60/;
+const SOLO_ALGUNOS = /emplead\w*( \w+)? publico/;
+const OTRAS_SUCURSALES = /en las sucursales de (?!.*comodoro)/;
 const REGIONAL = /valid[oa] (para|en) (las |los )?(tiendas|provincias|locales|sucursales)? ?(de )?(amba|caba|buenos aires|cordoba)/;
 
 // Medios con los que se accede a una promoción; null si es para cualquiera.
@@ -73,9 +76,10 @@ export function mediosDe({ medio }) {
   return [...emisores, ...BILLETERAS.filter(m => m.patron.test(texto))];
 }
 
-// Las que se pueden usar ese día con los medios marcados, de mayor a menor descuento.
+// Las que se pueden usar ese día con lo marcado en Opciones, de mayor a menor descuento.
 // `fecha`: "2026-12-23". `locales`: números de las sucursales de la Coope en la ciudad.
-export function promosPara(promos, { fecha, medios, locales }) {
+export function promosPara(promos, { fecha, opciones, locales }) {
+  const { medios, jubilado } = opciones;
   const dia = new Date(`${fecha}T12:00:00`).getDay() || 7;
 
   return promos.flatMap(p => {
@@ -84,9 +88,73 @@ export function promosPara(promos, { fecha, medios, locales }) {
     const texto = normalizarNombre(p.medio);
     if (SOLO_ALGUNOS.test(texto) || REGIONAL.test(texto)) return [];
 
+    const completo = normalizarNombre(`${p.titulo} ${p.detalle} ${p.medio}`);
+    if (JUBILADOS.test(completo)) {
+      if (!jubilado || OTRAS_SUCURSALES.test(completo)) return [];
+      if (/mi carrefour/.test(completo) && !opciones.supermercados.carrefour.socio) return [];
+      // ✅ algunas piden además un banco
+      const sirven = mediosDe(p) || [];
+      const propios = sirven.filter(m => medios.includes(m.id));
+      if (sirven.length && !propios.length) return [];
+      return [{ ...p, con: ["Jubilados", ...propios.map(m => m.nombre)].join(" con ") }];
+    }
+
     const sirven = mediosDe(p);
     if (!sirven) return [{ ...p, con: "Cualquier medio de pago" }];
     const propios = sirven.filter(m => medios.includes(m.id));
     return propios.length ? [{ ...p, con: propios.map(m => m.nombre).join(" o ") }] : [];
   }).sort((a, b) => (b.porcentaje || 0) - (a.porcentaje || 0));
+}
+
+export const LUGARES = { web: "Vale en la web", local: "Solo en el local" };
+
+// Si hay algo marcado con qué buscar promociones.
+export function puedeUsarPromos({ medios, jubilado }) {
+  return medios.length > 0 || jubilado;
+}
+
+// Números de las sucursales de la Coope en la ciudad, para `promosPara`.
+export function localesCoope(ciudad) {
+  return (ciudades.find(c => c.id === ciudad) || ciudades[0]).sucursales
+    .filter(s => s.cadena === "cooperativa")
+    .map(s => s.id.split("-").at(-1));
+}
+
+// No sirven para estimar el precio de un producto cualquiera.
+const PARCIAL = /primera compra|productos seleccionados|\ben (galletitas|alimentos secos)/;
+const NO_SE_SUMA = /no (es |son )?(acumulable|combinable)/;
+
+const leerMonto = (texto, patron) => Number(texto.match(patron)?.[1].replaceAll(".", "")) || null;
+
+// Cuánto costaría un producto con una de esas promociones. Es una estimación: no se sabe
+// qué productos excluyen, y el tope vale para toda la compra.
+// Un mismo banco puede tener varios porcentajes, según la tarjeta o el plan: `total` usa
+// el menor y `minimo`, el mayor. `propias`: lo que devuelve `promosPara`.
+export function estimarConPromo(propias, { total, enOferta }) {
+  const grupos = {};
+  propias.forEach(p => {
+    const texto = `${p.titulo} ${p.detalle}`;
+    const limpio = normalizarNombre(texto);
+    if (!p.porcentaje || PARCIAL.test(limpio) || (enOferta && NO_SE_SUMA.test(limpio))) return;
+
+    const sinTope = /sin tope/i.test(texto);
+    const tope = sinTope ? null : leerMonto(texto, /tope[^$\d]{0,60}\$? ?(\d[\d.]{3,})/i);
+    (grupos[p.con] ||= []).push({
+      ...p,
+      sinTope,
+      tope,
+      compraMinima: leerMonto(texto, /(?:m[ií]nimo de compra|iguales o superiores a)[^$\d]{0,10}\$ ?(\d[\d.]{3,})/i),
+      total: total - Math.min(total * p.porcentaje / 100, tope || Infinity)
+    });
+  });
+
+  return Object.values(grupos).map(todas => {
+    // ✅ los precios son los de la web: lo del local, solo si no hay otra
+    const deWeb = todas.filter(p => p.lugar !== "local");
+    const promos = (deWeb.length ? deWeb : todas).sort((a, b) => b.total - a.total);
+    return { con: promos[0].con, total: promos[0].total, minimo: promos.at(-1).total, promos };
+  // ✅ primero las que sirven aunque se lleve poco
+  }).sort((a, b) =>
+    Boolean(a.promos[0].compraMinima) - Boolean(b.promos[0].compraMinima) || a.total - b.total || a.minimo - b.minimo
+  )[0] || null;
 }

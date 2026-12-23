@@ -1,15 +1,56 @@
 import { useEffect, useMemo, useState } from "react";
+import usePromos from "../hooks/usePromos";
+import { cargarCatalogo } from "../services/hogar";
 import { leerPreciosWeb, pedirPreciosWeb } from "../services/web";
+import { CON_PROMOS, estimarConPromo, localesCoope, LUGARES, promosPara, puedeUsarPromos } from "../utils/bancos";
 import { buscarPrecios, ordenarPorPrecio, sePuedeBuscar } from "../utils/buscador";
+import { proximosDias } from "../utils/fecha";
 import { describirSucursal, fechaCorta, pesos, porMedida } from "../utils/formato";
 import { describirOpcion } from "../utils/marcas";
 import { SUPERMERCADOS } from "../utils/opciones";
 import { armarPedidos, CON_WEB } from "../utils/web";
 import estilos from "./Detalle.module.css";
+import pantalla from "./Pantalla.module.css";
 import SearchBar from "./SearchBar";
 
 const POR_PAGINA = 8;
 const SIN_WEB = {};
+
+// "con Naranja X", "por ser jubilado"
+function describirCon(con) {
+  if (con.startsWith("Jubilados")) return con.replace("Jubilados", "por ser jubilado");
+  return `con ${con === "Cualquier medio de pago" ? "cualquier medio de pago" : con}`;
+}
+
+function describirCondiciones({ sinTope, tope, compraMinima, lugar }) {
+  return [
+    sinTope ? "Sin tope" : tope ? `Tope de ${pesos(tope)}` : "No informa el tope",
+    compraMinima && `compra mínima de ${pesos(compraMinima)}`,
+    lugar === "local" && LUGARES.local.toLowerCase()
+  ].filter(Boolean).join(" · ");
+}
+
+function ConPromo({ estimado: { con, total, minimo, promos } }) {
+  const [menor, mayor] = [promos[0].porcentaje, promos.at(-1).porcentaje];
+  return (
+    <>
+      <div className={estilos.oferta}>
+        {describirCon(con).replace(/^./, letra => letra.toUpperCase())}:{" "}
+        {Math.round(total) === Math.round(minimo)
+          ? `unos ${pesos(total)} (${menor}% menos)`
+          : `entre ${pesos(minimo)} y ${pesos(total)} (${menor}% a ${mayor}% menos, según tu tarjeta o plan)`}
+      </div>
+      <details className={`${estilos.plegable} ${estilos.texto}`}>
+        <summary>{promos.length === 1 ? describirCondiciones(promos[0]) : "Ver condiciones"}</summary>
+        {promos.map(p => (
+          <p key={p.id} className={`${estilos.texto} ${estilos.separado}`}>
+            <b>{p.porcentaje}% · {describirCondiciones(p)}.</b> {p.titulo}. {p.detalle}
+          </p>
+        ))}
+      </details>
+    </>
+  );
+}
 
 function Precio({ precio: p, mejor }) {
   return (
@@ -29,13 +70,38 @@ function Precio({ precio: p, mejor }) {
       {p.conMas && (
         <div className={estilos.texto}>Llevando {p.conMas.minimo}, {pesos(p.conMas.precio)} cada uno</div>
       )}
+      {p.soloAhi && <div className={estilos.texto}>Solo figura en {describirSucursal(p.sucursal)}</div>}
+      {p.conPromo && <ConPromo estimado={p.conPromo} />}
+      {p.sinPorcentaje && (
+        <div className={estilos.texto}>
+          Hay promo {describirCon(p.sinPorcentaje.con)}, pero no informa el porcentaje.{" "}
+          {p.sinPorcentaje.imagen && (
+            <a href={p.sinPorcentaje.imagen} target="_blank" rel="noreferrer" className={estilos.resaltado}>Verlo en su imagen</a>
+          )}
+        </div>
+      )}
       {p.varia && <div className={estilos.texto}>Cambia según la sucursal. Este es el de {describirSucursal(p.sucursal)}</div>}
     </div>
   );
 }
 
-function Resultado({ resultado: { producto, precios, agotados } }) {
-  const menor = precios[0];
+// `promosDe(cadena, fecha)`: las que se pueden usar ese día.
+function Resultado({ resultado: { producto, precios: normales, agotados }, dias, fecha, promosDe }) {
+  const menor = normales[0];
+  const estimar = (p, dia) => estimarConPromo(promosDe(p.cadena, dia), { total: p.total, enOferta: Boolean(p.promo) });
+  const precios = normales.map(p => ({
+    ...p,
+    conPromo: estimar(p, fecha),
+    sinPorcentaje: promosDe(p.cadena, fecha).find(x => x.imagen && !/cuotas/i.test(x.titulo))
+  }));
+
+  // ✅ se decide con el descuento más bajo: el mayor puede ser de otra tarjeta o plan
+  const costo = p => p.conPromo?.total ?? p.total;
+  const conviene = precios.length ? precios.reduce((a, b) => (costo(b) < costo(a) ? b : a)) : null;
+  const otroDia = precios.flatMap(p => dias.flatMap(d => {
+    const estimado = d.fecha !== fecha && estimar(p, d.fecha);
+    return estimado ? [{ ...estimado, cadena: p.cadena, texto: d.texto }] : [];
+  })).reduce((a, b) => (!a || Math.round(b.total) < Math.round(a.total) ? b : a), null);
   return (
     <div className={estilos.tarjeta}>
       <h3>{describirOpcion(producto)}</h3>
@@ -51,6 +117,18 @@ function Resultado({ resultado: { producto, precios, agotados } }) {
           mejor={precios.length > 1 && Math.round(p.total) === Math.round(menor.total)}
         />
       ))}
+      {conviene?.conPromo && precios.length > 1 && (
+        <p className={`${estilos.linea} ${estilos.oferta}`} style={{ margin: 0 }}>
+          Con tu promo conviene {SUPERMERCADOS[conviene.cadena]}: unos {pesos(costo(conviene))}
+          {conviene.conPromo.promos[0].compraMinima && `, comprando ${pesos(conviene.conPromo.promos[0].compraMinima)} o más`}
+        </p>
+      )}
+      {otroDia && Math.round(otroDia.total) < Math.round(costo(conviene)) && (
+        <div className={estilos.texto}>
+          <b>Más barato otro día:</b> {otroDia.texto}, en {SUPERMERCADOS[otroDia.cadena]} {describirCon(otroDia.con)}, unos {pesos(otroDia.total)}
+          {otroDia.promos[0].compraMinima && `, comprando ${pesos(otroDia.promos[0].compraMinima)} o más`}
+        </div>
+      )}
       {producto.precioDudoso && (
         <div className={estilos.texto}><b>Revisá el precio:</b> es muy distinto entre supermercados</div>
       )}
@@ -63,10 +141,34 @@ function Resultado({ resultado: { producto, precios, agotados } }) {
   );
 }
 
-// Busca un producto cualquiera y muestra dónde está más barato. No cambia la lista ni
-// la comparación.
-export default function BuscarPrecio({ catalogo, opciones }) {
-  const [texto, setTexto] = useState("");
+// Busca un producto cualquiera y muestra dónde está más barato, también con las promociones
+// de los bancos marcados en Opciones. No cambia la lista ni la comparación.
+export default function BuscarPrecio({ opciones, texto, setTexto }) {
+  const [catalogo, setCatalogo] = useState(null);
+  const [fallo, setFallo] = useState(false);
+
+  useEffect(() => {
+    cargarCatalogo().then(setCatalogo).catch(error => {
+      console.error(error);
+      setFallo(true);
+    });
+  }, []);
+
+  return (
+    <div className={estilos.pantalla}>
+      <h1 className={pantalla.titulo}>¿Dónde está más barato?</h1>
+      {catalogo && opciones ? (
+        <Buscador catalogo={catalogo} opciones={opciones} texto={texto} setTexto={setTexto} />
+      ) : (
+        <p className={`${estilos.texto} ${estilos.centrado}`}>
+          {fallo ? "No se pudieron cargar los precios. Revisá la conexión y volvé a entrar." : "Cargando precios..."}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Buscador({ catalogo, opciones, texto, setTexto }) {
   const [visibles, setVisibles] = useState(POR_PAGINA);
   const [consulta, setConsulta] = useState({ web: SIN_WEB, listo: "", fallaron: [] });
 
@@ -113,10 +215,21 @@ export default function BuscarPrecio({ catalogo, opciones }) {
     return ordenarPorPrecio(mostrados.map(r => conWeb.get(r.producto.ean) || r));
   }, [texto, mostrados, catalogo, consulta.web, opciones, hoy]);
 
+  const [dias] = useState(proximosDias);
+  const [fecha, setFecha] = useState(dias[0].fecha);
+  const usaPromos = puedeUsarPromos(opciones);
+  const conPromos = CON_PROMOS.filter(c => usaPromos && opciones.supermercados[c]?.uso !== "no");
+  const promos = usePromos(conPromos.join());
+  const locales = localesCoope(opciones.ciudad);
+  const promosDe = (cadena, dia) => (
+    Array.isArray(promos[cadena]) ? promosPara(promos[cadena], { fecha: dia, opciones, locales }) : []
+  );
+  const sinPromos = CON_PROMOS.filter(c => promos[c] === "fallo");
+
   const listo = !cadenasWeb || consulta.listo === pedido;
 
   return (
-    <div style={{ marginBottom: 10 }}>
+    <div>
       <SearchBar value={texto} onChange={t => { setTexto(t); setVisibles(POR_PAGINA); }} />
 
       {!sePuedeBuscar(texto) ? (
@@ -136,7 +249,34 @@ export default function BuscarPrecio({ catalogo, opciones }) {
               {new Intl.ListFormat("es").format(consulta.fallaron.map(c => SUPERMERCADOS[c]))}: se usa el precio oficial.
             </p>
           )}
-          {resultados.map(r => <Resultado key={r.producto.ean} resultado={r} />)}
+          {usaPromos ? (
+            <>
+              <label className={estilos.renglon}>
+                Compro
+                <select
+                  value={fecha}
+                  onChange={e => setFecha(e.target.value)}
+                  className={estilos.campo}
+                  style={{ flex: 1 }}
+                >
+                  {dias.map(d => <option key={d.fecha} value={d.fecha}>{d.texto}</option>)}
+                </select>
+              </label>
+              <p className={estilos.texto}>
+                Los precios con promo son estimados: pueden excluir productos, y el tope vale para toda la compra.
+                La Anónima no permite consultar sus promos.
+                {conPromos.some(c => !promos[c]) && " Buscando promos..."}
+                {sinPromos.length > 0 && ` No se pudieron consultar las de ${new Intl.ListFormat("es").format(sinPromos.map(c => SUPERMERCADOS[c]))}.`}
+              </p>
+            </>
+          ) : (
+            <p className={`${estilos.texto} ${estilos.separado}`}>
+              Marcá tus bancos y tarjetas en Más &gt; Opciones para ver el precio con sus promos.
+            </p>
+          )}
+          {resultados.map(r => (
+            <Resultado key={r.producto.ean} resultado={r} dias={dias} fecha={fecha} promosDe={promosDe} />
+          ))}
           {encontrados.length > visibles && (
             <button
               onClick={() => setVisibles(v => v + POR_PAGINA)}

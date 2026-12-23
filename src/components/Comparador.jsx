@@ -8,7 +8,6 @@ import { describirSucursal, fechaCorta, pesos, POR_MEDIDA, porMedida } from "../
 import { normalizarItem } from "../utils/items";
 import { describirOpcion } from "../utils/marcas";
 import { SUPERMERCADOS } from "../utils/opciones";
-import BuscarPrecio from "./BuscarPrecio";
 import Contador from "./Contador";
 import estilos from "./Detalle.module.css";
 import Icono from "./Icono";
@@ -552,18 +551,11 @@ export default function Comparador({
   );
   const omitidos = Object.keys(forzados).filter(c => forzados[c] === false);
 
+  const visitados = resultado?.supermercados.map(s => s.cadena) || [];
+
   return (
     <div className={estilos.pantalla}>
       <h1 className={pantalla.titulo}>Comparar precios</h1>
-
-      <details className={`${estilos.plegable} ${estilos.buscador}`}>
-        <summary><Icono nombre="buscar" /> ¿Dónde está más barato…?</summary>
-        {catalogo && opciones ? (
-          <BuscarPrecio catalogo={catalogo} opciones={opciones} />
-        ) : (
-          <p className={estilos.texto}>{fallo ? "No se pudieron cargar los precios." : "Cargando precios..."}</p>
-        )}
-      </details>
 
       <select
         value={guardada ? elegida : "actual"}
@@ -749,12 +741,19 @@ export default function Comparador({
           )}
 
           {resultado.soloAfuera.length > 0 && (
-            <Tarjeta titulo="Solo están en otro supermercado">
+            <Tarjeta titulo="No están donde vas a comprar">
               {resultado.soloAfuera.map(r => (
                 <div key={r.clave} className={estilos.linea}>
                   <div>{r.cantidad} x {nombreRenglon(r)}</div>
+                  {/* ✅ ya se va a ese supermercado, pero a otra sucursal */}
+                  {r.cadenas.filter(c => visitados.includes(c)).map(c => (
+                    <div key={c} className={estilos.texto}>
+                      Está en {SUPERMERCADOS[c]}, pero en otra sucursal:{" "}
+                      {r.sucursales.filter(id => id.startsWith(`${c}-`)).map(describirSucursal).join(", ")}
+                    </div>
+                  ))}
                   <div className={estilos.grupo}>
-                    {r.cadenas.map(c => (
+                    {r.cadenas.filter(c => !visitados.includes(c)).map(c => (
                       <button key={c} className={estilos.boton} onClick={() => forzar(c, true)}>
                         Ir a {SUPERMERCADOS[c]}
                       </button>

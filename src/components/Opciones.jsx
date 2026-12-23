@@ -241,6 +241,20 @@ export default function Opciones({ opciones, borrador, setBorrador }) {
             </div>
           </div>
         ))}
+        <div className={estilos.separado}>
+          <h3>Otros beneficios</h3>
+          <label className={estilos.casilla}>
+            <input
+              type="checkbox"
+              checked={actual.jubilado}
+              onChange={e => cambiar({ jubilado: e.target.checked })}
+            />
+            <span>
+              Soy jubilado/a
+              <small>Suma las promos para jubilados y beneficiarios de Anses.</small>
+            </span>
+          </label>
+        </div>
       </Seccion>
 
       <Seccion titulo="Cuándo conviene">

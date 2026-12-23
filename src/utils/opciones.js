@@ -15,6 +15,7 @@ export const USOS = {
 // `sucursales` vacío significa que se comparan todas. `armado`: lo que cobra por preparar el pedido.
 // `socio`: si se tiene Mi Carrefour, el único programa que su web permite distinguir.
 // `medios`: bancos, tarjetas y billeteras que se tienen (utils/bancos.js).
+// `jubilado`: suma las promociones para jubilados y beneficiarios de Anses.
 const OPCIONES_INICIALES = {
   ciudad: "comodoro-rivadavia",
   codigoPostal: "9000",
@@ -23,6 +24,7 @@ const OPCIONES_INICIALES = {
   ahorroExtra: 10000,
   diferenciaExcepcion: 15,
   medios: [],
+  jubilado: false,
   supermercados: {
     anonima: { uso: "siempre", sucursales: [], armado: 0 },
     masonline: { uso: "siempre", sucursales: [], armado: 1500 },

@@ -22,3 +22,13 @@ export function obtenerPeriodoLista(fecha = new Date()) {
   const periodo = new Date(anio, mes + (esMesSiguiente ? 1 : 0), 1);
   return { mes: periodo.getMonth() + 1, anio: periodo.getFullYear() };
 }
+
+// Hoy y los seis días siguientes: { fecha: "2026-12-23", texto: "miércoles 23/12" }.
+export function proximosDias() {
+  return Array.from({ length: 7 }, (_, i) => {
+    const dia = new Date();
+    dia.setDate(dia.getDate() + i);
+    const texto = `${dia.toLocaleDateString("es-AR", { weekday: "long" })} ${dia.getDate()}/${dia.getMonth() + 1}`;
+    return { fecha: dia.toLocaleDateString("sv"), texto: i ? texto : `hoy, ${texto}` };
+  });
+}

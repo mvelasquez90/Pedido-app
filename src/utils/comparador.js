@@ -492,7 +492,9 @@ export function preciosPorSupermercado({ catalogo: oficial, web = {}, opciones, 
         precios.push({
           ...halladas[0],
           precioPorMedida: precioPorMedida(halladas[0], 1),
-          varia: halladas.some(o => o.total !== halladas[0].total)
+          varia: halladas.some(o => o.total !== halladas[0].total),
+          // ✅ las demás sucursales que se usan no lo informan
+          soloAhi: halladas.length === 1 && sucursales.length > 1
         });
       } else if (sucursales.some(id => catalogo.precioEn(producto, id))) {
         agotados.push(cadena);
@@ -650,7 +652,13 @@ export function comparar({ renglones: todos, catalogo: oficial, web = {}, opcion
 
   const pendientes = renglones.flatMap((r, i) => {
     if (asignadas[i]) return [];
-    return [{ ...r, sinStock: sinStock[i].map(s => s.cadena), cadenas: [...new Set(Object.keys(ofertas[i]).map(cadenaDe))] }];
+    const donde = Object.keys(ofertas[i]);
+    return [{
+      ...r,
+      sinStock: sinStock[i].map(s => s.cadena),
+      sucursales: donde,
+      cadenas: [...new Set(donde.map(cadenaDe))]
+    }];
   });
 
   // ✅ lo que se compra solo en oferta y hoy la tiene, donde ya se va a ir

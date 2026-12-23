@@ -1,21 +1,9 @@
-import { useEffect, useState } from "react";
-import ciudades from "../data/ciudades.json";
-import { pedirPromos } from "../services/web";
-import { CON_PROMOS, PAGINAS, promosPara } from "../utils/bancos";
+import { useState } from "react";
+import usePromos from "../hooks/usePromos";
+import { CON_PROMOS, localesCoope, LUGARES, PAGINAS, promosPara, puedeUsarPromos } from "../utils/bancos";
+import { proximosDias } from "../utils/fecha";
 import { SUPERMERCADOS } from "../utils/opciones";
 import estilos from "./Detalle.module.css";
-
-const LUGARES = { web: "Vale en la web", local: "Solo en el local" };
-
-// Hoy y los seis días siguientes: { fecha: "2026-12-23", texto: "miércoles 23/12" }.
-function proximosDias() {
-  return Array.from({ length: 7 }, (_, i) => {
-    const dia = new Date();
-    dia.setDate(dia.getDate() + i);
-    const texto = `${dia.toLocaleDateString("es-AR", { weekday: "long" })} ${dia.getDate()}/${dia.getMonth() + 1}`;
-    return { fecha: dia.toLocaleDateString("sv"), texto: i ? texto : `hoy, ${texto}` };
-  });
-}
 
 function beneficio({ porcentaje, cuotas }) {
   if (porcentaje) return `${porcentaje}%`;
@@ -55,26 +43,11 @@ function Promo({ promo }) {
 export default function PromosBancarias({ opciones, cadenas }) {
   const [dias] = useState(proximosDias);
   const [fecha, setFecha] = useState(dias[0].fecha);
-  const [promos, setPromos] = useState({});
-  const { medios } = opciones;
-  const consultadas = CON_PROMOS.filter(c => medios.length && cadenas.includes(c)).join();
+  const conPromos = puedeUsarPromos(opciones);
+  const consultadas = CON_PROMOS.filter(c => conPromos && cadenas.includes(c)).join();
 
-  useEffect(() => {
-    let vigente = true;
-    consultadas.split(",").filter(Boolean).forEach(cadena => {
-      pedirPromos(cadena)
-        .catch(error => {
-          console.error(error);
-          return "fallo";
-        })
-        .then(lista => vigente && setPromos(prev => ({ ...prev, [cadena]: lista })));
-    });
-    return () => { vigente = false; };
-  }, [consultadas]);
-
-  const locales = (ciudades.find(c => c.id === opciones.ciudad) || ciudades[0]).sucursales
-    .filter(s => s.cadena === "cooperativa")
-    .map(s => s.id.split("-").at(-1));
+  const promos = usePromos(consultadas);
+  const locales = localesCoope(opciones.ciudad);
 
   // Lo que se lee sin desplegar, y las promociones si las hay.
   function buscar(cadena) {
@@ -82,7 +55,7 @@ export default function PromosBancarias({ opciones, cadenas }) {
     if (!promos[cadena]) return { resumen: "buscando...", propias: [] };
     if (promos[cadena] === "fallo") return { resumen: "no se pudieron consultar", propias: [] };
 
-    const propias = promosPara(promos[cadena], { fecha, medios, locales });
+    const propias = promosPara(promos[cadena], { fecha, opciones, locales });
     if (!propias.length) return { resumen: "ese día no hay con lo que tenés", propias };
     const cantidad = propias.length === 1 ? "1 promoción" : `${propias.length} promociones`;
     // ✅ vienen ordenadas: la primera es la de mayor descuento
@@ -92,7 +65,7 @@ export default function PromosBancarias({ opciones, cadenas }) {
   return (
     <section className={estilos.tarjeta}>
       <h2>Promociones bancarias</h2>
-      {!medios.length ? (
+      {!conPromos ? (
         <p className={estilos.texto}>Marcá tus bancos, tarjetas y billeteras en Más &gt; Opciones para ver cuáles podés usar.</p>
       ) : (
         <>
