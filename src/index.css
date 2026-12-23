@@ -38,6 +38,10 @@ body {
 }
 
 /* ✅ COLORES DE LAS PANTALLAS NUEVAS: App indica el tema con data-tema */
+[data-tema] {
+  --alto-nav: 64px;
+}
+
 [data-tema="claro"] {
   --fondo: #ffffff;
   --tinta: #17211b;

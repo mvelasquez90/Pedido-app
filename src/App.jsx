@@ -1,5 +1,4 @@
 import jsPDF from "jspdf";
-import { FaWhatsapp } from "react-icons/fa";
 import { useEffect, useState } from "react";
 import { collection, addDoc, onSnapshot, deleteDoc, doc} from "firebase/firestore";
 import { signOut } from "firebase/auth";
@@ -12,7 +11,7 @@ import {
 } from "./services/db";
 import { aplicarCantidades } from "./utils/comparador";
 import { cargarHogar, escucharOpciones, subirHogar } from "./services/hogar";
-import { obtenerPeriodoLista } from "./utils/fecha";
+import { nombreMes, obtenerPeriodoLista } from "./utils/fecha";
 import {
   compararMasRecientes,
   compararPorProducto,
@@ -26,6 +25,11 @@ import { completarOpciones } from "./utils/opciones";
 import { buscarIgual, normalizarNombre } from "./utils/similares";
 
 import Lista from "./components/Lista";
+import BarraInferior from "./components/BarraInferior";
+import Historial from "./components/Historial";
+import Icono from "./components/Icono";
+import Mas from "./components/Mas";
+import estilos from "./components/Pantalla.module.css";
 import BorrarHistorial from "./components/BorrarHistorial";
 import Estadisticas from "./components/Estadisticas";
 import Marcas from "./components/Marcas";
@@ -46,8 +50,6 @@ export default function App({ usuario }) {
   const [autoSeleccion, setAutoSeleccion] = useState(true);
   const [darkMode, setDarkMode] = useState(false);
   const [devMode, setDevMode] = useState(false);
-  const [showLogin, setShowLogin] = useState(false);
-  const [password, setPassword] = useState("");
   const [sinPermiso, setSinPermiso] = useState(false);
   const [hogar, setHogar] = useState(null);
   const [hogarPorSubir, setHogarPorSubir] = useState(null);
@@ -81,9 +83,9 @@ useEffect(() => {
   // ✅ TEMA
   const theme = {
     background: darkMode ? "#121212" : "#ffffff",
-    text: darkMode ? "#ffffff" : "#000000",
-    subText: darkMode ? "#bbbbbb" : "#666",
-    card: darkMode ? "#1e1e1e" : "#f0f0f0"
+    text: darkMode ? "#eef3ef" : "#17211b",
+    subText: darkMode ? "#a3b0a8" : "#5b6860",
+    card: darkMode ? "#1e2521" : "#f0f4f1"
   };
 
   function manejarErrorFirebase(error) {
@@ -391,7 +393,7 @@ Object.entries(historial).forEach(([producto, meses]) => {
         delete nuevo.producto;
         return nuevo;
       }));
-      toast.success("Cantidades actualizadas. Se guardan con la lista, al tocar Guardar.");
+      toast.success("Cantidades actualizadas. Se guardan con la lista, al tocar \"Guardar lista\".");
       return true;
     }
 
@@ -481,7 +483,7 @@ style={{
     padding: "6px 10px",
     borderRadius: 6,
     border: "none",
-    background: "#4CAF50",
+    background: "#17693f",
     color: "white",
     marginRight: 6,
     cursor: "pointer"
@@ -519,14 +521,43 @@ async function guardarLista() {
 }
 
 
-function borrarSeleccion() {
-  if (confirm("¿Borrar toda la selección?")) {
-    setDatos({});
-    setOtros([]);
-  }
+// ✅ avisa y permite volver a la selección anterior
+function avisarConDeshacer(mensaje, deshacer) {
+  toast(t => (
+    <span>
+      {mensaje}{" "}
+      <button
+        onClick={() => {
+          deshacer();
+          toast.dismiss(t.id);
+        }}
+        style={{ padding: 10, border: "none", background: "none", color: "#17693f", fontWeight: 700, cursor: "pointer" }}
+      >
+        Deshacer
+      </button>
+    </span>
+  ), { duration: 6000 });
 }
 
+function borrarSeleccion() {
+  setDatos({});
+  setOtros([]);
+  avisarConDeshacer("Selección vacía", () => {
+    setDatos(datos);
+    setOtros(otros);
+  });
+}
 
+// ✅ al desactivarla → limpiar la selección
+function cambiarAutoSeleccion() {
+  setAutoSeleccion(!autoSeleccion);
+  if (!autoSeleccion) return;
+  setDatos({});
+  avisarConDeshacer("Se vació la selección", () => {
+    setDatos(datos);
+    setAutoSeleccion(true);
+  });
+}
 
 async function eliminarLista(id) {
   toast((t) => (
@@ -545,7 +576,7 @@ async function eliminarLista(id) {
           padding: "6px 10px",
           borderRadius: 6,
           border: "none",
-          background: "#f44336",
+          background: "#b8321f",
           color: "white",
           cursor: "pointer"
         }}
@@ -588,52 +619,6 @@ function generarTexto() {
     escribirTexto(doc, generarTexto());
     doc.save("lista.pdf");
   }
-
-  // ✅ UI BUTTONS
-  
-  function btn(active) {
-    return {
-      flex: "1 1 0",
-      minWidth: 0,
-      padding: "8px 0",
-      borderRadius: 12,
-      border: "none",
-      background: active ? "var(--verde)" : theme.card,
-      color: active ? "var(--sobre-verde)" : theme.text,
-      fontSize: 11,
-      textAlign: "center",
-      lineHeight: "1.2",
-      transition: "0.2s",
-      boxShadow: active
-        ? "0 4px 10px rgba(0,0,0,0.2)"
-        : "none"
-    };
-  }
-
-
-  function actionBtn(color) {
-    return {
-      flex: "0 0 auto",
-      padding: 8,
-      borderRadius: 12,
-      border: "none",
-      background: color,
-      color: "white",
-      fontSize: 12,
-      fontWeight: 600,  
-      fontFamily: "var(--sans)", 
-      display: "flex",
-      flexDirection: "column",
-      alignItems:"center",
-      justifyContent:"center",
-      gap:2,
-      letterSpacing: "-0.2px"
-
-    };
-  }
-  
-
-
 
 function enviarLista(lista) {
   
@@ -725,13 +710,18 @@ function reutilizarLista(lista) {
 }
 
 
-function handleReutilizar(lista) {
-  const confirmar = window.confirm("¿Reutilizar esta lista?");
-
-  if (!confirmar) return;
-
+function usarDeNuevo(lista) {
   reutilizarLista(lista);
-  toast.success("✅ Lista cargada");
+  avisarConDeshacer("Lista cargada", () => {
+    setDatos(datos);
+    setOtros(otros);
+  });
+}
+
+function ir(seccion) {
+  setMarcasPorRevisar(null);
+  setCategoria(seccion);
+  window.scrollTo(0, 0);
 }
 
 function formatearFecha(fecha) {
@@ -790,7 +780,7 @@ const faltantes = sugeridos.filter(
             padding: "10px 16px",
             borderRadius: 8,
             border: "none",
-            background: "#4CAF50",
+            background: "#17693f",
             color: "white",
             cursor: "pointer"
           }}
@@ -810,8 +800,9 @@ const faltantes = sugeridos.filter(
   minWidth: 320,
   margin: "0 auto",
   padding: 15,
-  paddingBottom: 100,
-  fontFamily: "Arial",
+  // ✅ lugar para la barra de abajo
+  paddingBottom: categoria === "lista" ? 170 : 100,
+  fontFamily: "var(--sans)",
 
   background: theme.background,
   color: theme.text,
@@ -826,269 +817,12 @@ const faltantes = sugeridos.filter(
 
 
      
-{/* HEADER */}
-<div
-  style={{
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    position: "relative"   // ✅ clave para centrar
-  }}
->
-
-  {/* IZQUIERDA → DEV Y OPCIONES */}
-  <div>
-  <button
-    
-
-onClick={() => {
-  if (devMode) {
-    setDevMode(false);
-  } else {
-    setShowLogin(true);
-  }
-}}
-
-
-    style={{
-      background: devMode ? "#ff9800" : "transparent",
-      border: "none",
-      color: theme.text,
-      fontSize: 18,
-      cursor: "pointer"
-    }}
-  >
-    🛠️
+{["stats", "marcas", "opciones"].includes(categoria) && !marcasPorRevisar && (
+  <button className={estilos.volver} onClick={() => ir("mas")}>
+    <Icono nombre="volver" /> Más
   </button>
-
-  <button
-    onClick={() => setCategoria(categoria === "opciones" ? "lista" : "opciones")}
-    title="Opciones"
-    aria-label="Opciones"
-    style={{
-      background: categoria === "opciones" ? "#4CAF50" : "transparent",
-      border: "none",
-      borderRadius: 8,
-      color: theme.text,
-      fontSize: 18,
-      cursor: "pointer"
-    }}
-  >
-    ⚙️
-  </button>
-  </div>
-
-  {/* CENTRO → TÍTULO */}
-  <h2
-    style={{
-      position: "absolute",
-      left: "50%",
-      transform: "translateX(-50%)",
-      fontWeight: 600,
-      letterSpacing: "-0.3px",
-      margin: 0
-    }}
-  >
-    🛒 Compras
-  </h2>
-
-  {/* DERECHA → DARK MODE Y SESIÓN */}
-  <div>
-    <button
-      onClick={() => setDarkMode(!darkMode)}
-      style={{
-        background: "none",
-        border: "none",
-        color: theme.text,
-        fontSize: 20,
-        cursor: "pointer"
-      }}
-    >
-      {darkMode ? "☀️" : "🌙"}
-    </button>
-
-    <button
-      onClick={cerrarSesion}
-      title={`Cerrar sesión (${usuario.email})`}
-      aria-label="Cerrar sesión"
-      style={{
-        background: "none",
-        border: "none",
-        color: theme.text,
-        fontSize: 20,
-        cursor: "pointer"
-      }}
-    >
-      🚪
-    </button>
-  </div>
-
-</div>
-
-
-{showLogin && (
-  <div
-    style={{
-      position: "fixed",
-      top: 0,
-      left: 0,
-      width: "100%",
-      height: "100%",
-      background: "rgba(0,0,0,0.4)",
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      zIndex: 1000
-    }}
-  >
-    <div
-      style={{
-        background: theme.background,
-        color: theme.text,
-        padding: "24px 20px",
-        borderRadius: 12,
-        width: 300,
-        textAlign: "center",
-        boxShadow: "0 4px 20px rgba(0,0,0,0.2)",
-        lineHeight: "1.4"
-      }}
-    >
-      <h3 style={{ marginBottom: 10 }}>Modo administrador</h3>
-
-      <input
-        type="password"
-        placeholder="Código"
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-        style={{
-          width: "100%",
-          padding: 10,
-          borderRadius: 8,
-          marginTop: 6,
-          marginBottom: 12,
-          border: "1px solid #ccc",
-          boxSizing: "border-box"
-        }}
-      />
-
-      <button
-        onClick={() => {
-          if (password === "4321") {   // 🔑 cambiá tu código
-            setDevMode(true);
-            setShowLogin(false);
-            setPassword("");
-          } else {
-            toast.error("Código incorrecto");
-          }
-        }}
-        style={{
-          width: "100%",
-          padding: 8,
-          borderRadius: 8,
-          background: "#4CAF50",
-          color: "white",
-          border: "none",
-          marginBottom: 5,
-          cursor: "pointer"
-        }}
-      >
-        Ingresar
-      </button>
-
-      <button
-        onClick={() => {
-          setShowLogin(false);
-          setPassword("");
-        }}
-        style={{
-          width: "100%",
-          padding: 6,
-          borderRadius: 8,
-          border: "none",
-          background: "#ccc",
-          cursor: "pointer"
-        }}
-      >
-        Cancelar
-      </button>
-    </div>
-  </div>
 )}
 
-
-
-      <p style={{ textAlign: "center", color: theme.subText }}>
-        {mes}/{anio}
-      </p>
-      <div style={{
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "space-between",
-  marginBottom: 15,
-  padding: 10,
-  borderRadius: 10,
-  background: theme.card
-}}>
-
-  <span style={{ fontSize: 14 }}>
-    🤖 Auto selección
-  </span>
-
-  <label style={{
-    position: "relative",
-    display: "inline-block",
-    width: 40,
-    height: 20
-  }}>
-
-    <input
-      type="checkbox"
-      checked={autoSeleccion}
-      onChange={() => {
-        // ✅ al desactivarla → limpiar la selección
-        if (autoSeleccion) setDatos({});
-        setAutoSeleccion(!autoSeleccion);
-      }}
-      style={{ opacity: 0, width: 0, height: 0 }}
-    />
-
-    <span style={{
-      position: "absolute",
-      cursor: "pointer",
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      backgroundColor: autoSeleccion ? "#4CAF50" : "#ccc",
-      borderRadius: 20,
-      transition: "0.3s"
-    }} />
-
-    <span style={{
-      position: "absolute",
-      height: 16,
-      width: 16,
-      left: autoSeleccion ? 22 : 2,
-      bottom: 2,
-      backgroundColor: "white",
-      borderRadius: "50%",
-      transition: "0.3s"
-    }} />
-
-  </label>
-
-</div>
-
-      {/* CATEGORÍAS */}
-      <div style={{ display: "flex", gap: 4, marginBottom: 15 }}>        
-        <button style={btn(categoria==="lista")} onClick={()=>setCategoria("lista")}>🛒<br/>Lista</button>
-        <button style={btn(categoria==="stats")} onClick={()=>setCategoria("stats")}>📊<br/> Stats</button>
-        <button style={btn(categoria==="marcas")} onClick={()=>{ setMarcasPorRevisar(null); setCategoria("marcas"); }}>🏷️<br/> Marcas</button>
-        <button style={btn(categoria==="listas")} onClick={() => setCategoria("listas")}>📁 <br/>Historial</button>
-
-      </div>
-
-      
       {/* CONTENIDO */}
       <div key={categoria} style={{
         animation: "fadeSlide 0.25s ease"
@@ -1136,105 +870,35 @@ onClick={() => {
     opciones={opciones}
     borrador={opcionesSinGuardar}
     setBorrador={setOpcionesSinGuardar}
-    volver={() => setCategoria("lista")}
-    theme={theme}
+        theme={theme}
   />
 
 ) : categoria === "listas" ? (
+  <Historial
+    listas={listas}
+    reutilizar={usarDeNuevo}
+    enviar={enviarLista}
+    descargar={generarPDFLista}
+    borrar={eliminarLista}
+    formatearFecha={formatearFecha}
+  />
 
-  <div>
-    {listas.map(l => (
-      <div key={l.id} style={{
-        padding: 10,
-        marginBottom: 10,
-        background: theme.card,
-        borderRadius: 10
-      }}>
-
-        
-<div style={{ fontSize: 14 }}>
-  <b>
-    {l.mes}/{l.anio} — {formatearFecha(l.fecha)}
-  </b>
-</div>
-
-
-        <div style={{ fontSize: 13, marginTop: 5 }}>
-          {l.items?.slice(0, 3).map(i => i.producto).join(", ")}
-          {l.items?.length > 3 && "..."}
-        </div>
-
-<div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-
-  <button
-    onClick={() => enviarLista(l)}
-    style={{
-      flex: 1,
-      padding: 6,
-      borderRadius: 6,
-      border: "none",
-      background: "#25D366",
-      color: "white",
-      cursor: "pointer"
-    }}
-  >
-    📩 Enviar
-  </button>
-
-  <button
-    onClick={() => generarPDFLista(l)}
-    style={{
-      flex: 1,
-      padding: 6,
-      borderRadius: 6,
-      border: "none",
-      background: "#2196F3",
-      color: "white",
-      cursor: "pointer"
-    }}
-  >
-    📄 PDF
-  </button>
-  
-
-<button
-  onClick={() => eliminarLista(l.id)}
-  style={{
-    flex: 1,
-    padding: 6,
-    borderRadius: 6,
-    border: "none",
-    background: "#f44336",
-    color: "white",
-    cursor: "pointer"
-  }}
->
-  🗑️ Borrar
-</button>
-<button
-  onClick={() => reutilizarLista(l)}
-  style={{
-    flex: 1,
-    padding: 6,
-    borderRadius: 6,
-    border: "none",
-    background: "#FF9800",
-    color: "white",
-    cursor: "pointer"
-  }}
->
-  🔄 Reutilizar
-</button>
-
-</div>
-
-
-      </div>
-    ))}
-  </div>
+) : categoria === "mas" ? (
+  <Mas
+    ir={ir}
+    autoSeleccion={autoSeleccion}
+    cambiarAutoSeleccion={cambiarAutoSeleccion}
+    darkMode={darkMode}
+    setDarkMode={setDarkMode}
+    devMode={devMode}
+    setDevMode={setDevMode}
+    correo={usuario.email}
+    cerrarSesion={cerrarSesion}
+  />
 
 ) : (
   <Lista
+    titulo={`Lista de ${nombreMes(mes)}`}
     productos={productos}
     datos={datos}
     setDatos={setDatos}
@@ -1251,102 +915,15 @@ onClick={() => {
       </div>
 
 
-      {/* BOTTOM BAR */}
-      {/* ✅ BOTTOM BAR PRO */}
-
-
-<div style={{
-  position: "fixed",
-  bottom: 0,
-  left: "50%",              
-  transform: "translateX(-50%)", 
-  width: "calc(100% - 30px)",
-  maxWidth: 450,
-  // ✅ acá "Guardar" es la lista del mes: en estas pantallas confunde
-  display: ["marcas", "opciones", "comparar"].includes(categoria) ? "none" : "flex",
-  justifyContent: "space-between",
-  gap: 8,
-  padding: "6px 8px",
-  background: theme.background,
-  borderTop: "1px solid var(--border)",
-  zIndex: 1000,      
-  boxShadow: "0 -2px 10px rgba(0,0,0,0.2)"
-}}>
-
-<button style={actionBtn("#f44336")} onClick={borrarSeleccion}>
-  <span style={{
-    height: 22,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center"
-  }}>
-    🗑️
-  </span>
-  <span>Borrar</span>
-</button>
-
-
-
-
-
-<button style={actionBtn("#4CAF50")} onClick={guardar}>
-  <span style={{
-    height: 22,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center"
-  }}>
-    💾
-  </span>
-  <span>Guardar</span>
-</button>
-
-
-
-  
-
-<button style={actionBtn("#9c27b0")} onClick={() => setCategoria("comparar")}>
-  <span style={{
-    height: 22,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center"
-  }}>
-    💲
-  </span>
-  <span>Comparar</span>
-</button>
-
-<button style={actionBtn("#25D366")} onClick={compartir}>
-  <span style={{
-    height: 22,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center"
-  }}>
-    <FaWhatsapp style={{ fontSize: 18 }} />
-  </span>
-  <span>Enviar</span>
-</button>
-
-
-
- 
-
-<button style={actionBtn("#2196F3")} onClick={generarPDF}>
-  <span style={{
-    height: 22,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center"
-  }}>
-    📄
-  </span>
-  <span>PDF</span>
-</button>
-
-
-</div>
+<BarraInferior
+  seccion={categoria}
+  ir={ir}
+  cantidad={generarLista().length}
+  guardar={guardar}
+  enviar={compartir}
+  descargar={generarPDF}
+  vaciar={borrarSeleccion}
+/>
 <Toaster position="top-center" />
     </div>
 

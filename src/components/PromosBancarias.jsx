@@ -94,7 +94,7 @@ export default function PromosBancarias({ opciones, cadenas, theme }) {
     <section style={{ background: theme.card, borderRadius: 10, padding: 12, marginBottom: 10 }}>
       <h3 style={{ margin: "0 0 6px", fontSize: 15, color: "inherit" }}>💳 Promociones bancarias</h3>
       {!medios.length ? (
-        <p style={texto}>Marcá tus bancos, tarjetas y billeteras en Opciones (⚙️) para ver cuáles podés usar.</p>
+        <p style={texto}>Marcá tus bancos, tarjetas y billeteras en Más &gt; Opciones para ver cuáles podés usar.</p>
       ) : (
         <>
           <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14 }}>

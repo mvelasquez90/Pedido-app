@@ -56,7 +56,7 @@ tickFormatter={(value) =>
 
             />
             <Tooltip formatter={(v) => [`${v} veces`, "Cantidad"]} />
-            <Bar dataKey="cantidad" fill="#4CAF50" />
+            <Bar dataKey="cantidad" fill="var(--verde)" />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -85,7 +85,7 @@ tickFormatter={(value) =>
               
             />
             <Tooltip formatter={(v) => [`${v} veces`, "Cantidad"]} />
-            <Bar dataKey="cantidad" fill="#2196F3" />
+            <Bar dataKey="cantidad" fill="var(--verde)" />
           </BarChart>
         </ResponsiveContainer>
       </div>

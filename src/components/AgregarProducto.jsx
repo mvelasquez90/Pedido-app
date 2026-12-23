@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { categoriaDe, CATEGORIAS } from "../utils/lista";
 import { describirOpcion, proponerMarcas } from "../utils/marcas";
 import { buscarIgual, buscarSimilar } from "../utils/similares";
 import { buscarTipo } from "../utils/tipos";
+import Hoja from "./Hoja";
 import estilos from "./Lista.module.css";
 
 // Con qué compras anteriores se va a vincular un producto nuevo.
@@ -32,13 +33,6 @@ export default function AgregarProducto({ inicial, previo, productos, otros, hog
   const [sinVincular, setSinVincular] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [fallo, setFallo] = useState(false);
-  const dialogo = useRef(null);
-
-  useEffect(() => {
-    if (!dialogo.current.open) dialogo.current.showModal();
-    // ✅ el nombre ya está escrito: sin esto, el teclado del celular taparía los botones
-    dialogo.current.focus();
-  }, []);
 
   const limpio = nombre.trim();
   const igual = buscarIgual(limpio, productos);
@@ -63,17 +57,8 @@ export default function AgregarProducto({ inicial, previo, productos, otros, hog
   }
 
   return (
-    <dialog
-      ref={dialogo}
-      tabIndex={-1}
-      className={estilos.hoja}
-      aria-labelledby="titulo-agregar"
-      onCancel={e => { if (guardando) e.preventDefault(); }}
-      onClose={() => cerrar(false)}
-      onClick={e => { if (e.target === dialogo.current && !guardando) cerrar(false); }}
-    >
+    <Hoja titulo={previo ? "Editar o guardar" : "Agregar un producto"} ocupada={guardando} cerrar={() => cerrar(false)}>
       <form onSubmit={confirmar}>
-        <h2 id="titulo-agregar">{previo ? "Editar o guardar" : "Agregar un producto"}</h2>
         <input
           className={estilos.campo}
           value={nombre}
@@ -131,6 +116,6 @@ export default function AgregarProducto({ inicial, previo, productos, otros, hog
           </button>
         </div>
       </form>
-    </dialog>
+    </Hoja>
   );
 }

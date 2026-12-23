@@ -9,6 +9,10 @@ export function diasDesde(fecha, hoy = new Date()) {
   return Math.round((fin - inicio) / 86400000);
 }
 
+export function nombreMes(mes) {
+  return new Date(2000, mes - 1, 1).toLocaleDateString("es-AR", { month: "long" });
+}
+
 export function obtenerPeriodoLista(fecha = new Date()) {
   const anio = fecha.getFullYear();
   const mes = fecha.getMonth();

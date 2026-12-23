@@ -74,7 +74,7 @@ export default function Acceso({ children }) {
               padding: "12px 20px",
               borderRadius: 12,
               border: "none",
-              background: "#4CAF50",
+              background: "#17693f",
               color: "white",
               fontSize: 15,
               fontWeight: 600,
@@ -85,7 +85,7 @@ export default function Acceso({ children }) {
             {ingresando ? "Ingresando..." : "Ingresar con Google"}
           </button>
 
-          {error && <p role="alert" style={{ color: "#f44336" }}>{error}</p>}
+          {error && <p role="alert" style={{ color: "#b8321f" }}>{error}</p>}
         </>
       )}
     </div>

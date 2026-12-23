@@ -31,7 +31,11 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 | `src/components/Lista.jsx` | Lista única: catálogo y productos escritos a mano, con buscador y filtros |
 | `src/components/FilaProducto.jsx` | Fila de producto: marcar, cantidad y comentario; en modo administrador, editar y borrar |
 | `src/components/AgregarProducto.jsx` | Ventana para agregar un producto, al catálogo o solo a esta lista |
-| `src/components/BorrarHistorial.jsx` | En modo administrador, borra todas las listas, desde Stats |
+| `src/components/BorrarHistorial.jsx` | En modo administrador, borra todas las listas, desde Estadísticas |
+| `src/components/BarraInferior.jsx` | Secciones (Lista, Comparar, Historial y Más) y acciones de la lista |
+| `src/components/Mas.jsx` | Entrada a Marcas, Estadísticas y Opciones; autoselección, modo oscuro, administrador y sesión |
+| `src/components/Historial.jsx` | Listas guardadas: usar, enviar, PDF y borrar |
+| `src/components/Hoja.jsx`, `Fila.jsx` | Ventana que sube desde abajo y renglón de menú |
 | `src/components/Icono.jsx` | Íconos de las pantallas nuevas |
 | `src/components/Estadisticas.jsx`, `GraficoEstadisticas.jsx` | Más y menos comprados; gráficos con Recharts |
 | `src/components/Marcas.jsx` | Marcas, tamaños y variedades aceptados por producto |
@@ -96,14 +100,14 @@ En `localStorage` se guardan `darkMode` y `autoSel`.
 - **Programas de socios:** Carrefour informa qué descuentos son de Mi Carrefour: se restan solo si `socio` está marcado. Los de La Anónima Plus, MasClub, la Coope y Jumbo Prime no se pueden consultar de forma confiable: no se tienen en cuenta, y el carrito puede dar menos que la app.
 - **Promociones bancarias:** se muestran las del día elegido que se pueden usar con `medios`. Son informativas: no se restan del total ni cambian el reparto, porque tienen topes y exclusiones. Si piden banco y billetera, hace falta tener el banco. No se muestran las de otras provincias, las de MasGo, Maxi Carrefour o electrodomésticos, ni las que son solo para jubilados o empleados públicos.
 - **Ofertas fuera de lo habitual:** en el comparador, si lo mismo de otra marca o tamaño está en oferta y ahorra `ahorroMinimo` % o más, aparece primero una sola sugerencia. El producto se resalta y su supermercado, que empieza plegado, indica cuántos hay para revisar. Nunca se elige sola.
-- La autoselección solo borra la selección al apagarla.
+- La autoselección solo borra la selección al apagarla. Eso, vaciar la selección y usar una lista vieja se pueden deshacer desde el aviso.
 - Las listas se relacionan con el catálogo por nombre, no por ID: renombrar un producto lo separa de su historial.
 
 ## Convenciones
 
 - Interfaz, nombres de funciones y comentarios en español (rioplatense en la interfaz).
-- Componentes funcionales con hooks y estilos en línea. Los colores del tema salen de `theme`, en `App.jsx`. `src/index.css` tiene los estilos globales; `src/App.css` no se importa.
-- **Rediseño en curso, por etapas:** las pantallas nuevas (hoy, la lista) usan CSS Modules y los colores de `src/index.css` (`--verde`, `--tinta`...), que cambian con `data-tema`. Las demás siguen con estilos en línea y `theme` hasta que les toque. Faltan la barra de abajo, Comparar y el resto.
+- Componentes funcionales con hooks. `src/index.css` tiene los estilos globales; `src/App.css` no se importa.
+- **Estilos:** la lista, el historial, "Más" y la barra de abajo usan CSS Modules (`Pantalla.module.css` tiene lo común). Marcas, Opciones y el comparador siguen con estilos en línea y `theme`: pasarlos al rediseñarlos. Los colores salen de `src/index.css` (`--verde`, `--tinta`...) y cambian con `data-tema`; los avisos son siempre claros y usan el verde fijo.
 - Avisos con `react-hot-toast`.
 - La lógica nueva sin interfaz va en `src/utils/`, para no agrandar `App.jsx`.
 - Cambios chicos y puntuales: no reformatear `App.jsx` al corregir otra cosa.

@@ -27,7 +27,7 @@ export default function SearchBar({ value, onChange }) {
         
 onFocus={(e) => {
   // ✅ borde verde
-  e.target.style.boxShadow = "0 0 0 2px #4CAF50";
+  e.target.style.boxShadow = "0 0 0 2px var(--verde)";
 
   // ✅ scroll automático
   setTimeout(() => {

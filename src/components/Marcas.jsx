@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import estilos from "./Pantalla.module.css";
 import SearchBar from "./SearchBar";
 import { cargarCatalogo } from "../services/hogar";
 import { guardarMarcas } from "../services/db";
@@ -19,11 +20,11 @@ const ICONOS = { alimentos: "🍎", limpieza: "🧼" };
 
 const ESTADOS = {
   cambios: { texto: "Sin guardar", color: "#FF9800" },
-  guardadas: { texto: "Guardado", color: "#4CAF50" },
-  propuesta: { texto: "Propuesta", color: "#2196F3" },
+  guardadas: { texto: "Guardado", color: "var(--verde)" },
+  propuesta: { texto: "Propuesta", color: "var(--gris)" },
   revisar: { texto: "Para revisar", color: "#FF9800" },
   vacio: { texto: "Sin marcas", color: "#888" },
-  tipo: { texto: "Todas las marcas", color: "#4CAF50" }
+  tipo: { texto: "Todas las marcas", color: "var(--verde)" }
 };
 
 const FILTROS = [
@@ -39,7 +40,7 @@ function boton(fondo, extra) {
     borderRadius: 8,
     border: "none",
     background: fondo,
-    color: "white",
+    color: "var(--sobre-verde)",
     fontSize: 13,
     fontWeight: 600,
     cursor: "pointer",
@@ -240,7 +241,7 @@ function Editor({ producto, marcas, estado, compras, cambiar, descartar, guardar
                   border: "none",
                   borderRadius: 8,
                   background: "transparent",
-                  color: "#f44336",
+                  color: "var(--rojo)",
                   cursor: "pointer"
                 }}
               >
@@ -301,7 +302,7 @@ function Editor({ producto, marcas, estado, compras, cambiar, descartar, guardar
         <button
           onClick={guardar}
           disabled={guardando || alDia}
-          style={boton("#4CAF50", { flex: 1, opacity: guardando || alDia ? 0.5 : 1 })}
+          style={boton("var(--verde)", { flex: 1, opacity: guardando || alDia ? 0.5 : 1 })}
         >
           {guardando ? "Guardando..." : estado === "guardadas" ? "Guardado" : "Guardar"}
         </button>
@@ -377,7 +378,7 @@ export default function Marcas({
 
   return (
     <div>
-      <h2 style={{ margin: "0 0 4px", fontSize: 18, color: "inherit" }}>MARCAS</h2>
+      <h1 className={estilos.titulo}>Marcas</h1>
       <p style={{ margin: "0 0 10px", fontSize: 13, lineHeight: 1.4, color: theme.subText }}>
         Entre las marcas y tamaños que elijas, se va a buscar el más barato por kilo, litro o metro.
       </p>
@@ -411,7 +412,7 @@ export default function Marcas({
             aria-pressed={filtro === clave}
             style={botonSimple(theme, {
               padding: "8px 4px",
-              ...(filtro === clave && { background: "#4CAF50", border: "1px solid #4CAF50", color: "white" })
+              ...(filtro === clave && { background: "var(--verde)", border: "1px solid var(--verde)", color: "var(--sobre-verde)" })
             })}
           >
             {texto} ({filas.filter(cumple).length})
@@ -433,7 +434,7 @@ export default function Marcas({
               guardar(propuestas);
             }
           }}
-          style={boton("#2196F3", { width: "100%", marginBottom: 10 })}
+          style={boton("var(--verde)", { width: "100%", marginBottom: 10 })}
         >
           {propuestas.length === 1 ? "Guardar la propuesta" : `Guardar las ${propuestas.length} propuestas`}
         </button>

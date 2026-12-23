@@ -8,6 +8,7 @@ import AgregarProducto from "./AgregarProducto";
 import FilaProducto from "./FilaProducto";
 import Icono from "./Icono";
 import estilos from "./Lista.module.css";
+import pantalla from "./Pantalla.module.css";
 
 async function guardarCambios(producto, cambios) {
   try {
@@ -33,7 +34,7 @@ async function borrarProducto(producto) {
 const EDICION = { guardar: guardarCambios, borrar: borrarProducto };
 
 // Productos del catálogo y escritos a mano, en una sola lista.
-export default function Lista({ productos, datos, setDatos, otros, setOtros, agregarProducto, usarExistente, hogar, devMode }) {
+export default function Lista({ titulo, productos, datos, setDatos, otros, setOtros, agregarProducto, usarExistente, hogar, devMode }) {
   const [texto, setTexto] = useState("");
   const [filtro, setFiltro] = useState("todos");
   const [agregando, setAgregando] = useState(null);
@@ -82,6 +83,7 @@ export default function Lista({ productos, datos, setDatos, otros, setOtros, agr
 
   return (
     <div className={estilos.lista}>
+      <h1 className={pantalla.titulo}>{titulo}</h1>
       <div className={estilos.buscador}>
         <Icono nombre="buscar" />
         <input

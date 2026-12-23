@@ -1,0 +1,278 @@
+/* Piezas comunes de las pantallas nuevas */
+.titulo {
+  margin: 4px 0 16px;
+  color: var(--tinta);
+  font-family: var(--sans);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.subtitulo {
+  margin: 22px 0 4px;
+  color: var(--gris);
+  font-family: var(--sans);
+  font-size: 15px;
+  letter-spacing: normal;
+}
+
+.nota {
+  color: var(--gris);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.volver,
+.fila,
+.contorno,
+.cuadrado,
+.lleno,
+.nav button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: var(--sans);
+  cursor: pointer;
+}
+
+.volver:focus-visible,
+.fila:focus-visible,
+.contorno:focus-visible,
+.cuadrado:focus-visible,
+.lleno:focus-visible,
+.nav button:focus-visible {
+  outline: 3px solid var(--verde);
+  outline-offset: 1px;
+}
+
+.volver {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 12px 0 0;
+  color: var(--verde);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Renglones de menú */
+.fila {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--linea);
+  color: var(--tinta);
+  font-size: 16px;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.fila > svg {
+  flex: none;
+  color: var(--gris);
+}
+
+.fila > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fila small {
+  display: block;
+  color: var(--gris);
+  font-size: 14px;
+}
+
+.peligro,
+.peligro > svg {
+  color: var(--rojo);
+}
+
+.llave {
+  flex: none;
+  box-sizing: border-box;
+  width: 52px;
+  height: 32px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--gris);
+}
+
+.llave::after {
+  display: block;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--fondo);
+  content: "";
+}
+
+[aria-checked="true"] > .llave {
+  background: var(--verde);
+}
+
+[aria-checked="true"] > .llave::after {
+  margin-left: 20px;
+}
+
+/* Botones */
+.lleno {
+  flex: 1;
+  min-height: 52px;
+  padding: 0 16px;
+  border-radius: 14px;
+  background: var(--verde);
+  color: var(--sobre-verde);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.lleno:disabled {
+  background: var(--campo);
+  color: var(--gris);
+  cursor: default;
+}
+
+.contorno {
+  flex: none;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--suave);
+  color: var(--verde);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.cuadrado {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border-radius: 14px;
+  background: var(--campo);
+  color: var(--tinta);
+}
+
+/* Barra de abajo */
+.barra {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  z-index: 1000;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 480px;
+  border-top: 1px solid var(--linea);
+  background: var(--fondo);
+  transform: translateX(-50%);
+}
+
+.acciones {
+  display: flex;
+  gap: 8px;
+  padding: 10px 15px;
+  border-bottom: 1px solid var(--linea);
+}
+
+.nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  height: var(--alto-nav);
+  box-sizing: border-box;
+  padding: 4px;
+}
+
+.nav button {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  padding: 0;
+  border-radius: 12px;
+  color: var(--gris);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.nav button[aria-current="page"] {
+  color: var(--verde);
+}
+
+/* Historial */
+.tarjeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 14px 8px 14px 16px;
+  border: 1px solid var(--linea);
+  border-radius: 18px;
+}
+
+.tarjeta > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.tarjeta .cuadrado {
+  width: 44px;
+  height: 44px;
+  background: none;
+}
+
+/* Ventana que sube desde abajo */
+.hoja {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 480px;
+  max-height: 90dvh;
+  margin: auto auto 0;
+  padding: 20px;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 22px 22px 0 0;
+  background: var(--fondo);
+  color: var(--tinta);
+  font-family: var(--sans);
+}
+
+.hoja.hoja:focus {
+  outline: 0;
+}
+
+.hoja::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.hoja h2 {
+  margin: 0 0 14px;
+  color: var(--tinta);
+  font-family: var(--sans);
+  font-size: 22px;
+}
+
+.hoja .fila:last-child {
+  border-bottom: 0;
+}
+
+.campo {
+  box-sizing: border-box;
+  width: 100%;
+  height: 48px;
+  margin-bottom: 12px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--campo);
+  color: var(--tinta);
+  font-size: 16px;
+}

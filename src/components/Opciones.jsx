@@ -4,6 +4,7 @@ import ciudades from "../data/ciudades.json";
 import { guardarOpciones } from "../services/hogar";
 import { MEDIOS } from "../utils/bancos";
 import { SUPERMERCADOS, USOS, revisarCodigoPostal, revisarOpciones } from "../utils/opciones";
+import estilos from "./Pantalla.module.css";
 
 function Seccion({ titulo, ayuda, theme, children }) {
   return (
@@ -69,7 +70,7 @@ function Numero({ texto, signo, valor, cambiar, campo }) {
 }
 
 // `borrador` guarda los cambios sin guardar, para no perderlos al cambiar de pestaña.
-export default function Opciones({ opciones, borrador, setBorrador, volver, theme }) {
+export default function Opciones({ opciones, borrador, setBorrador, theme }) {
   const [guardando, setGuardando] = useState(false);
 
   if (!opciones) {
@@ -139,23 +140,7 @@ export default function Opciones({ opciones, borrador, setBorrador, volver, them
 
   return (
     <div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-        <h2 style={{ margin: 0, fontSize: 18, color: "inherit" }}>OPCIONES</h2>
-        <button
-          onClick={volver}
-          style={{
-            padding: "8px 12px",
-            borderRadius: 8,
-            border: `1px solid ${theme.subText}`,
-            background: "transparent",
-            color: theme.text,
-            fontSize: 13,
-            cursor: "pointer"
-          }}
-        >
-          Volver
-        </button>
-      </div>
+      <h1 className={estilos.titulo}>Opciones</h1>
 
       <p style={{ margin: "0 0 10px", fontSize: 13, lineHeight: 1.4, color: theme.subText }}>
         Las usa el comparador de precios.
@@ -177,12 +162,12 @@ export default function Opciones({ opciones, borrador, setBorrador, volver, them
               value={actual.codigoPostal}
               onChange={e => cambiar({ codigoPostal: e.target.value.replace(/\D/g, "") })}
               aria-invalid={Boolean(errorPostal)}
-              style={{ ...campo, ...(errorPostal && { border: "2px solid #f44336" }) }}
+              style={{ ...campo, ...(errorPostal && { border: "2px solid var(--rojo)" }) }}
             />
           </label>
         </div>
         {errorPostal && (
-          <div role="alert" style={{ marginTop: 6, fontSize: 13, color: "#f44336" }}>
+          <div role="alert" style={{ marginTop: 6, fontSize: 13, color: "var(--rojo)" }}>
             ⚠️ Código postal: {errorPostal.charAt(0).toLowerCase() + errorPostal.slice(1)}.
             {" "}Los de {ciudad.nombre} son {ciudad.codigosPostales.join(", ")}.
           </div>
@@ -326,8 +311,8 @@ export default function Opciones({ opciones, borrador, setBorrador, volver, them
             padding: 12,
             borderRadius: 8,
             border: "none",
-            background: "#4CAF50",
-            color: "white",
+            background: "var(--verde)",
+            color: "var(--sobre-verde)",
             fontWeight: 600,
             opacity: guardando || !borrador ? 0.5 : 1,
             cursor: "pointer"

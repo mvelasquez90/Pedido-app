@@ -9,6 +9,7 @@ import { normalizarItem } from "../utils/items";
 import { describirOpcion } from "../utils/marcas";
 import { SUPERMERCADOS } from "../utils/opciones";
 import BuscarPrecio from "./BuscarPrecio";
+import estilos from "./Pantalla.module.css";
 import PromosBancarias from "./PromosBancarias";
 import { armarCarrito, armarPedidos, CON_BUSCADOR, CON_CARRITO, CON_FAVORITO, CON_WEB, enlaceBusqueda } from "../utils/web";
 
@@ -356,8 +357,8 @@ function Carrito({ cadena, compras, web, theme }) {
           marginTop: conFavorito ? 10 : 0,
           padding: 12,
           borderRadius: 8,
-          background: "#1976D2",
-          color: "white",
+          background: "var(--verde)",
+          color: "var(--sobre-verde)",
           fontSize: 14,
           fontWeight: 600,
           textAlign: "center",
@@ -685,7 +686,7 @@ export default function Comparador({
 
   return (
     <div>
-      <h2 style={{ margin: "0 0 8px", fontSize: 18, color: "inherit" }}>COMPARAR PRECIOS</h2>
+      <h1 className={estilos.titulo}>Comparar precios</h1>
 
       <details style={{ marginBottom: 10 }}>
         <summary style={{ padding: "8px 0", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
@@ -737,8 +738,8 @@ export default function Comparador({
       ) : (
         <>
           <div style={{
-            background: "#2e7d32",
-            color: "white",
+            background: "var(--verde)",
+            color: "var(--sobre-verde)",
             borderRadius: 10,
             padding: 12,
             marginBottom: 10
@@ -998,8 +999,8 @@ export default function Comparador({
               padding: 12,
               borderRadius: 8,
               border: "none",
-              background: "#25D366",
-              color: "white",
+              background: "var(--verde)",
+              color: "var(--sobre-verde)",
               fontWeight: 600,
               cursor: "pointer"
             }}
@@ -1024,7 +1025,7 @@ export default function Comparador({
               disabled={guardando}
               style={{
                 position: "fixed",
-                bottom: 10,
+                bottom: "calc(var(--alto-nav) + 10px)",
                 left: "50%",
                 transform: "translateX(-50%)",
                 width: "calc(100% - 30px)",
@@ -1033,8 +1034,8 @@ export default function Comparador({
                 padding: 12,
                 borderRadius: 8,
                 border: "none",
-                background: "#1976D2",
-                color: "white",
+                background: "var(--verde)",
+                color: "var(--sobre-verde)",
                 fontWeight: 600,
                 boxShadow: "0 2px 8px rgba(0,0,0,0.3)",
                 cursor: "pointer"

@@ -1,4 +1,5 @@
 import GraficoEstadisticas from "./GraficoEstadisticas";
+import estilos from "./Pantalla.module.css";
 
 export default function Estadisticas({ stats, productos }) {
   if (!stats || stats.total.length === 0) {
@@ -8,14 +9,11 @@ export default function Estadisticas({ stats, productos }) {
   return (
     
 <div style={{
-  padding: 10,
   background: "transparent",
   color: "inherit"
 }}>
       
-<h2 style={{ color: "inherit" }}>
-  📊 Estadísticas
-</h2>
+<h1 className={estilos.titulo}>Estadísticas</h1>
 
 
       <div style={{ marginBottom: 15 }}>
