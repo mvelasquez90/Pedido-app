@@ -3,6 +3,7 @@ import ciudades from "../data/ciudades.json";
 import { pedirPromos } from "../services/web";
 import { CON_PROMOS, PAGINAS, promosPara } from "../utils/bancos";
 import { SUPERMERCADOS } from "../utils/opciones";
+import estilos from "./Detalle.module.css";
 
 const LUGARES = { web: "Vale en la web", local: "Solo en el local" };
 
@@ -21,26 +22,25 @@ function beneficio({ porcentaje, cuotas }) {
   return cuotas ? `${cuotas} cuotas sin interés` : "Promoción";
 }
 
-function Promo({ promo, theme }) {
-  const detalle = { fontSize: 12, lineHeight: 1.4, color: theme.subText, overflowWrap: "anywhere" };
+function Promo({ promo }) {
   const largo = promo.detalle.length > 160;
   return (
-    <div style={{ padding: "6px 0", borderTop: `1px solid ${theme.background}`, fontSize: 14, lineHeight: 1.4 }}>
+    <div className={estilos.linea}>
       <b>{beneficio(promo)}</b> · {promo.con}
-      <div style={detalle}>
+      <div className={estilos.texto}>
         {promo.titulo}
         {!largo && promo.detalle && ` · ${promo.detalle}`}
       </div>
       {largo && (
-        <details style={detalle}>
-          <summary style={{ cursor: "pointer" }}>Ver detalle</summary>
+        <details className={`${estilos.plegable} ${estilos.texto}`}>
+          <summary>Ver detalle</summary>
           {promo.detalle}
         </details>
       )}
-      <div style={detalle}>
+      <div className={estilos.texto}>
         {LUGARES[promo.lugar] || "Fijate en las condiciones si vale en la web"}
         {promo.imagen && (
-          <> · <a href={promo.imagen} target="_blank" rel="noreferrer" style={{ color: theme.text }}>
+          <> · <a href={promo.imagen} target="_blank" rel="noreferrer" className={estilos.resaltado}>
             Ver porcentaje y tope
           </a></>
         )}
@@ -52,7 +52,7 @@ function Promo({ promo, theme }) {
 // Promociones que se pueden usar con los medios de pago marcados en Opciones. Solo
 // informa: muchas excluyen productos o devuelven después, y no se restan del total.
 // `cadenas`: supermercados en uso, primero los de la compra.
-export default function PromosBancarias({ opciones, cadenas, theme }) {
+export default function PromosBancarias({ opciones, cadenas }) {
   const [dias] = useState(proximosDias);
   const [fecha, setFecha] = useState(dias[0].fecha);
   const [promos, setPromos] = useState({});
@@ -72,7 +72,6 @@ export default function PromosBancarias({ opciones, cadenas, theme }) {
     return () => { vigente = false; };
   }, [consultadas]);
 
-  const texto = { margin: 0, fontSize: 13, lineHeight: 1.4, color: theme.subText };
   const locales = (ciudades.find(c => c.id === opciones.ciudad) || ciudades[0]).sucursales
     .filter(s => s.cadena === "cooperativa")
     .map(s => s.id.split("-").at(-1));
@@ -91,50 +90,42 @@ export default function PromosBancarias({ opciones, cadenas, theme }) {
   }
 
   return (
-    <section style={{ background: theme.card, borderRadius: 10, padding: 12, marginBottom: 10 }}>
-      <h3 style={{ margin: "0 0 6px", fontSize: 15, color: "inherit" }}>💳 Promociones bancarias</h3>
+    <section className={estilos.tarjeta}>
+      <h2>Promociones bancarias</h2>
       {!medios.length ? (
-        <p style={texto}>Marcá tus bancos, tarjetas y billeteras en Más &gt; Opciones para ver cuáles podés usar.</p>
+        <p className={estilos.texto}>Marcá tus bancos, tarjetas y billeteras en Más &gt; Opciones para ver cuáles podés usar.</p>
       ) : (
         <>
-          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14 }}>
+          <label className={estilos.renglon}>
             Hago el pedido
             <select
               value={fecha}
               onChange={e => setFecha(e.target.value)}
-              style={{
-                flex: 1,
-                minWidth: 0,
-                padding: 8,
-                borderRadius: 8,
-                border: `1px solid ${theme.subText}`,
-                background: theme.background,
-                color: theme.text,
-                fontSize: 14
-              }}
+              className={estilos.campo}
+              style={{ flex: 1 }}
             >
               {dias.map(d => <option key={d.fecha} value={d.fecha}>{d.texto}</option>)}
             </select>
           </label>
-          <p style={{ ...texto, margin: "6px 0 0", fontSize: 12 }}>
+          <p className={estilos.texto} style={{ marginBottom: 8 }}>
             No están descontadas del total: pueden tener tope, excluir productos o no sumarse a otras ofertas.
           </p>
           {cadenas.map(c => {
             const { resumen, propias } = buscar(c);
             const titulo = <><b>{SUPERMERCADOS[c]}</b>: {resumen}</>;
             const enlace = (
-              <a href={PAGINAS[c]} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: theme.text }}>
+              <a href={PAGINAS[c]} target="_blank" rel="noreferrer" className={`${estilos.texto} ${estilos.resaltado}`}>
                 {propias.length ? "Ver condiciones en su web" : "Ver su web"}
               </a>
             );
             return propias.length ? (
-              <details key={c} style={{ marginTop: 10, fontSize: 14, lineHeight: 1.4 }}>
-                <summary style={{ cursor: "pointer" }}>{titulo}</summary>
-                {propias.map(p => <Promo key={p.id} promo={p} theme={theme} />)}
+              <details key={c} className={`${estilos.plegable} ${estilos.linea}`}>
+                <summary><span>{titulo}</span></summary>
+                {propias.map(p => <Promo key={p.id} promo={p} />)}
                 {enlace}
               </details>
             ) : (
-              <div key={c} style={{ marginTop: 10, fontSize: 14, lineHeight: 1.4 }}>{titulo} · {enlace}</div>
+              <div key={c} className={estilos.linea}>{titulo} · {enlace}</div>
             );
           })}
         </>

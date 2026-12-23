@@ -80,14 +80,6 @@ useEffect(() => {
   localStorage.setItem("autoSel", autoSeleccion);
 }, [autoSeleccion]);
 
-  // ✅ TEMA
-  const theme = {
-    background: darkMode ? "#121212" : "#ffffff",
-    text: darkMode ? "#eef3ef" : "#17211b",
-    subText: darkMode ? "#a3b0a8" : "#5b6860",
-    card: darkMode ? "#1e2521" : "#f0f4f1"
-  };
-
   function manejarErrorFirebase(error) {
     console.error("🔥 ERROR FIREBASE:", error);
 
@@ -763,14 +755,14 @@ const faltantes = sugeridos.filter(
 
   if (sinPermiso) {
     return (
-      <div style={{
+      <div data-tema={darkMode ? "oscuro" : "claro"} style={{
         minHeight: "100vh",
         padding: 20,
         boxSizing: "border-box",
         textAlign: "center",
         fontFamily: "Arial",
-        background: theme.background,
-        color: theme.text
+        background: "var(--fondo)",
+        color: "var(--tinta)"
       }}>
         <h2 style={{ color: "inherit" }}>🔒 Cuenta sin acceso</h2>
         <p>{usuario.email} no está autorizada para usar esta app.</p>
@@ -804,8 +796,8 @@ const faltantes = sugeridos.filter(
   paddingBottom: categoria === "lista" ? 170 : 100,
   fontFamily: "var(--sans)",
 
-  background: theme.background,
-  color: theme.text,
+  background: "var(--fondo)",
+  color: "var(--tinta)",
   minHeight: "100vh",
 
   transition: "0.3s",
@@ -845,7 +837,6 @@ const faltantes = sugeridos.filter(
     volver={() => setCategoria("comparar")}
     borradores={marcasSinGuardar}
     setBorradores={setMarcasSinGuardar}
-    theme={theme}
   />
 
 ) : categoria === "comparar" ? (
@@ -862,7 +853,6 @@ const faltantes = sugeridos.filter(
       setCategoria("marcas");
     }}
     guardarCantidades={guardarCantidadesLista}
-    theme={theme}
   />
 
 ) : categoria === "opciones" ? (
@@ -870,7 +860,6 @@ const faltantes = sugeridos.filter(
     opciones={opciones}
     borrador={opcionesSinGuardar}
     setBorrador={setOpcionesSinGuardar}
-        theme={theme}
   />
 
 ) : categoria === "listas" ? (

@@ -43,6 +43,7 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 | `src/components/Comparador.jsx` | Reparte una lista entre supermercados según el precio |
 | `src/components/BuscarPrecio.jsx` | Busca un producto suelto y muestra dónde está más barato |
 | `src/components/PromosBancarias.jsx` | Promociones bancarias del día elegido, dentro del comparador |
+| `src/components/Contador.jsx` | Cantidad con "−" y "+", en el comparador |
 | `src/components/SearchBar.jsx` | Campo de búsqueda |
 | `src/services/firebase.js` | Inicializa Firebase y exporta `db` y `auth`; si falta una variable, muestra cuál y corta |
 | `src/services/db.js` | Accesos a Firestore; la app solo usa `guardarProducto`, `guardarMarcas` y `guardarCantidades` |
@@ -107,7 +108,7 @@ En `localStorage` se guardan `darkMode` y `autoSel`.
 
 - Interfaz, nombres de funciones y comentarios en español (rioplatense en la interfaz).
 - Componentes funcionales con hooks. `src/index.css` tiene los estilos globales; `src/App.css` no se importa.
-- **Estilos:** la lista, el historial, "Más" y la barra de abajo usan CSS Modules (`Pantalla.module.css` tiene lo común). Marcas, Opciones y el comparador siguen con estilos en línea y `theme`: pasarlos al rediseñarlos. Los colores salen de `src/index.css` (`--verde`, `--tinta`...) y cambian con `data-tema`; los avisos son siempre claros y usan el verde fijo.
+- **Estilos:** las pantallas usan CSS Modules: `Pantalla.module.css` tiene lo común; Comparar, Marcas y Opciones, `Detalle.module.css`. Los colores salen de `src/index.css` (`--verde`, `--tinta`...) y cambian con `data-tema`; los avisos son siempre claros y usan el verde fijo.
 - Avisos con `react-hot-toast`.
 - La lógica nueva sin interfaz va en `src/utils/`, para no agrandar `App.jsx`.
 - Cambios chicos y puntuales: no reformatear `App.jsx` al corregir otra cosa.

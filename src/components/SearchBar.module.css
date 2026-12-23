@@ -1,0 +1,39 @@
+.buscador {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 14px;
+  border-radius: 14px;
+  background: var(--campo);
+  color: var(--gris);
+}
+
+.buscador:focus-within {
+  outline: 2px solid var(--verde);
+}
+
+.buscador input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--tinta);
+  font-family: var(--sans);
+  font-size: 16px;
+}
+
+.buscador button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
