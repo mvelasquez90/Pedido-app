@@ -4,6 +4,19 @@
 //   { [cadena]: { [código oficial]: código en la web } }
 export const CODIGOS_WEB = {
   masonline: {
+    "4005808979677": "4005900573766", // Desodorante Antit Dry Impact Nivea Men 150 Ml
+    "7790520995285": "7790520014177", // Desinfectante De Ambientes Y Elimina Olores Lysoform Original En Aerosol 360ml
+    "7791130002844": "7791130144506", // Limpia Vidrios Procenex Repuesto Económico 420 Ml
+    "7791130683524": "7791130148245", // Limpiador Líquido Pisos Procenex 2 En 1 Lavanda 900 Ml
+    "7791130683661": "7791130148009", // Limpiador Líquido Pisos Procenex 2 En 1 Marina 900 Ml
+    "7791130683760": "7791130148283", // Limpiador Líquido Pisos Procenex 2 En 1 Lavanda 1,8 Lts
+    "7791130683777": "7791130148368", // Limpiador Líquido Pisos Procenex 2 En 1 Flores De Jardín 1,8 Lts
+    "7791130683784": "7791130148016", // Limpiador Líquido Pisos Procenex 2 En 1 Marina 1,8 Lts
+    "7791130683838": "7791130001991", // Limpiador Líquido Pisos Procenex 2 En 1 Jazmín 1,8 Lts
+    "7791290792838": "7791290790926", // Jabón Líquido Skip Bio-Enzimas Concentrado 500ml
+    "7798119220183": "7798119220237", // Bebida Energizante Speed 473 Cc
+    "7798338290028": "7798338290912", // Leche Entera Las Tres Niñas Clásica 1 L
+    "7791620188225": "7791620187822", // Margarina Margadan 200 G
     "7791130002431": "8000580204906", // Abrillantador Para Lavavajillas Finish 400ml
     "7791293048475": "7791293046235", // Antitranspirante Dove Fresh Care Pepino 150ml
     "7791293048482": "7791293046242", // Antitranspirante Dove Fresh Care Pomelo 150ml
