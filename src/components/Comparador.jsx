@@ -167,7 +167,7 @@ function ConPromo({ estimada: e, dia, despues }) {
     <p className={`${estilos.texto} ${estilos.separado}`}>
       <span className={estilos.oferta}>
         Con {e.con === "Cualquier medio de pago" ? "cualquier medio de pago" : e.con}:{" "}
-        {despues ? `te devolverían unos ${pesos(e.ahorro)} después` : `unos ${pesos(e.total)}`}
+        {despues ? `te devolverían ${pesos(e.ahorro)} después` : pesos(e.total)}
       </span>
       <br />
       {rango(e.porcentajes)} el {dia.replace("hoy, ", "")}
@@ -687,7 +687,7 @@ export default function Comparador({
             {ahorroPromos > 0 && (
               <>
                 <br />
-                Con tus promos del {diaPromos.replace("hoy, ", "")}, unos <strong>{pesos(resultado.total - ahorroPromos)}</strong>.
+                Con tus promos del {diaPromos.replace("hoy, ", "")}, <strong>{pesos(resultado.total - ahorroPromos)}</strong>.
               </>
             )}
           </div>
