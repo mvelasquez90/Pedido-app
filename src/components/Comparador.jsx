@@ -245,7 +245,7 @@ function Compra({ compra, cadena, original, cambiar, sugerida, abierta, abrir, c
         </div>
       )}
       {compra.sinStock.length > 0 && (
-        <div className={estilos.texto}>No disponible en la web de {enumerar(compra.sinStock)}</div>
+        <div className={estilos.texto}>No lo encontramos disponible en la web de {enumerar(compra.sinStock)}</div>
       )}
       {sinComparar.length > 0 && (
         <div className={estilos.texto}>

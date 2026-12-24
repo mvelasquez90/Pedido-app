@@ -2,10 +2,13 @@
 // ofertas exclusivas de la web. Solo consulta datos públicos: no usa claves ni cuentas.
 //
 //   /api/precios-web?cadena=carrefour&cp=9000&items=7790272001029:2,7790387015317:1
+import { CODIGOS_WEB } from "../src/data/codigos-web.js";
+
 // `vendedor`: en Jumbo la sucursal se elige así, y no por el código postal.
+// `probar`: MasOnline no avisa sus ofertas por cantidad, así que se prueba con esas cantidades.
 const TIENDAS = {
   carrefour: { url: "https://www.carrefour.com.ar", canal: 1 },
-  masonline: { url: "https://www.masonline.com.ar", canal: 1 },
+  masonline: { url: "https://www.masonline.com.ar", canal: 1, probar: [2, 3] },
   jumbo: { url: "https://www.jumbo.com.ar", canal: 32, vendedor: "jumboargentinaj5277comodoro" }
 };
 // Así nombra Carrefour las ofertas que exigen estar registrado en Mi Carrefour.
@@ -32,8 +35,8 @@ function leerItems(texto) {
 
 // Ofertas por llevar varias, leídas del nombre: "PROMO-2do al 70% Mi Crf Max 8 unidades".
 // `factor`: qué parte del precio se paga por cada una.
-function leerOfertas(vendedor) {
-  return (vendedor?.commertialOffer?.PromotionTeasers || []).flatMap(({ Name: nombre = "" }) => {
+function leerOfertas(nombres) {
+  return nombres.flatMap(nombre => {
     const segunda = nombre.match(/\b2do al (\d{1,2})%/i);
     const porCantidad = nombre.match(/\b(\d)x(\d)\b/i);
     const [minimo, factor] = segunda
@@ -55,25 +58,23 @@ async function buscarCodigos({ url, vendedor }, eans) {
   (await Promise.all(pedidos)).flat().flatMap(p => p.items).forEach(i => {
     // Lo que se vende por peso o por pack tiene otra unidad: no se puede comparar.
     if (eans.includes(i.ean) && i.unitMultiplier === 1 && !codigos.has(i.ean)) {
-      codigos.set(i.ean, { sku: i.itemId, vendedor: vendedor || i.sellers[0]?.sellerId || "1", ofertas: leerOfertas(i.sellers[0]) });
+      codigos.set(i.ean, {
+        sku: i.itemId,
+        vendedor: vendedor || i.sellers[0]?.sellerId || "1",
+        ofertas: leerOfertas((i.sellers[0]?.commertialOffer?.PromotionTeasers || []).map(t => t.Name || ""))
+      });
     }
   });
   return codigos;
 }
 
-export async function consultar(cadena, cp, items) {
-  const tienda = TIENDAS[cadena];
-  const codigos = await buscarCodigos(tienda, items.map(i => i.ean));
-  const precios = Object.fromEntries(items.map(i => [i.ean, { disponible: false }]));
-  const hallados = items.filter(i => codigos.has(i.ean));
-  if (!hallados.length) return precios;
-
-  // Simula la compra: no crea ningún carrito.
-  const simulacion = await pedir(`${tienda.url}/api/checkout/pub/orderForms/simulation?sc=${tienda.canal}`, {
+// Simula la compra: no crea ningún carrito.
+function simular({ url, canal }, cp, codigos, items) {
+  return pedir(`${url}/api/checkout/pub/orderForms/simulation?sc=${canal}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      items: hallados.map(i => ({
+      items: items.map(i => ({
         id: codigos.get(i.ean).sku,
         quantity: i.cantidad,
         seller: codigos.get(i.ean).vendedor
@@ -82,6 +83,50 @@ export async function consultar(cadena, cp, items) {
       country: "ARG"
     })
   });
+}
+
+// Ofertas por cantidad que se ven recién al llevar más: { [ean]: ofertas }. Se leen del
+// nombre, porque en el total se pueden mezclar con las de otro producto del mismo pedido.
+async function probarCantidades(tienda, cp, codigos, items) {
+  const halladas = {};
+  await Promise.all((tienda.probar || []).map(async cantidad => {
+    const menores = items.filter(i => i.cantidad < cantidad);
+    if (!menores.length) return;
+    try {
+      const simulacion = await simular(tienda, cp, codigos, menores.map(i => ({ ...i, cantidad })));
+      const beneficios = simulacion.ratesAndBenefitsData?.rateAndBenefitsIdentifiers || [];
+      menores.forEach(({ ean, cantidad: pedida }, n) => {
+        const etiquetas = (simulacion.items || [])
+          .filter(s => s.requestIndex === n && s.availability === "available")
+          .flatMap(s => s.priceTags || []);
+        const nombres = beneficios.filter(b => etiquetas.some(t => t.name.includes(b.id))).map(b => b.name);
+        const nuevas = leerOfertas(nombres).filter(o => o.minimo === cantidad && o.minimo > pedida);
+        if (nuevas.length) (halladas[ean] ||= []).push(...nuevas);
+      });
+    } catch (error) {
+      // ✅ sin este dato, los precios siguen sirviendo
+      console.error("ofertas por cantidad", error.message);
+    }
+  }));
+  return halladas;
+}
+
+export async function consultar(cadena, cp, items) {
+  const tienda = TIENDAS[cadena];
+  const alternativos = CODIGOS_WEB[cadena] || {};
+  const oficiales = items.map(i => i.ean);
+  const codigos = await buscarCodigos(tienda, [...new Set(oficiales.flatMap(e => [e, alternativos[e]].filter(Boolean)))]);
+  oficiales.forEach(e => {
+    if (!codigos.has(e) && codigos.has(alternativos[e])) codigos.set(e, codigos.get(alternativos[e]));
+  });
+  const precios = Object.fromEntries(items.map(i => [i.ean, { disponible: false }]));
+  const hallados = items.filter(i => codigos.has(i.ean));
+  if (!hallados.length) return precios;
+
+  const [simulacion, porCantidad] = await Promise.all([
+    simular(tienda, cp, codigos, hallados),
+    probarCantidades(tienda, cp, codigos, hallados)
+  ]);
 
   const deSocio = (simulacion.ratesAndBenefitsData?.rateAndBenefitsIdentifiers || [])
     .filter(b => DE_SOCIO.test(b.name))
@@ -101,7 +146,8 @@ export async function consultar(cadena, cp, items) {
       .flatMap(s => s.priceTags || [])
       .filter(t => deSocio.some(id => t.name.includes(id)))
       .reduce((t, { value }) => t - value, 0) / 100;
-    const { sku, vendedor, ofertas } = codigos.get(pedido.ean);
+    const { sku, vendedor, ofertas: avisadas } = codigos.get(pedido.ean);
+    const ofertas = [...avisadas, ...(porCantidad[pedido.ean] || [])];
     precios[pedido.ean] = {
       disponible: true,
       total,

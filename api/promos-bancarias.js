@@ -8,6 +8,7 @@
 // Cada promoción: { id, porcentaje, cuotas, titulo, detalle, medio, dias, desde, hasta, lugar }
 //   `medio`: texto donde se busca el banco o la billetera (src/utils/bancos.js)
 //   `dias`: de 1 (lunes) a 7. `lugar`: "web", "local", o null si no lo aclara.
+//   `programa`: "MasClub", si es para sus socios. `excluye`: lo que queda afuera, en texto.
 //   `locales`: solo en la Coope, los números de sucursal donde vale.
 const DIAS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 
@@ -65,19 +66,40 @@ async function leerCarrefour() {
     .map(x => ({ ...leerComun(x), lugar: x.ecommerce === "true" ? "web" : "local" }));
 }
 
+function esMasClub(x) {
+  return x.isMasClub === true || /mas ?club/i.test(`${x.title} ${x.sub_title} ${x.img_card}`.replace(/_/g, " "));
+}
+
+// Lo que queda afuera y el último día salen de las condiciones: la fecha del sistema
+// corta un día antes ("hasta el 31/12/2026 inclusive" figura como 31 a las 0).
+function leerMasClub(x) {
+  const legal = limpiar(x.legal);
+  const [, lista = ""] = legal.match(/exclu[ií]dos\b[^:]*:\s*(.*)/i) || [];
+  const [, dia, mes, anio] = legal.match(/(?:hasta el|al) (\d{2})\/(\d{2})\/(\d{4})/i) || [];
+  const segunLegal = dia ? `${anio}-${mes}-${dia}` : "";
+  const { hasta } = leerComun(x);
+  return {
+    programa: "MasClub",
+    excluye: lista.replace(/^-?\s*no incluye:?\s*/i, "").slice(0, 1500),
+    hasta: segunLegal === x.active_to.slice(0, 10) ? segunLegal : hasta
+  };
+}
+
 async function leerMasOnline() {
   const campos = [
     "id", "title", "sub_title", "discount_percentage", "discounts_amount_installments",
-    "img_card", "active_from", "active_to", "ecommerce", ...DIAS
+    "img_card", "active_from", "active_to", "ecommerce", "isMasClub", "validText", "legal", ...DIAS
   ];
   const promos = await pedir(
     "https://www.masonline.com.ar/_v/private/gdn-services/content/banks-promotions"
     + `?_fields=${campos}&_from=0&_to=999&_where=${encodeURIComponent("active=true")}`
   );
   return promos
-    .filter(x => !/mas ?(go|club)\b/i.test(`${x.title} ${x.sub_title} ${x.img_card}`.replace(/_/g, " ")))
+    // ✅ MasGo es otra cadena, sin sucursal en Comodoro. "MasClub_MasGo" también es de ellos.
+    .filter(x => !/mas ?go(?![a-z])/i.test(`${x.title} ${x.sub_title} ${x.img_card} ${x.validText}`.replace(/_/g, " ")))
     .map(x => ({
       ...leerComun(x),
+      ...(esMasClub(x) && leerMasClub(x)),
       lugar: x.ecommerce ? "web" : /exclusivo en sucursales/i.test(x.sub_title) ? "local" : null
     }));
 }

@@ -25,6 +25,12 @@ function Promo({ promo }) {
           {promo.detalle}
         </details>
       )}
+      {promo.excluye && (
+        <details className={`${estilos.plegable} ${estilos.texto}`}>
+          <summary>Qué no incluye</summary>
+          {promo.excluye}
+        </details>
+      )}
       <div className={estilos.texto}>
         {LUGARES[promo.lugar] || "Fijate en las condiciones si vale en la web"}
         {promo.imagen && (
@@ -64,7 +70,7 @@ export default function PromosBancarias({ opciones, cadenas }) {
 
   return (
     <section className={estilos.tarjeta}>
-      <h2>Promociones bancarias</h2>
+      <h2>Promociones bancarias y de socios</h2>
       {!conPromos ? (
         <p className={estilos.texto}>Marcá tus bancos, tarjetas y billeteras en Más &gt; Opciones para ver cuáles podés usar.</p>
       ) : (

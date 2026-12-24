@@ -49,6 +49,7 @@ function ConPromo({ estimado: { con, total, minimo, promos } }) {
         {promos.map(p => (
           <p key={p.id} className={`${estilos.texto} ${estilos.separado}`}>
             <b>{p.porcentaje}% · {describirCondiciones(p)}.</b> {p.titulo}. {p.detalle}
+            {p.excluye && <><br /><b>No incluye:</b> {p.excluye}</>}
           </p>
         ))}
       </details>
@@ -114,7 +115,7 @@ function Precio({ precio: p, mejor }) {
 function Resultado({ resultado: { producto, precios: normales, agotados }, dias, fecha, promosDe, ahorroMinimo }) {
   const menor = normales[0];
   const llevando = ofertaPorCantidad(normales, ahorroMinimo);
-  const estimar = (p, dia) => estimarConPromo(promosDe(p.cadena, dia), { total: p.total, enOferta: Boolean(p.promo) });
+  const estimar = (p, dia) => estimarConPromo(promosDe(p.cadena, dia), { total: p.total, enOferta: Boolean(p.promo), producto });
   const precios = normales.map(p => ({
     ...p,
     conPromo: estimar(p, fecha),
@@ -166,7 +167,7 @@ function Resultado({ resultado: { producto, precios: normales, agotados }, dias,
       )}
       {agotados.length > 0 && (
         <div className={estilos.texto}>
-          No disponible en la web de {new Intl.ListFormat("es").format(agotados.map(c => SUPERMERCADOS[c]))}
+          No lo encontramos disponible en la web de {new Intl.ListFormat("es").format(agotados.map(c => SUPERMERCADOS[c]))}
         </div>
       )}
     </div>

@@ -10,6 +10,7 @@ import pantalla from "./Pantalla.module.css";
 // Programas de socios que se pueden tener en cuenta.
 const PROGRAMAS = {
   anonima: { texto: "Tengo PLUS", ayuda: "Se usa en Buscar y Comparar, con los precios de la sucursal 13 de Diciembre 150." },
+  masonline: { texto: "Tengo MasClub", ayuda: "Suma sus descuentos por día a las promociones. No se restan del total de Comparar." },
   carrefour: { texto: "Tengo Mi Carrefour", ayuda: "Se aplican sus descuentos." }
 };
 

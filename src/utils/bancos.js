@@ -99,6 +99,9 @@ export function promosPara(promos, { fecha, opciones, locales }) {
       return [{ ...p, con: ["Jubilados", ...propios.map(m => m.nombre)].join(" con ") }];
     }
 
+    // ✅ se accede por ser socio, con cualquier medio de pago
+    if (p.programa) return opciones.supermercados.masonline.socio ? [{ ...p, con: p.programa }] : [];
+
     const sirven = mediosDe(p);
     if (!sirven) return [{ ...p, con: "Cualquier medio de pago" }];
     const propios = sirven.filter(m => medios.includes(m.id));
@@ -109,8 +112,8 @@ export function promosPara(promos, { fecha, opciones, locales }) {
 export const LUGARES = { web: "Vale en la web", local: "Solo en el local" };
 
 // Si hay algo marcado con qué buscar promociones.
-export function puedeUsarPromos({ medios, jubilado }) {
-  return medios.length > 0 || jubilado;
+export function puedeUsarPromos({ medios, jubilado, supermercados }) {
+  return medios.length > 0 || jubilado || Boolean(supermercados.masonline.socio);
 }
 
 // Números de las sucursales de la Coope en la ciudad, para `promosPara`.
@@ -126,16 +129,41 @@ const NO_SE_SUMA = /no (es |son )?(acumulable|combinable)/;
 
 const leerMonto = (texto, patron) => Number(texto.match(patron)?.[1].replaceAll(".", "")) || null;
 
+// Rubros que suelen quedar afuera: cómo figuran en las condiciones y en el nombre del producto.
+const RUBROS = [
+  [/leche/, /^(leche|lech)\b/], [/aceite/, /^(aceite|ac)\b/], [/harina/, /^harina/], [/azucar/, /^azucar/],
+  [/queso/, /^(queso|qso|muzza|mozza|provolone|port salut)/], [/huevo/, /^huevo/], [/\bvino/, /^vino/],
+  [/fernet/, /fernet/], [/cerveza/, /^cerveza/], [/\bpan(es)?\b|panader/, /^(pan|panes|tortilla|tortillas|figazza)\b(?! rallado)/],
+  [/carne|vacuna/, /^(carne|bife|asado|nalga|milanesa)/], [/pollo|granja/, /^pollo/], [/cerdo/, /^cerdo|bondiola/],
+  [/pescad/, /^(pescado|merluza|filet)/], [/cajas? navide/, /navide/]
+];
+
+// Si las condiciones nombran el tipo de producto o una marca que no participa. Ante la
+// duda, queda afuera: es peor prometer un descuento que después no se hace.
+export function quedaExcluido({ excluye }, producto) {
+  if (!excluye || !producto) return false;
+  const nombre = normalizarNombre(`${producto.nombre} ${producto.marca || ""}`);
+  const condiciones = normalizarNombre(excluye);
+  if (RUBROS.some(([nombrado, tipo]) => nombrado.test(condiciones) && tipo.test(nombre))) return true;
+
+  // ✅ las marcas que nombran son de bebidas: en otros productos, "light" no dice nada
+  if (producto.medida?.[1] !== "ml") return false;
+  const marcas = [...excluye.matchAll(/\(([^)]*)\)/g)].flatMap(([, lista]) => lista.split(/,| y /))
+    .concat(excluye.match(/quilmes|coca-cola/gi) || [])
+    .map(m => normalizarNombre(m)).filter(m => m.length > 3 && m !== "light");
+  return marcas.some(m => ` ${nombre} `.includes(` ${m} `));
+}
+
 // Cuánto costaría un producto con una de esas promociones. Es una estimación: no se sabe
 // qué productos excluyen, y el tope vale para toda la compra.
 // Un mismo banco puede tener varios porcentajes, según la tarjeta o el plan: `total` usa
 // el menor y `minimo`, el mayor. `propias`: lo que devuelve `promosPara`.
-export function estimarConPromo(propias, { total, enOferta }) {
+export function estimarConPromo(propias, { total, enOferta, producto }) {
   const grupos = {};
   propias.forEach(p => {
     const texto = `${p.titulo} ${p.detalle}`;
     const limpio = normalizarNombre(texto);
-    if (!p.porcentaje || PARCIAL.test(limpio) || (enOferta && NO_SE_SUMA.test(limpio))) return;
+    if (!p.porcentaje || PARCIAL.test(limpio) || (enOferta && NO_SE_SUMA.test(limpio)) || quedaExcluido(p, producto)) return;
 
     const sinTope = /sin tope/i.test(texto);
     const tope = sinTope ? null : leerMonto(texto, /tope[^$\d]{0,60}\$? ?(\d[\d.]{3,})/i);
