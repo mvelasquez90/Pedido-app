@@ -125,6 +125,13 @@ export function promosPara(promos, { fecha, opciones, locales }) {
   }).sort((a, b) => (b.porcentaje || 0) - (a.porcentaje || 0));
 }
 
+// De las que se pueden usar ese día, las que valen en la sucursal o en la web.
+export function promosEn(propias, presencial) {
+  return presencial
+    ? propias.filter(p => p.presencial).map(p => ({ ...p, lugar: null }))
+    : propias.filter(p => p.lugar !== "local");
+}
+
 export const LUGARES = { web: "Vale en la web", local: "Solo en el local" };
 
 // Si hay algo marcado con qué buscar promociones.
@@ -147,8 +154,9 @@ const leerMonto = (texto, patron) => Number(texto.match(patron)?.[1].replaceAll(
 
 // Rubros que suelen quedar afuera: cómo figuran en las condiciones y en el nombre del producto.
 const RUBROS = [
-  [/leche/, /^(leche|lech)\b/], [/aceite/, /^(aceite|ac)\b/], [/harina/, /^harina/], [/azucar/, /^azucar/],
-  [/queso/, /^(queso|qso|muzza|mozza|provolone|port salut)/], [/huevo/, /^huevo/],
+  [/leche/, /^(leche|lech)\b/], [/leches? infantil/, /^(leche|lech|formula)\b.*(infantil|matern|etapa|bebe|nutrilon|vital)/], [/aceite/, /^(aceite|ac)\b/], [/harina/, /^harina/], [/azucar/, /^azucar/],
+  [/queso/, /^(queso|qso|muzza|mozza|provolone|port salut)/], [/huevo/, /^huevo(?!.*(choc|kinder|sorpresa|pascua))/],
+  [/fiambr/, /^(jamon|salam|mortadela|fiambre|longaniza|leberwurst|panceta|lomito|pastron)|^queso\b.*\b(fet|barra|fracc|troz|horma)/],
   // ✅ muchos vinos figuran solo con la cepa; las condiciones no nombran las sidras, pero la web las vende con los vinos y espumantes
   [/\bvino/, /^(vino|vinto|champan|champagne|frizz?ante)|\b(sidra|espumante|anana fizz|malbec|cabernet|syrah|chardonnay|pinot|sauvignon|torrontes|merlot|bonarda|brut)\b/],
   [/bebidas blancas/, /\b(vodka|gin|ron|whisk(y|ey)|tequila|licor|conac|cognac|brandy|pisco|grapa|cachaca|aperitivo|vermouth?|vermut|smirnoff)\b/],
@@ -165,7 +173,7 @@ const FIAMBRE = /jamon|salam|mortad|fiambr|queso|qso|muzz|mozz|salut|provol/;
 // duda, queda afuera: es peor prometer un descuento que después no se hace.
 export function quedaExcluido(promo, producto) {
   // ✅ a veces lo aclaran en el detalle: "No incluye carnicería, huevos..."
-  const excluye = promo.excluye || promo.detalle?.match(/no incluye.*/is)?.[0];
+  const excluye = [promo.excluye, promo.detalle?.match(/no incluye.*/is)?.[0]].filter(Boolean).join("; ");
   if (!producto) return false;
   const nombres = [producto.nombre, producto.nombreWeb].filter(Boolean)
     .map(n => normalizarNombre(`${n} ${producto.marca || ""}`));
@@ -174,15 +182,20 @@ export function quedaExcluido(promo, producto) {
   if (deMostrador && /Carrefour/.test(promo.con)) return true;
   if (!excluye) return false;
   const condiciones = normalizarNombre(excluye);
-  if (RUBROS.some(([nombrado, tipo]) => nombrado.test(condiciones) && nombres.some(n => tipo.test(n)))) return true;
+  // ✅ "leches infantiles" no es toda la leche, ni "conservadoras de cerveza", la cerveza
+  const generales = condiciones.replace(/leches? infantil\w*( y maternizadas)?|conservadoras de cerveza/g, "");
+  if (RUBROS.some(([nombrado, tipo]) => nombrado.test(/infantil/.test(nombrado.source) ? condiciones : generales) && nombres.some(n => tipo.test(n)))) return true;
 
   // ✅ hay cientos de cortes con nombres abreviados: ante la duda, sin descuento
   if (deMostrador && MOSTRADOR.test(condiciones)) return true;
+  if (producto.porPeso && /fiambr/.test(condiciones)) return true;
 
   // ✅ las marcas que nombran son de bebidas: en otros productos, "light" no dice nada
   if (producto.medida?.[1] !== "ml") return false;
   const marcas = [...excluye.matchAll(/\(([^)]*)\)/g)].flatMap(([, lista]) => lista.split(/,| y /))
     .concat(excluye.match(/quilmes|coca-cola/gi) || [])
+    // ✅ "bodegas Chandon, Rutini, San Felipe...; leches infantiles"
+    .concat([...excluye.matchAll(/bodegas(?: y marcas)?:?([^;]*?)(?=leches|;|$)/gi)].flatMap(([, lista]) => lista.replace(/ wines\b/gi, "").split(/[,.:]| y /)))
     .map(m => normalizarNombre(m)).filter(m => m.length > 3 && m !== "light");
   return marcas.some(m => nombres.some(n => ` ${n} `.includes(` ${m} `)));
 }

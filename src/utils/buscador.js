@@ -60,6 +60,16 @@ export function ordenarPorPrecio(resultados) {
   );
 }
 
+// Si sale menos en la sucursal o en la web. `enLocal` y `enWeb`: [{ cadena, costo }].
+export function compararLugares(enLocal, enWeb) {
+  const menor = lista => lista.reduce((a, b) => (!a || b.costo < a.costo ? b : a), null);
+  const [local, web] = [menor(enLocal), menor(enWeb)];
+  if (!local || !web) return null;
+  // ✅ una diferencia de centavos no decide nada
+  const iguales = Math.abs(local.costo - web.costo) <= Math.max(local.costo, web.costo) * 0.005;
+  return { local, web, gana: iguales ? null : local.costo < web.costo ? "local" : "web" };
+}
+
 // La mejor oferta por llevar más unidades, si cada una sale bastante menos que el mejor
 // precio que se consigue con `cantidad`.
 export function ofertaPorCantidad(precios, ahorroMinimo, cantidad = 1) {
@@ -89,13 +99,14 @@ function porPiezas(precio, pieza) {
 }
 
 // Los mismos resultados, en el mismo orden, con lo que cuesta llevar varios: `cantidades`, { [ean]: cantidad }.
-// Por peso, la cantidad es de piezas: `pieza` son los kilos de cada una en la web.
+// Por peso, la cantidad es de piezas: `pieza` son los kilos de cada una en la web. Para comprar en
+// la sucursal ya viene en el resultado, así se compara lo mismo.
 export function calcularCantidades(resultados, cantidades, { catalogo, web, opciones, plus, hoy }) {
   const consultar = preciosPorSupermercado({ catalogo, web, opciones, hoy });
   return resultados.map(r => {
     const cantidad = cantidades[r.producto.ean] || 1;
     // ✅ lo que se vende por peso tiene un código de cada cadena: está en una sola
-    const pieza = (r.producto.porPeso && r.precios[0]?.pieza) || null;
+    const pieza = (r.producto.porPeso && (r.pieza || r.precios[0]?.pieza)) || null;
     const { precios, agotados } = cantidad === 1 ? r : consultar(r.producto, cantidad);
     const finales = cantidad === 1 ? precios : sumarPlus(precios, r.producto, plus, hoy, cantidad);
     return { ...r, pieza, agotados, precios: pieza ? finales.map(p => porPiezas(p, pieza)) : finales };

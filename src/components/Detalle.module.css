@@ -105,6 +105,16 @@
   padding-bottom: 0;
 }
 
+/* Dónde sale menos: en la sucursal o en la web */
+.cartel {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--verde);
+  color: var(--sobre-verde);
+  font-size: 15px;
+}
+
 /* El supermercado recomendado: resalta sobre los demás renglones */
 .conviene,
 .conviene:last-child {

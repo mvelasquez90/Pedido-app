@@ -8,6 +8,7 @@
 // Cada promoción: { id, porcentaje, cuotas, titulo, detalle, medio, dias, desde, hasta, lugar }
 //   `medio`: texto donde se busca el banco o la billetera (src/utils/bancos.js)
 //   `dias`: de 1 (lunes) a 7. `lugar`: "web", "local", o null si no lo aclara.
+//   `presencial`: si vale comprando en la sucursal.
 //   `programa`: "MasClub", si es para sus socios. `excluye`: lo que queda afuera, en texto.
 //   `locales`: solo en la Coope, los números de sucursal donde vale.
 const DIAS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
@@ -45,6 +46,15 @@ function leerComun(x) {
   };
 }
 
+// Lo que queda afuera, de las condiciones completas. Puede estar en más de un lugar.
+function leerExclusiones(legal) {
+  const partes = limpiar(legal).split(/(?:quedan )?exclu[ií]d[oa]s?|se excluyen|excluyen|no incluye/i).slice(1);
+  return partes
+    .map(p => p.split(/para m[aá]s info|(?:no )?acumulable|no v[aá]lid|otorga|m[ií]nimo de|no aplica|la promoci[oó]n/i)[0])
+    .map(p => p.replace(/^ de (la promoci[oó]n|los descuentos)|^ del descuento/i, "").replace(/^[\s:,.*]+|[\s:,.*]+$/g, ""))
+    .filter(Boolean).join("; ").toLowerCase().slice(0, 1500);
+}
+
 async function leerCarrefour() {
   const extensiones = {
     persistedQuery: {
@@ -63,7 +73,12 @@ async function leerCarrefour() {
     .map(p => Object.fromEntries(p.fields.map(f => [f.key, f.value])))
     // ✅ las que son solo de Maxi Carrefour no valen en los demás
     .filter(x => [x.ecommerce, x.hyper, x.market, x.express].includes("true"))
-    .map(x => ({ ...leerComun(x), lugar: x.ecommerce === "true" ? "web" : "local" }));
+    .map(x => ({
+      ...leerComun(x),
+      excluye: leerExclusiones(x.legal),
+      lugar: x.ecommerce === "true" ? "web" : "local",
+      presencial: [x.hyper, x.market, x.express].includes("true")
+    }));
 }
 
 function esMasClub(x) {
@@ -100,8 +115,17 @@ async function leerMasOnline() {
     .map(x => ({
       ...leerComun(x),
       ...(esMasClub(x) && leerMasClub(x)),
-      lugar: x.ecommerce ? "web" : /exclusivo en sucursales/i.test(x.sub_title) ? "local" : null
+      lugar: x.ecommerce ? "web" : /exclusivo en sucursales/i.test(x.sub_title) ? "local" : null,
+      // ✅ acá `ecommerce` es solo online
+      presencial: !x.ecommerce
     }));
+}
+
+// Lo aclara solo en el texto: "compras presenciales", "venta no presencial", "programando tu entrega".
+function valeEnLocal(texto) {
+  if (/no presencial|exclusiv\w+ (para )?(compras? )?(online|en (el|la) (sitio )?web)/i.test(texto)) return false;
+  if (/presencial|tiendas? f[ií]sica|\blocal(es)?\b/i.test(texto)) return true;
+  return !/online|\bweb\b|jumbo\.com|programa(r|ndo)/i.test(texto);
 }
 
 async function leerJumbo() {
@@ -136,7 +160,8 @@ async function leerJumbo() {
       hasta: fecha(x.dateEnd),
       lugar: /online|\bweb\b|jumbo\.com/i.test(`${titulo} ${x.info}`)
         ? "web"
-        : /exclusivo para compras presenciales|v[aá]lido para compras presenciales/i.test(x.info) ? "local" : null
+        : /exclusivo para compras presenciales|v[aá]lido para compras presenciales/i.test(x.info) ? "local" : null,
+      presencial: valeEnLocal(`${titulo} ${x.info}`)
     }];
   });
 }
@@ -155,6 +180,7 @@ async function leerCoope() {
     desde: x.fecha_desde,
     hasta: x.fecha_hasta,
     lugar: "web",
+    presencial: true,
     locales: x.id_local.split(","),
     imagen: x.imagen_detalle?.url
   }));
