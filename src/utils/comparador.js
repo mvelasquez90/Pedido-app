@@ -224,7 +224,10 @@ function buscarOfrecidas(renglon, cantidad, sucursal, catalogo, hoy) {
 
 // Mejor opción de un renglón en una sucursal.
 function elegirOpcion(renglon, cantidad, sucursal, catalogo, ahorroMinimo, hoy) {
-  const ofrecidas = buscarOfrecidas(renglon, cantidad, sucursal, catalogo, hoy);
+  return elegirEntre(renglon, buscarOfrecidas(renglon, cantidad, sucursal, catalogo, hoy), cantidad, ahorroMinimo);
+}
+
+function elegirEntre(renglon, ofrecidas, cantidad, ahorroMinimo) {
   if (!ofrecidas.length) return null;
 
   // ✅ sin la misma unidad de medida, solo se puede comparar el precio
@@ -256,7 +259,7 @@ function elegirOpcion(renglon, cantidad, sucursal, catalogo, ahorroMinimo, hoy) 
 }
 
 // Precio por kilo, litro o metro; null si no se conoce la medida.
-function precioPorMedida({ total, medida }, cantidad) {
+export function precioPorMedida({ total, medida }, cantidad) {
   if (!medida) return null;
   const base = medida[1] === "g" || medida[1] === "ml" ? 1000 : 1;
   return { valor: total / cantidad / medida[0] * base, unidad: medida[1] };
@@ -449,6 +452,81 @@ function buscarMejorReparto({ renglones, ofertas, costos, minimos, cadenas, opci
   return mejor;
 }
 
+// Programa de socios de una oferta, si lo pide.
+export function programaDe(promo) {
+  if (promo?.plus) return "PLUS";
+  return promo?.socio ? "Mi Carrefour" : null;
+}
+
+// Lo que costaría un renglón llevando más. Si la web todavía no se consultó para esa
+// cantidad, se calcula con las ofertas que informó para la actual.
+function preverCantidad(renglon, cantidad, sucursal, catalogo, hoy) {
+  return buscarOfrecidas(renglon, renglon.cantidad, sucursal, catalogo, hoy).flatMap(o => {
+    const alcanza = o.conMas?.minimo <= cantidad;
+    const [prevista] = buscarOfrecidas({ ...renglon, opciones: [o.opcion] }, cantidad, sucursal, catalogo, hoy);
+    if (o.web && !prevista?.web) {
+      // ✅ consultada y sin stock para esa cantidad
+      if (!prevista) return [];
+      const unidad = Math.min(o.total / renglon.cantidad, alcanza ? o.conMas.precio : Infinity);
+      return [{
+        ...o,
+        total: unidad * cantidad,
+        promo: alcanza ? o.conMas : o.promo,
+        porCantidad: alcanza,
+        programa: programaDe(o.conMas)
+      }];
+    }
+    if (!prevista) return [];
+    return [{
+      ...prevista,
+      // ✅ algunas webs no avisan la oferta: se ve recién al consultar esa cantidad
+      porCantidad: alcanza || prevista.total / cantidad < o.total / renglon.cantidad * 0.99,
+      programa: prevista.deSocio ? "Mi Carrefour" : programaDe(prevista.promo)
+    }];
+  });
+}
+
+// Si llevando más unidades un renglón baja lo suficiente por una oferta por cantidad en
+// alguna de esas sucursales: cuántas agregar y dónde quedaría.
+// `quedaria(cantidad, previstas)`: supermercado donde lo pondría el reparto; se consulta al final.
+function sugerirCantidad(renglon, actual, visitas, catalogo, opciones, hoy, quedaria) {
+  if (renglon.fijada || renglon.tipo) return null;
+
+  const minimos = new Set(visitas.flatMap(v =>
+    buscarOfrecidas(renglon, renglon.cantidad, v.id, catalogo, hoy)
+      .flatMap(o => (o.conMas?.minimo > renglon.cantidad ? [o.conMas.minimo] : []))
+  ));
+
+  for (const cantidad of [...minimos].sort((a, b) => a - b)) {
+    const previstas = visitas.flatMap(v => {
+      const elegida = elegirEntre(renglon, preverCantidad(renglon, cantidad, v.id, catalogo, hoy), cantidad, opciones.ahorroMinimo);
+      return elegida ? [{ ...elegida, cadena: v.cadena, sucursal: v.id }] : [];
+    });
+    const veces = cantidad / renglon.cantidad;
+    const [hoySale, ...costos] = igualarTamano([
+      { ...actual, total: actual.total * veces, valor: actual.valor * veces },
+      ...previstas
+    ]);
+    const menor = Math.min(...costos);
+    const mejor = previstas[costos.indexOf(menor)];
+    if (
+      mejor?.porCantidad && menor <= hoySale * (1 - opciones.ahorroMinimo / 100)
+      && (!quedaria || quedaria(cantidad, previstas) === mejor.cadena)
+    ) {
+      return {
+        cadena: mejor.cadena,
+        cantidad,
+        agregar: cantidad - renglon.cantidad,
+        precio: mejor.total / cantidad,
+        total: mejor.total,
+        opcion: mejor.opcion,
+        programa: mejor.programa
+      };
+    }
+  }
+  return null;
+}
+
 // El catálogo oficial, más lo que se sabe de la web de cada supermercado.
 function sumarWeb(oficial, web, opciones) {
   const cadenas = new Map(oficial.sucursales.map(s => [s.id, s.cadena]));
@@ -577,6 +655,23 @@ export function comparar({ renglones: todos, catalogo: oficial, web = {}, opcion
   const idsVisitados = visitas.map(v => v.id);
   const asignadas = mejor?.asignadas || renglones.map(() => null);
 
+  // ✅ un supermercado que no está en el recorrido se ofrece solo si, con esa cantidad, el
+  // reparto pasaría el producto ahí: así se respeta la compra mínima
+  const todas = cadenas.flatMap(c => c.sucursales.map(id => ({ cadena: c.cadena, id })));
+  const quedaria = i => (cantidad, previstas) => {
+    const valores = igualarTamano(previstas);
+    const cambiar = (filas, fila) => filas.map((f, n) => (n === i ? fila : f));
+    const nuevo = buscarMejorReparto({
+      ...datos,
+      renglones: cambiar(renglones, { ...renglones[i], cantidad }),
+      ofertas: cambiar(ofertas, Object.fromEntries(previstas.map(p => [p.sucursal, p]))),
+      costos: cambiar(costos, Object.fromEntries(previstas.map((p, n) => [p.sucursal, valores[n]]))),
+      minimos: cambiar(minimos, Math.min(...valores)),
+      forzados
+    });
+    return nuevo?.asignadas[i]?.cadena;
+  };
+
   const supermercados = visitas.map(v => {
     const compras = renglones.flatMap((r, i) => {
       if (asignadas[i] !== v) return [];
@@ -616,6 +711,8 @@ export function comparar({ renglones: todos, catalogo: oficial, web = {}, opcion
             )
           };
         },
+        masCantidad: sugerirCantidad(r, ofertas[i][v.id], visitas, catalogo, opciones, hoy)
+          || sugerirCantidad(r, ofertas[i][v.id], todas, catalogo, opciones, hoy, quedaria(i)),
         sinComparar: r.opciones.filter(o => !o.ean || !catalogo.porEan.has(o.ean))
       }];
     });

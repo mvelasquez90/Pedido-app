@@ -7,6 +7,12 @@ import { SUPERMERCADOS, USOS, revisarCodigoPostal, revisarOpciones } from "../ut
 import estilos from "./Detalle.module.css";
 import pantalla from "./Pantalla.module.css";
 
+// Programas de socios que se pueden tener en cuenta.
+const PROGRAMAS = {
+  anonima: { texto: "Tengo PLUS", ayuda: "Se usa en Buscar y Comparar, con los precios de la sucursal 13 de Diciembre 150." },
+  carrefour: { texto: "Tengo Mi Carrefour", ayuda: "Se aplican sus descuentos." }
+};
+
 function Seccion({ titulo, ayuda, children }) {
   return (
     <section className={estilos.tarjeta}>
@@ -190,7 +196,7 @@ export default function Opciones({ opciones, borrador, setBorrador }) {
                   Única sucursal: {disponibles[0].direccion}
                 </div>
               ))}
-              {uso !== "no" && cadena === "carrefour" && (
+              {uso !== "no" && PROGRAMAS[cadena] && (
                 <label className={estilos.casilla}>
                   <input
                     type="checkbox"
@@ -198,8 +204,8 @@ export default function Opciones({ opciones, borrador, setBorrador }) {
                     onChange={e => cambiarSupermercado(cadena, { socio: e.target.checked })}
                   />
                   <span>
-                    Tengo Mi Carrefour
-                    <small>Se aplican sus descuentos.</small>
+                    {PROGRAMAS[cadena].texto}
+                    <small>{PROGRAMAS[cadena].ayuda}</small>
                   </span>
                 </label>
               )}

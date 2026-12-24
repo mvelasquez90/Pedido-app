@@ -13,7 +13,7 @@ export const USOS = {
 };
 
 // `sucursales` vacío significa que se comparan todas. `armado`: lo que cobra por preparar el pedido.
-// `socio`: si se tiene Mi Carrefour, el único programa que su web permite distinguir.
+// `socio`: si se tiene Mi Carrefour, que su web permite distinguir, o PLUS de La Anónima (utils/plus.js).
 // `medios`: bancos, tarjetas y billeteras que se tienen (utils/bancos.js).
 // `jubilado`: suma las promociones para jubilados y beneficiarios de Anses.
 const OPCIONES_INICIALES = {
@@ -26,7 +26,7 @@ const OPCIONES_INICIALES = {
   medios: [],
   jubilado: false,
   supermercados: {
-    anonima: { uso: "siempre", sucursales: [], armado: 0 },
+    anonima: { uso: "siempre", sucursales: [], armado: 0, socio: false },
     masonline: { uso: "siempre", sucursales: [], armado: 1500 },
     carrefour: { uso: "siempre", sucursales: [], armado: 0, socio: false },
     cooperativa: { uso: "siConviene", sucursales: [], armado: 0 },

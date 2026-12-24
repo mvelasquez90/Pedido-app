@@ -1,5 +1,6 @@
-import { preciosPorSupermercado } from "./comparador";
+import { preciosPorSupermercado, programaDe } from "./comparador";
 import { raiz, separarPalabras } from "./marcas";
+import { sumarPlus } from "./plus";
 import { normalizarNombre } from "./similares";
 
 const MINIMO_LETRAS = 3;
@@ -47,19 +48,37 @@ export function ordenarPorPrecio(resultados) {
   );
 }
 
+// La mejor oferta por llevar más unidades, si cada una sale bastante menos que el mejor
+// precio de una sola.
+export function ofertaPorCantidad(precios, ahorroMinimo) {
+  const ofertas = precios.flatMap(p => [
+    p.conMas && { cadena: p.cadena, cantidad: p.conMas.minimo, precio: p.conMas.precio, programa: programaDe(p.conMas) },
+    p.plus?.verificado && p.plus.minimo > 1
+      && { cadena: p.cadena, cantidad: p.plus.minimo, precio: p.plus.precio, programa: "PLUS" }
+  ].filter(Boolean));
+  if (!ofertas.length) return null;
+
+  const mejor = ofertas.reduce((a, b) => (b.precio < a.precio ? b : a));
+  const menor = Math.min(...precios.map(p => p.total));
+  return mejor.precio <= menor * (1 - ahorroMinimo / 100) ? mejor : null;
+}
+
 // Lo encontrado, con su precio en cada supermercado que se usa.
-export function buscarPrecios(texto, { catalogo, web, opciones, hoy }) {
+export function buscarPrecios(texto, { catalogo, web, opciones, plus, hoy }) {
   if (!sePuedeBuscar(texto)) return [];
 
   const palabras = separarPalabras(texto).map(raiz);
   const halladas = buscarEnCatalogo(texto, catalogo);
   const consultar = preciosPorSupermercado({ catalogo, web, opciones, hoy });
   return ordenarPorPrecio(halladas
-    .map(producto => ({
-      producto,
+    .map(producto => {
+      const { precios, agotados } = consultar(producto);
+      return { producto, precios: sumarPlus(precios, producto, plus, hoy), agotados };
+    })
+    .map(resultado => ({
+      ...resultado,
       // ✅ con "leche", primero las leches y después el dulce de leche
-      empieza: palabras.length === 1 && raiz(separarPalabras(producto.nombre)[0] || "") === palabras[0],
-      ...consultar(producto)
+      empieza: palabras.length === 1 && raiz(separarPalabras(resultado.producto.nombre)[0] || "") === palabras[0]
     }))
     .filter(r => r.precios.length || r.agotados.length));
 }

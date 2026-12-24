@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
+import usePlus from "../hooks/usePlus";
 import usePromos from "../hooks/usePromos";
 import { cargarCatalogo } from "../services/hogar";
 import { leerPreciosWeb, pedirPreciosWeb } from "../services/web";
 import { CON_PROMOS, estimarConPromo, localesCoope, LUGARES, promosPara, puedeUsarPromos } from "../utils/bancos";
-import { buscarPrecios, ordenarPorPrecio, sePuedeBuscar } from "../utils/buscador";
+import { buscarPrecios, ofertaPorCantidad, ordenarPorPrecio, sePuedeBuscar } from "../utils/buscador";
 import { proximosDias } from "../utils/fecha";
 import { describirSucursal, fechaCorta, pesos, porMedida } from "../utils/formato";
 import { describirOpcion } from "../utils/marcas";
 import { SUPERMERCADOS } from "../utils/opciones";
+import { usaPlus } from "../utils/plus";
 import { armarPedidos, CON_WEB } from "../utils/web";
 import estilos from "./Detalle.module.css";
+import EstadoPlus from "./EstadoPlus";
 import EstadoPrecios from "./EstadoPrecios";
 import pantalla from "./Pantalla.module.css";
 import SearchBar from "./SearchBar";
@@ -53,6 +56,26 @@ function ConPromo({ estimado: { con, total, minimo, promos } }) {
   );
 }
 
+function Plus({ plus: { precio, minimo, verificado, fecha, descuento }, sinPlus }) {
+  if (!verificado) {
+    return (
+      <div className={estilos.texto}>
+        PLUS sin verificar: {pesos(precio)}{minimo > 1 && ` llevando ${minimo}`} el {fechaCorta(fecha)}
+      </div>
+    );
+  }
+  return (
+    <>
+      <div className={estilos.oferta}>
+        PLUS{minimo > 1 && ` llevando ${minimo}`} {pesos(precio)}{minimo > 1 && " cada uno"} (-{descuento}%)
+      </div>
+      <div className={estilos.texto}>
+        {sinPlus && `Sin PLUS, ${pesos(sinPlus)}. `}Visto en la web el {fechaCorta(fecha)}
+      </div>
+    </>
+  );
+}
+
 function Precio({ precio: p, mejor }) {
   return (
     <div className={estilos.linea}>
@@ -60,6 +83,7 @@ function Precio({ precio: p, mejor }) {
         <span>{SUPERMERCADOS[p.cadena]}{mejor && " · el más barato"}</span>
         <span>{pesos(p.total)}</span>
       </div>
+      {p.plus && <Plus plus={p.plus} sinPlus={p.sinPlus} />}
       {p.promo && (
         <div className={estilos.texto}>
           En oferta{p.web && " en la web"}
@@ -87,8 +111,9 @@ function Precio({ precio: p, mejor }) {
 }
 
 // `promosDe(cadena, fecha)`: las que se pueden usar ese día.
-function Resultado({ resultado: { producto, precios: normales, agotados }, dias, fecha, promosDe }) {
+function Resultado({ resultado: { producto, precios: normales, agotados }, dias, fecha, promosDe, ahorroMinimo }) {
   const menor = normales[0];
+  const llevando = ofertaPorCantidad(normales, ahorroMinimo);
   const estimar = (p, dia) => estimarConPromo(promosDe(p.cadena, dia), { total: p.total, enOferta: Boolean(p.promo) });
   const precios = normales.map(p => ({
     ...p,
@@ -118,6 +143,12 @@ function Resultado({ resultado: { producto, precios: normales, agotados }, dias,
           mejor={precios.length > 1 && Math.round(p.total) === Math.round(menor.total)}
         />
       ))}
+      {llevando && (
+        <p className={`${estilos.linea} ${estilos.oferta}`} style={{ margin: 0 }}>
+          Si llevás {llevando.cantidad}, conviene {SUPERMERCADOS[llevando.cadena]}{llevando.programa && ` con ${llevando.programa}`}:{" "}
+          {pesos(llevando.precio)} cada uno, {pesos(llevando.precio * llevando.cantidad)} en total
+        </p>
+      )}
       {conviene?.conPromo && precios.length > 1 && (
         <p className={`${estilos.linea} ${estilos.oferta}`} style={{ margin: 0 }}>
           Con tu promo conviene {SUPERMERCADOS[conviene.cadena]}: unos {pesos(costo(conviene))}
@@ -174,11 +205,13 @@ function Buscador({ catalogo, opciones, texto, setTexto }) {
   const [visibles, setVisibles] = useState(POR_PAGINA);
   const [consulta, setConsulta] = useState({ web: SIN_WEB, listo: "", fallaron: [] });
 
-  // ✅ cuáles se muestran lo decide el precio oficial: si no, cambiarían al llegar los de la web
+  // ✅ cuáles se muestran lo deciden el precio oficial y PLUS: si no, cambiarían al llegar los de la web
   const hoy = new Date().toLocaleDateString("sv");
+  const conPlus = usaPlus(opciones);
+  const plus = usePlus(conPlus);
   const encontrados = useMemo(
-    () => buscarPrecios(texto, { catalogo, web: SIN_WEB, opciones, hoy }),
-    [texto, catalogo, opciones, hoy]
+    () => buscarPrecios(texto, { catalogo, web: SIN_WEB, opciones, plus, hoy }),
+    [texto, catalogo, opciones, plus, hoy]
   );
   const mostrados = useMemo(() => encontrados.slice(0, visibles), [encontrados, visibles]);
 
@@ -212,10 +245,10 @@ function Buscador({ catalogo, opciones, texto, setTexto }) {
   }, [pedido, catalogo, cp, cadenasWeb]);
 
   const resultados = useMemo(() => {
-    const conWeb = new Map(buscarPrecios(texto, { catalogo, web: consulta.web, opciones, hoy })
+    const conWeb = new Map(buscarPrecios(texto, { catalogo, web: consulta.web, opciones, plus, hoy })
       .map(r => [r.producto.ean, r]));
     return ordenarPorPrecio(mostrados.map(r => conWeb.get(r.producto.ean) || r));
-  }, [texto, mostrados, catalogo, consulta.web, opciones, hoy]);
+  }, [texto, mostrados, catalogo, consulta.web, opciones, plus, hoy]);
 
   const [dias] = useState(proximosDias);
   const [fecha, setFecha] = useState(dias[0].fecha);
@@ -251,6 +284,7 @@ function Buscador({ catalogo, opciones, texto, setTexto }) {
               {new Intl.ListFormat("es").format(consulta.fallaron.map(c => SUPERMERCADOS[c]))}: se usa el precio oficial.
             </p>
           )}
+          {conPlus && <EstadoPlus plus={plus} hoy={hoy} />}
           {usaPromos ? (
             <>
               <label className={estilos.renglon}>
@@ -277,7 +311,7 @@ function Buscador({ catalogo, opciones, texto, setTexto }) {
             </p>
           )}
           {resultados.map(r => (
-            <Resultado key={r.producto.ean} resultado={r} dias={dias} fecha={fecha} promosDe={promosDe} />
+            <Resultado key={r.producto.ean} resultado={r} dias={dias} fecha={fecha} promosDe={promosDe} ahorroMinimo={opciones.ahorroMinimo} />
           ))}
           {encontrados.length > visibles && (
             <button

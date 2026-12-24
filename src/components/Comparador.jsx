@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
+import usePlus from "../hooks/usePlus";
 import { cargarCatalogo } from "../services/hogar";
 import { leerPreciosWeb, pedirPreciosWeb } from "../services/web";
 import { armarRenglones, comparar, juntarCantidades } from "../utils/comparador";
@@ -8,8 +9,10 @@ import { describirSucursal, fechaCorta, pesos, POR_MEDIDA, porMedida } from "../
 import { normalizarItem } from "../utils/items";
 import { describirOpcion } from "../utils/marcas";
 import { SUPERMERCADOS } from "../utils/opciones";
+import { catalogoConPlus, usaPlus } from "../utils/plus";
 import Contador from "./Contador";
 import estilos from "./Detalle.module.css";
+import EstadoPlus from "./EstadoPlus";
 import EstadoPrecios from "./EstadoPrecios";
 import Icono from "./Icono";
 import pantalla from "./Pantalla.module.css";
@@ -36,7 +39,7 @@ function armarTexto({ supermercados, soloAfuera, sinPrecio, agotados, total }, s
     `*${SUPERMERCADOS[s.cadena]}* - ${describirSucursal(s.sucursal)}`,
     ...s.compras.map(c => {
       const comentario = c.comentario.trim() ? ` (${c.comentario.trim()})` : "";
-      return `- ${c.cantidad} x ${describirOpcion(c.opcion)}${comentario}: ${pesos(c.total)}`;
+      return `- ${c.cantidad} x ${describirOpcion(c.opcion)}${comentario}: ${pesos(c.total)}${c.promo?.plus ? " con PLUS" : ""}`;
     }),
     `Total: ${pesos(s.total)}`,
     ...(s.armado ? [`Más el armado del pedido: ${pesos(s.armado)}`] : [])
@@ -150,11 +153,29 @@ function Editor({ compra, cadena, sugerencias, fijar, cambiar, elegirMarcas, cer
   );
 }
 
-function Compra({ compra, sugerida, abierta, abrir, children }) {
-  const { cantidad, opcion, total, promo, otros, otroTamano, conMas, sinComparar, unidad, precioPorMedida } = compra;
+// Falta poco para una oferta por cantidad: se agrega solo si quien compra lo toca.
+function MasCantidad({ mas, compra, cadena, cambiar }) {
+  return (
+    <div className={estilos.renglon}>
+      <div className={`${estilos.texto} ${estilos.crece}`}>
+        <span className={estilos.oferta}>
+          Llevando {mas.cantidad}{mas.programa && ` con ${mas.programa}`}, {pesos(mas.precio)} cada uno
+        </span>
+        <br />
+        {mas.cadena !== cadena && `Se compra en ${SUPERMERCADOS[mas.cadena]}. `}
+        {mas.opcion.ean !== compra.opcion.ean && `Es ${describirOpcion(mas.opcion)}. `}
+        Pagás {pesos(mas.total)} por {mas.cantidad}, en vez de {pesos(compra.total)} por {compra.cantidad}.
+      </div>
+      <button className={estilos.boton} onClick={() => cambiar(compra.clave, mas.cantidad)}>Agregar {mas.agregar}</button>
+    </div>
+  );
+}
+
+function Compra({ compra, cadena, original, cambiar, sugerida, abierta, abrir, children }) {
+  const { cantidad, opcion, total, promo, otros, otroTamano, conMas, sinComparar, unidad, precioPorMedida, masCantidad } = compra;
 
   return (
-    <div className={`${estilos.linea} ${sugerida ? estilos.sugerida : ""}`}>
+    <div className={`${estilos.linea} ${sugerida || masCantidad ? estilos.sugerida : ""}`}>
       <button className={estilos.desplegar} onClick={abrir} aria-expanded={abierta}>
         <span className={estilos.extremos}>
           <span className={estilos.crece}><b>{cantidad} x</b> {describirOpcion(opcion)}</span>
@@ -184,17 +205,23 @@ function Compra({ compra, sugerida, abierta, abrir, children }) {
 
       {promo && (
         <div className={estilos.oferta}>
-          En oferta{compra.web && " en la web"}
+          {promo.plus ? "Con PLUS" : "En oferta"}{compra.web && " en la web"}
           {promo.minimo > 1 && ` llevando ${promo.minimo}: ${pesos(promo.precio)} cada uno`}
           {compra.deSocio && ` con Mi Carrefour`}
-          {promo.hasta && ` hasta el ${fechaCorta(promo.hasta)}`}
+          {promo.hasta && !promo.plus && ` hasta el ${fechaCorta(promo.hasta)}`}
         </div>
+      )}
+      {masCantidad && <MasCantidad mas={masCantidad} compra={compra} cadena={cadena} cambiar={cambiar} />}
+      {promo && cantidad > original && (
+        <button className={estilos.enlace} onClick={() => cambiar(compra.clave, undefined)}>
+          Volver a llevar {original}
+        </button>
       )}
       {compra.totalSocio && (
         <div className={estilos.texto}>Con Mi Carrefour, {pesos(compra.totalSocio)}</div>
       )}
-      {conMas && (
-        <div className={estilos.texto}>Llevando {conMas.minimo}, {pesos(conMas.precio)} cada uno</div>
+      {conMas && masCantidad?.cadena !== cadena && (
+        <div className={estilos.texto}>Llevando {conMas.minimo}{conMas.plus && " con PLUS"}, {pesos(conMas.precio)} cada uno</div>
       )}
       {otroTamano && (
         <div className={estilos.texto}>
@@ -418,7 +445,7 @@ export default function Comparador({
   revisarMarcas,
   guardarCantidades
 }) {
-  const [catalogo, setCatalogo] = useState(null);
+  const [oficial, setCatalogo] = useState(null);
   const [fallo, setFallo] = useState(false);
   const [abierta, setAbierta] = useState(null);
   const [guardando, setGuardando] = useState(false);
@@ -433,6 +460,10 @@ export default function Comparador({
       setFallo(true);
     });
   }, []);
+
+  const conPlus = Boolean(opciones) && usaPlus(opciones);
+  const plus = usePlus(conPlus);
+  const catalogo = useMemo(() => catalogoConPlus(oficial, plus), [oficial, plus]);
 
   const guardada = listas.find(l => l.id === elegida);
   const items = guardada ? guardada.items : listaActual;
@@ -493,6 +524,8 @@ export default function Comparador({
   ), [resultado]);
   // ✅ lo que ya se eligió a mano no hace falta sugerirlo
   const sugeridaDe = c => (c.fijada ? null : sugerencias.get(c.clave)?.novedad);
+
+  const porRevisar = c => Boolean(sugeridaDe(c) || c.masCantidad);
 
   function ajustar(campo, clave, valor) {
     setAjustes(prev => ({ ...prev, [campo]: { ...prev[campo], [clave]: valor } }));
@@ -604,6 +637,8 @@ export default function Comparador({
             </p>
           )}
 
+          {conPlus && <EstadoPlus plus={plus} hoy={new Date().toLocaleDateString("sv")} />}
+
           {catalogo.avisos.map(a => <p key={a} className={`${estilos.texto} ${estilos.separado}`}>{a}</p>)}
 
           {sinConfirmar.length > 0 && (
@@ -641,8 +676,8 @@ export default function Comparador({
                     {s.armado > 0 && ` · más ${pesos(s.armado)} de armado del pedido`}
                   </span>
                 </span>
-                {s.compras.some(sugeridaDe) && (
-                  <span className={estilos.revisar}>{s.compras.filter(sugeridaDe).length} para revisar</span>
+                {s.compras.some(porRevisar) && (
+                  <span className={estilos.revisar}>{s.compras.filter(porRevisar).length} para revisar</span>
                 )}
               </button>
               {s.bajoMinimo && (
@@ -655,6 +690,9 @@ export default function Comparador({
                   {s.compras.map(c => (
                     <Compra
                       key={c.clave}
+                      cadena={s.cadena}
+                      original={renglones.find(r => r.clave === c.clave)?.cantidad ?? c.cantidad}
+                      cambiar={cambiarCantidad}
                       sugerida={sugeridaDe(c)}
                       compra={c}
                       abierta={abierta === c.clave}

@@ -63,6 +63,14 @@ export function guardarOpciones(opciones) {
   return setDoc(refOpciones(), opciones);
 }
 
+// Precios PLUS que sube la computadora (utils/plus.js). Sin el documento o el permiso, sigue sin ellos.
+export function escucharPlus(alCambiar) {
+  return onSnapshot(doc(db, "hogar", "plus"), documento => alCambiar(documento.data()), error => {
+    console.error(error);
+    alCambiar(undefined);
+  });
+}
+
 let catalogo;
 let ultimo = null;
 let pedidoEn = 0;
