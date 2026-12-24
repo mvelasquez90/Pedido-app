@@ -8,7 +8,7 @@ import { CODIGOS_WEB } from "../src/data/codigos-web.js";
 // `probar`: MasOnline no avisa sus ofertas por cantidad, así que se prueba con esas cantidades.
 const TIENDAS = {
   carrefour: { url: "https://www.carrefour.com.ar", canal: 1 },
-  masonline: { url: "https://www.masonline.com.ar", canal: 1, probar: [2, 3] },
+  masonline: { url: "https://www.masonline.com.ar", canal: 1, probar: [2, 3, 4] },
   jumbo: { url: "https://www.jumbo.com.ar", canal: 32, vendedor: "jumboargentinaj5277comodoro" }
 };
 // Así nombra Carrefour las ofertas que exigen estar registrado en Mi Carrefour.
@@ -33,11 +33,11 @@ function leerItems(texto) {
   return validos && items.length <= MAXIMO ? items : null;
 }
 
-// Ofertas por llevar varias, leídas del nombre: "PROMO-2do al 70% Mi Crf Max 8 unidades".
+// Ofertas por llevar varias, leídas del nombre: "PROMO-2do al 70% Mi Crf Max 8 unidades" o "2da al 70%".
 // `factor`: qué parte del precio se paga por cada una.
 function leerOfertas(nombres) {
   return nombres.flatMap(nombre => {
-    const segunda = nombre.match(/\b2do al (\d{1,2})%/i);
+    const segunda = nombre.match(/\b2d[oa] al (\d{1,2})%/i);
     const porCantidad = nombre.match(/\b(\d)x(\d)\b/i);
     const [minimo, factor] = segunda
       ? [2, 1 - segunda[1] / 200]

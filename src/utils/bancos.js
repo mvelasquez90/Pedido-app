@@ -132,7 +132,10 @@ const leerMonto = (texto, patron) => Number(texto.match(patron)?.[1].replaceAll(
 // Rubros que suelen quedar afuera: cómo figuran en las condiciones y en el nombre del producto.
 const RUBROS = [
   [/leche/, /^(leche|lech)\b/], [/aceite/, /^(aceite|ac)\b/], [/harina/, /^harina/], [/azucar/, /^azucar/],
-  [/queso/, /^(queso|qso|muzza|mozza|provolone|port salut)/], [/huevo/, /^huevo/], [/\bvino/, /^vino/],
+  [/queso/, /^(queso|qso|muzza|mozza|provolone|port salut)/], [/huevo/, /^huevo/],
+  // ✅ muchos vinos figuran solo con la cepa; las condiciones no nombran las sidras, pero la web las vende con los vinos y espumantes
+  [/\bvino/, /^(vino|vinto|champan|champagne|frizz?ante)|\b(sidra|espumante|anana fizz|malbec|cabernet|syrah|chardonnay|pinot|sauvignon|torrontes|merlot|bonarda|brut)\b/],
+  [/bebidas blancas/, /\b(vodka|gin|ron|whisk(y|ey)|tequila|licor|conac|cognac|brandy|pisco|grapa|cachaca|aperitivo|vermouth?|vermut|smirnoff)\b/],
   [/fernet/, /fernet/], [/cerveza/, /^cerveza/], [/\bpan(es)?\b|panader/, /^(pan|panes|tortilla|tortillas|figazza)\b(?! rallado)/],
   [/carne|vacuna/, /^(carne|bife|asado|nalga|milanesa)/], [/pollo|granja/, /^pollo/], [/cerdo/, /^cerdo|bondiola/],
   [/pescad/, /^(pescado|merluza|filet)/], [/cajas? navide/, /navide/]
