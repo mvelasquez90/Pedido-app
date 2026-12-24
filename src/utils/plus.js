@@ -6,16 +6,38 @@ export const SUCURSAL_PLUS = "anonima-1-021";
 const DIAS_A_LA_VISTA = 3;
 
 // `hogar/plus`: { fecha, capturado, conPlus, conCodigo, productos }, con `productos` en JSON:
-// { [ean]: [precio PLUS, cantidad mínima, precio sin PLUS] }.
+// { [ean]: [precio PLUS, cantidad mínima, precio sin PLUS] }. `porCantidad`, igual, tiene las
+// ofertas 3x2 y 6x5, que valen para todos y no figuran en los precios oficiales.
 export function leerPlus(guardado) {
   if (!guardado) return null;
-  const { fecha, capturado, conPlus, conCodigo, productos } = guardado;
-  return { fecha, capturado, faltanCodigos: conCodigo < conPlus, productos: new Map(Object.entries(JSON.parse(productos))) };
+  const { fecha, capturado, conPlus, conCodigo, productos, porCantidad = "{}" } = guardado;
+  return { fecha, capturado, faltanCodigos: conCodigo < conPlus, productos: new Map(Object.entries(JSON.parse(productos))), porCantidad: new Map(Object.entries(JSON.parse(porCantidad))) };
 }
 
-export function usaPlus({ supermercados: { anonima } }) {
-  return anonima.uso !== "no" && anonima.socio
-    && (!anonima.sucursales.length || anonima.sucursales.includes(SUCURSAL_PLUS));
+// Si se compra en la sucursal que se lee de la web.
+export function usaSucursalPlus({ supermercados: { anonima } }) {
+  return anonima.uso !== "no" && (!anonima.sucursales.length || anonima.sucursales.includes(SUCURSAL_PLUS));
+}
+
+export function usaPlus(opciones) {
+  return usaSucursalPlus(opciones) && opciones.supermercados.anonima.socio;
+}
+
+// Suma las ofertas 3x2 y 6x5 de esa sucursal. Se leen cada día y valen solo ese día.
+export function catalogoConOfertas(catalogo, plus) {
+  if (!catalogo || !plus?.porCantidad.size) return catalogo;
+  return {
+    ...catalogo,
+    precioEn(producto, sucursal) {
+      const oficial = catalogo.precioEn(producto, sucursal);
+      const dato = oficial && sucursal === SUCURSAL_PLUS && !producto.porPeso && plus.porCantidad.get(producto.ean);
+      if (!dato) return oficial;
+
+      const [precio, minimo] = dato;
+      const promo = { precio, minimo, texto: "", diaria: true, desde: plus.fecha, hasta: plus.fecha };
+      return { ...oficial, promos: [...(oficial.promos || []), promo] };
+    }
+  };
 }
 
 // Suma el precio PLUS al de La Anónima. Solo cuenta para elegir el más barato si se capturó

@@ -9,7 +9,7 @@ import { proximosDias } from "../utils/fecha";
 import { describirSucursal, fechaCorta, pesos, porMedida } from "../utils/formato";
 import { describirOpcion } from "../utils/marcas";
 import { SUPERMERCADOS } from "../utils/opciones";
-import { usaPlus } from "../utils/plus";
+import { catalogoConOfertas, usaPlus, usaSucursalPlus } from "../utils/plus";
 import { armarPedidos, CON_WEB } from "../utils/web";
 import estilos from "./Detalle.module.css";
 import EstadoPlus from "./EstadoPlus";
@@ -92,6 +92,7 @@ function Precio({ precio: p, mejor }) {
           {p.promo.hasta && ` hasta el ${fechaCorta(p.promo.hasta)}`}
         </div>
       )}
+      {p.soloWeb && <div className={estilos.texto}>Precio de la web: no lo informa en los oficiales</div>}
       {p.totalSocio && <div className={estilos.texto}>Con Mi Carrefour, {pesos(p.totalSocio)}</div>}
       {p.conMas && (
         <div className={estilos.texto}>Llevando {p.conMas.minimo}, {pesos(p.conMas.precio)} cada uno</div>
@@ -204,14 +205,16 @@ export default function BuscarPrecio({ opciones, texto, setTexto }) {
   );
 }
 
-function Buscador({ catalogo, opciones, texto, setTexto }) {
+function Buscador({ catalogo: oficial, opciones, texto, setTexto }) {
   const [visibles, setVisibles] = useState(POR_PAGINA);
   const [consulta, setConsulta] = useState({ web: SIN_WEB, listo: "", fallaron: [] });
 
   // ✅ cuáles se muestran lo deciden el precio oficial y PLUS: si no, cambiarían al llegar los de la web
   const hoy = new Date().toLocaleDateString("sv");
   const conPlus = usaPlus(opciones);
-  const plus = usePlus(conPlus);
+  const datos = usePlus(usaSucursalPlus(opciones));
+  const plus = conPlus ? datos : null;
+  const catalogo = useMemo(() => catalogoConOfertas(oficial, datos), [oficial, datos]);
   const encontrados = useMemo(
     () => buscarPrecios(texto, { catalogo, web: SIN_WEB, opciones, plus, hoy }),
     [texto, catalogo, opciones, plus, hoy]

@@ -215,6 +215,7 @@ function buscarOfrecidas(renglon, cantidad, sucursal, catalogo, hoy) {
       medida: porcion ? [porcion, "g"] : medidaComparable(p),
       porcion: porcion || null,
       dudoso: p.precioDudoso,
+      soloWeb: Boolean(precio.soloWeb),
       listaPorGramo: p.medida ? precio.lista / p.medida[0] : null,
       ...calculo
     }];
@@ -319,12 +320,13 @@ function elegirNovedad(otras, habituales, ahorroMinimo, fijada) {
 }
 
 // Webs que están respondiendo mal: no se les cree que no tengan nada.
-function buscarWebsDudosas(web) {
+// `informa(cadena, ean)`: lo que no figura en sus precios oficiales es normal que no esté.
+function buscarWebsDudosas(web, informa) {
   const porCadena = {};
   Object.entries(web).forEach(([clave, dato]) => {
-    const cadena = clave.split("|")[0];
+    const [cadena, ean] = clave.split("|");
     porCadena[cadena] ??= { consultados: 0, disponibles: 0 };
-    porCadena[cadena].consultados += 1;
+    if (informa(cadena, ean)) porCadena[cadena].consultados += 1;
     if (dato.disponible) porCadena[cadena].disponibles += 1;
   });
   return Object.keys(porCadena).filter(c =>
@@ -530,9 +532,33 @@ function sugerirCantidad(renglon, actual, visitas, catalogo, opciones, hoy, qued
 // El catálogo oficial, más lo que se sabe de la web de cada supermercado.
 function sumarWeb(oficial, web, opciones) {
   const cadenas = new Map(oficial.sucursales.map(s => [s.id, s.cadena]));
-  const dudosas = buscarWebsDudosas(web);
+  const sucursales = {};
+  cadenas.forEach((cadena, id) => (sucursales[cadena] ||= []).push(id));
+  const informa = (cadena, ean) => {
+    const producto = oficial.porEan.get(ean);
+    return Boolean(producto) && sucursales[cadena]?.some(id => oficial.precioEn(producto, id));
+  };
+  const dudosas = buscarWebsDudosas(web, informa);
+
+  // Lo que un supermercado no informa, pero su web tiene con el mismo código de barras.
+  const soloWeb = new Map();
+  Object.entries(web).forEach(([clave, dato]) => {
+    const [cadena, ean, cantidad] = clave.split("|");
+    const producto = dato.disponible && oficial.porEan.get(ean);
+    if (!producto || producto.porPeso || informa(cadena, ean)) return;
+    const lista = dato.lista || dato.total / cantidad;
+    // ✅ un precio muy lejos de los demás puede ser un código mal cargado
+    const otros = producto.precios.map(([, precio]) => precio);
+    if (lista >= Math.min(...otros) / 2 && lista <= Math.max(...otros) * 2) soloWeb.set(`${cadena}|${ean}`, lista);
+  });
+
   return {
     ...oficial,
+    precioEn(producto, sucursal) {
+      const precio = oficial.precioEn(producto, sucursal);
+      const lista = !precio && soloWeb.get(`${cadenas.get(sucursal)}|${producto.ean}`);
+      return lista ? { lista, promos: [], soloWeb: true } : precio;
+    },
     esSocio: sucursal => Boolean(opciones.supermercados[cadenas.get(sucursal)].socio),
     webDe: (sucursal, ean, cantidad) => {
       const cadena = cadenas.get(sucursal);

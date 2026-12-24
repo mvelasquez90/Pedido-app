@@ -9,7 +9,7 @@ import { describirSucursal, fechaCorta, pesos, POR_MEDIDA, porMedida } from "../
 import { normalizarItem } from "../utils/items";
 import { describirOpcion } from "../utils/marcas";
 import { SUPERMERCADOS } from "../utils/opciones";
-import { catalogoConPlus, usaPlus } from "../utils/plus";
+import { catalogoConOfertas, catalogoConPlus, usaPlus, usaSucursalPlus } from "../utils/plus";
 import Contador from "./Contador";
 import estilos from "./Detalle.module.css";
 import EstadoPlus from "./EstadoPlus";
@@ -208,9 +208,10 @@ function Compra({ compra, cadena, original, cambiar, sugerida, abierta, abrir, c
           {promo.plus ? "Con PLUS" : "En oferta"}{compra.web && " en la web"}
           {promo.minimo > 1 && ` llevando ${promo.minimo}: ${pesos(promo.precio)} cada uno`}
           {compra.deSocio && ` con Mi Carrefour`}
-          {promo.hasta && !promo.plus && ` hasta el ${fechaCorta(promo.hasta)}`}
+          {promo.hasta && !promo.plus && !promo.diaria && ` hasta el ${fechaCorta(promo.hasta)}`}
         </div>
       )}
+      {compra.soloWeb && <div className={estilos.texto}>Precio de la web: no lo informa en los oficiales</div>}
       {masCantidad && <MasCantidad mas={masCantidad} compra={compra} cadena={cadena} cambiar={cambiar} />}
       {promo && cantidad > original && (
         <button className={estilos.enlace} onClick={() => cambiar(compra.clave, undefined)}>
@@ -462,8 +463,11 @@ export default function Comparador({
   }, []);
 
   const conPlus = Boolean(opciones) && usaPlus(opciones);
-  const plus = usePlus(conPlus);
-  const catalogo = useMemo(() => catalogoConPlus(oficial, plus), [oficial, plus]);
+  const plus = usePlus(Boolean(opciones) && usaSucursalPlus(opciones));
+  const catalogo = useMemo(() => {
+    const conOfertas = catalogoConOfertas(oficial, plus);
+    return conPlus ? catalogoConPlus(conOfertas, plus) : conOfertas;
+  }, [oficial, plus, conPlus]);
 
   const guardada = listas.find(l => l.id === elegida);
   const items = guardada ? guardada.items : listaActual;

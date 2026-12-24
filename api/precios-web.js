@@ -68,6 +68,11 @@ async function buscarCodigos({ url, vendedor }, eans) {
   return codigos;
 }
 
+// Precio sin ofertas de una unidad. ✅ Jumbo lo informa sin impuestos y mal escrito: ahí vale el común.
+function leerLista({ price, listPrice }) {
+  return (listPrice >= price && listPrice < price * 5 ? listPrice : price) / 100;
+}
+
 // Simula la compra: no crea ningún carrito.
 function simular({ url, canal }, cp, codigos, items) {
   return pedir(`${url}/api/checkout/pub/orderForms/simulation?sc=${canal}`, {
@@ -151,6 +156,7 @@ export async function consultar(cadena, cp, items) {
     precios[pedido.ean] = {
       disponible: true,
       total,
+      lista: leerLista(partes[0]),
       sku,
       vendedor,
       ...(descuentoSocio > 0 && { descuentoSocio }),
