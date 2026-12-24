@@ -50,6 +50,14 @@ function leerOfertas(nombres) {
   });
 }
 
+// Lo que se pesa en el supermercado tiene un código que empieza con 2. La web lo vende por
+// pieza ("1,8 kg") y se informa el precio de un kilo.
+const DE_BALANZA = /^2\d{12}$/;
+
+function sePuedeComparar({ ean, unitMultiplier, measurementUnit }) {
+  return unitMultiplier === 1 || (DE_BALANZA.test(ean) && measurementUnit === "kg" && unitMultiplier > 0);
+}
+
 // Código de barras -> código del producto en esa web.
 async function buscarCodigos({ url, vendedor }, eans) {
   const pedidos = [];
@@ -60,10 +68,11 @@ async function buscarCodigos({ url, vendedor }, eans) {
 
   const codigos = new Map();
   (await Promise.all(pedidos)).flat().flatMap(p => p.items).forEach(i => {
-    // Lo que se vende por peso o por pack tiene otra unidad: no se puede comparar.
-    if (eans.includes(i.ean) && i.unitMultiplier === 1 && !codigos.has(i.ean)) {
+    // Lo que se vende por pack tiene otra unidad: no se puede comparar.
+    if (eans.includes(i.ean) && sePuedeComparar(i) && !codigos.has(i.ean)) {
       codigos.set(i.ean, {
         sku: i.itemId,
+        pieza: DE_BALANZA.test(i.ean) && i.measurementUnit === "kg" ? i.unitMultiplier : null,
         vendedor: vendedor || i.sellers[0]?.sellerId || "1",
         ofertas: leerOfertas((i.sellers[0]?.commertialOffer?.PromotionTeasers || []).map(t => t.Name || ""))
       });
@@ -196,7 +205,8 @@ export async function consultar(cadena, cp, items) {
     const cantidad = partes.reduce((t, s) => t + s.quantity, 0);
     if (cantidad !== pedido.cantidad || partes.some(s => s.availability !== "available")) return;
 
-    const total = partes.reduce((t, s) => t + (s.priceDefinition?.total ?? s.sellingPrice * s.quantity), 0) / 100;
+    const { pieza } = codigos.get(pedido.ean);
+    const total = partes.reduce((t, s) => t + (s.priceDefinition?.total ?? s.sellingPrice * s.quantity), 0) / 100 / (pieza || 1);
     if (!(total > 0)) return;
 
     // Lo que descuentan las ofertas para socios: sin el programa, se paga de más.
@@ -213,6 +223,7 @@ export async function consultar(cadena, cp, items) {
       lista: leerLista(partes[0]),
       sku,
       vendedor,
+      ...(pieza && { pieza }),
       ...(descuentoSocio > 0 && { descuentoSocio }),
       ...(conBanco && { conBanco }),
       ...(ofertas.length && {

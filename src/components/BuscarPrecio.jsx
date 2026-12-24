@@ -3,7 +3,7 @@ import usePlus from "../hooks/usePlus";
 import usePromos from "../hooks/usePromos";
 import { cargarCatalogo, cargarNombresWeb } from "../services/hogar";
 import { leerPreciosWeb, pedirPreciosWeb } from "../services/web";
-import { CON_PROMOS, estimarConPromo, estimarPorCantidad, localesCoope, LUGARES, promosPara, puedeUsarPromos } from "../utils/bancos";
+import { CON_PROMOS, estimarConPromo, estimarPorCantidad, localesCoope, LUGARES, promosPara, puedeUsarPromos, quedaExcluido } from "../utils/bancos";
 import { buscarPrecios, ofertaPorCantidad, ordenarPorPrecio, sePuedeBuscar, sumarNombresWeb } from "../utils/buscador";
 import { proximosDias } from "../utils/fecha";
 import { describirSucursal, fechaCorta, pesos, porMedida } from "../utils/formato";
@@ -104,6 +104,11 @@ function Precio({ precio: p, mejor }) {
           {p.promo.hasta && ` hasta el ${fechaCorta(p.promo.hasta)}`}
         </div>
       )}
+      {p.pieza && (
+        <div className={estilos.texto}>
+          Pieza de {p.pieza.toLocaleString("es-AR")} kg: {pesos(p.total * p.pieza)}
+        </div>
+      )}
       {p.soloWeb && <div className={estilos.texto}>Precio de la web: no lo informa en los oficiales</div>}
       {p.totalSocio && <div className={estilos.texto}>Con Mi Carrefour, {pesos(p.totalSocio)}</div>}
       {[p.conMasComun, p.conMas].filter(Boolean).map(o => (
@@ -147,7 +152,7 @@ function Resultado({ resultado: { producto, precios: normales, agotados }, dias,
     ...p,
     conPromo: estimar(p, fecha),
     masPromo: p.conMas && estimarPorCantidad(promosDe(p.cadena, fecha), p.conMas, producto),
-    despues: promosDe(p.cadena, fecha).find(x => x.despues && x.porcentaje),
+    despues: promosDe(p.cadena, fecha).find(x => x.despues && x.porcentaje && !quedaExcluido(x, producto)),
     sinPorcentaje: promosDe(p.cadena, fecha).find(x => x.imagen && !/cuotas/i.test(x.titulo))
   }));
 
@@ -197,7 +202,8 @@ function Resultado({ resultado: { producto, precios: normales, agotados }, dias,
       )}
       {otroDia && Math.round(otroDia.total) < Math.round(costo(conviene)) && (
         <div className={estilos.texto}>
-          <b>Más barato otro día:</b> {otroDia.texto}, en {SUPERMERCADOS[otroDia.cadena]} {describirCon(otroDia.con)}, unos {pesos(otroDia.total)}
+          <b>Si se mantiene el precio de hoy,</b> el {otroDia.texto} pagarías menos: unos {pesos(otroDia.total)}{" "}
+          en {SUPERMERCADOS[otroDia.cadena]}, {describirCon(otroDia.con)}
           {otroDia.promos[0].compraMinima && `, comprando ${pesos(otroDia.promos[0].compraMinima)} o más`}
         </div>
       )}
@@ -269,7 +275,7 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto }) {
     // ✅ espera a que se termine de escribir
     const espera = setTimeout(async () => {
       const cadenas = cadenasWeb.split(",");
-      const renglon = { clave: "busqueda", cantidad: 1, opciones: pedido.split(",").map(ean => ({ ean })) };
+      const renglon = { clave: "busqueda", cantidad: 1, conPeso: true, opciones: pedido.split(",").map(ean => ({ ean })) };
       const resultados = await Promise.allSettled(cadenas.map(c =>
         Promise.all(armarPedidos(c, [renglon], catalogo).map(items => pedirPreciosWeb(c, cp, items)))
       ));

@@ -195,6 +195,7 @@ function aplicarWeb(calculo, dato, lista, cantidad, { socio, banco }) {
     conMasComun: conMas?.banco ? ofertas.find(o => !o.banco) : undefined,
     ...(deBanco && { deBanco, sinBanco }),
     web: true,
+    ...(dato.pieza && { pieza: dato.pieza }),
     deSocio: socio && (deBanco ? dato.conBanco.descuentoSocio : descuento) > 0,
     totalSocio: !socio && !deBanco && descuento > 0 ? dato.total : null
   };
@@ -209,7 +210,8 @@ function buscarOfrecidas(renglon, cantidad, sucursal, catalogo, hoy) {
 
     const enWeb = catalogo.webDe?.(sucursal, o.ean, cantidad);
     // ✅ se compra por la web: si ahí no está, no sirve que lo tenga la sucursal
-    if (enWeb && !enWeb.disponible) return [];
+    // Lo que se vende por peso puede estar solo en el local: ahí vale el oficial.
+    if (enWeb && !enWeb.disponible && !p.porPeso) return [];
 
     const calculo = aplicarWeb(
       calcularPrecio(precio, cantidad, hoy),

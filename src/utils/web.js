@@ -21,14 +21,15 @@ export function claveWeb(cadena, ean, cantidad) {
 
 // Pedidos para una cadena: en cada uno va una sola opción de cada producto, como en un
 // carrito real. Si fueran juntas, se activarían ofertas por llevar varias.
+// `conPeso`, en un renglón: también lo que se vende por peso, si esa web usa el mismo código.
 export function armarPedidos(cadena, renglones, catalogo) {
   const sucursales = catalogo.sucursales.filter(s => s.cadena === cadena).map(s => s.id);
-  const buscar = ean => {
+  const buscar = (ean, conPeso) => {
     const producto = /^\d{8,14}$/.test(ean || "") && catalogo.porEan.get(ean);
-    return producto && !producto.porPeso ? producto : null;
+    return producto && (!producto.porPeso || (conPeso && cadena === "masonline")) ? producto : null;
   };
-  const precioDe = ean => {
-    const producto = buscar(ean);
+  const precioDe = (ean, conPeso) => {
+    const producto = buscar(ean, conPeso);
     const precios = sucursales.map(id => catalogo.precioEn(producto, id)?.lista).filter(Boolean);
     return precios.length ? Math.min(...precios) / (producto.medida?.[0] || 1) : null;
   };
@@ -37,8 +38,8 @@ export function armarPedidos(cadena, renglones, catalogo) {
   renglones.filter(r => r.cantidad > 0).forEach(r => {
     const candidatas = [...r.opciones, r.fijada?.opcion]
       // ✅ también lo que ese supermercado no informa: su web puede tenerlo
-      .filter(o => buscar(o?.ean))
-      .map(o => ({ ean: o.ean, precio: precioDe(o.ean) }));
+      .filter(o => buscar(o?.ean, r.conPeso))
+      .map(o => ({ ean: o.ean, precio: precioDe(o.ean, r.conPeso) }));
     // ✅ de los fiambres hay decenas: alcanza con los más baratos por kilo
     const elegidas = r.tipo
       ? candidatas.filter(o => o.precio !== null).sort((a, b) => a.precio - b.precio).slice(0, MAX_FIAMBRES)

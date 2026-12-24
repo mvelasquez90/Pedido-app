@@ -153,20 +153,31 @@ const RUBROS = [
   [/\bvino/, /^(vino|vinto|champan|champagne|frizz?ante)|\b(sidra|espumante|anana fizz|malbec|cabernet|syrah|chardonnay|pinot|sauvignon|torrontes|merlot|bonarda|brut)\b/],
   [/bebidas blancas/, /\b(vodka|gin|ron|whisk(y|ey)|tequila|licor|conac|cognac|brandy|pisco|grapa|cachaca|aperitivo|vermouth?|vermut|smirnoff)\b/],
   [/fernet/, /fernet/], [/cerveza/, /^cerveza/], [/\bpan(es)?\b|panader/, /^(pan|panes|tortilla|tortillas|figazza)\b(?! rallado)/],
-  [/carne|carnicer|vacuna/, /^(carne|bife|asado|nalga|milanesa)/], [/pollo|granja/, /^pollo/], [/cerdo/, /^cerdo|bondiola/],
+  [/carne|carnicer|vacuna/, /^(carne|bife|asado|nalga|milanesa|vacio|matambr|peceto|cuadril|colita|entrana|osobuco|falda|roast beef|bola de lomo|tapa de (asado|nalga|cuadril|bife))/], [/pollo|granja/, /^pollo/], [/cerdo/, /^cerdo|bondiola/],
   [/pescad/, /^(pescado|merluza|filet)/], [/cajas? navide/, /navide/]
 ];
+
+// Lo que se vende por peso es carnicería, verdulería o comida hecha, salvo fiambres y quesos.
+const MOSTRADOR = /carne|carnicer|vacuna|verdura/;
+const FIAMBRE = /jamon|salam|mortad|fiambr|queso|qso|muzz|mozz|salut|provol/;
 
 // Si las condiciones nombran el tipo de producto o una marca que no participa. Ante la
 // duda, queda afuera: es peor prometer un descuento que después no se hace.
 export function quedaExcluido(promo, producto) {
   // ✅ a veces lo aclaran en el detalle: "No incluye carnicería, huevos..."
   const excluye = promo.excluye || promo.detalle?.match(/no incluye.*/is)?.[0];
-  if (!excluye || !producto) return false;
+  if (!producto) return false;
   const nombres = [producto.nombre, producto.nombreWeb].filter(Boolean)
     .map(n => normalizarNombre(`${n} ${producto.marca || ""}`));
+  const deMostrador = producto.porPeso && !nombres.some(n => FIAMBRE.test(n));
+  // ✅ Carrefour Banco excluye la carnicería, aunque no todas sus promos lo aclaren ahí
+  if (deMostrador && /Carrefour/.test(promo.con)) return true;
+  if (!excluye) return false;
   const condiciones = normalizarNombre(excluye);
   if (RUBROS.some(([nombrado, tipo]) => nombrado.test(condiciones) && nombres.some(n => tipo.test(n)))) return true;
+
+  // ✅ hay cientos de cortes con nombres abreviados: ante la duda, sin descuento
+  if (deMostrador && MOSTRADOR.test(condiciones)) return true;
 
   // ✅ las marcas que nombran son de bebidas: en otros productos, "light" no dice nada
   if (producto.medida?.[1] !== "ml") return false;

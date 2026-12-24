@@ -26,6 +26,16 @@ export function describirOpcion({ nombre, medida }) {
     : `${texto}, ${valor.toLocaleString("es-AR")} ${unidad}`;
 }
 
+// Lo que se compra por peso va con los gramos calculados, y no con el kilo del precio oficial.
+export function describirCompra({ opcion, porcion }) {
+  if (!porcion) return describirOpcion(opcion);
+  // ✅ "JAMON COCIDO X KG. FETEADO SOB-1-Kg" -> "Jamon cocido feteado"
+  const nombre = opcion.nombre
+    .replace(/\s+[a-z/]+-1-kg$/i, "")
+    .replace(/[\s,]+((x|por)\s*)?(1\s*)?(kgs?|kilos?|1000\s*gr?s?)\b\.?/gi, "");
+  return `${formatearNombre(nombre)}, ${porcion} g`;
+}
+
 export function claveOpcion({ ean, nombre }) {
   return ean || normalizarNombre(nombre);
 }

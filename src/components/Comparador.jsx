@@ -9,7 +9,7 @@ import { armarRenglones, comparar, juntarCantidades } from "../utils/comparador"
 import { FAVORITO_JUMBO } from "../utils/favorito";
 import { describirSucursal, fechaCorta, pesos, POR_MEDIDA, porMedida } from "../utils/formato";
 import { normalizarItem } from "../utils/items";
-import { describirOpcion } from "../utils/marcas";
+import { describirCompra, describirOpcion } from "../utils/marcas";
 import { MINIMO_WEB, SUPERMERCADOS } from "../utils/opciones";
 import { catalogoConOfertas, catalogoConPlus, usaPlus, usaSucursalPlus } from "../utils/plus";
 import Contador from "./Contador";
@@ -41,7 +41,7 @@ function armarTexto({ supermercados, soloAfuera, sinPrecio, agotados, total }, s
     `*${SUPERMERCADOS[s.cadena]}* - ${describirSucursal(s.sucursal)}`,
     ...s.compras.map(c => {
       const comentario = c.comentario.trim() ? ` (${c.comentario.trim()})` : "";
-      return `- ${c.cantidad} x ${describirOpcion(c.opcion)}${comentario}: ${pesos(c.total)}${c.promo?.plus ? " con PLUS" : ""}${c.deBanco ? " con Carrefour Banco" : ""}`;
+      return `- ${c.cantidad} x ${describirCompra(c)}${comentario}: ${pesos(c.total)}${c.promo?.plus ? " con PLUS" : ""}${c.deBanco ? " con Carrefour Banco" : ""}`;
     }),
     `Total: ${pesos(s.total)}`,
     ...(s.armado ? [`Más el armado del pedido: ${pesos(s.armado)}`] : [])
@@ -73,7 +73,7 @@ function Sugerida({ sugerida: s, cantidad, elegida, elegir }) {
       <div className={estilos.crece}>
         <b>{s.porcion ? medida : pesos(s.total / cantidad)}</b> · {SUPERMERCADOS[s.cadena]}
         <div className={estilos.texto}>
-          {describirOpcion(s.opcion)}
+          {describirCompra(s)}
           {!s.porcion && medida && ` · ${medida}`}
         </div>
         {s.promo && <div className={estilos.oferta}>En oferta</div>}
@@ -197,13 +197,13 @@ function MasCantidad({ mas, compra, cadena, cambiar }) {
 }
 
 function Compra({ compra, cadena, original, cambiar, sugerida, abierta, abrir, children }) {
-  const { cantidad, opcion, total, promo, otros, otroTamano, conMas, sinComparar, unidad, precioPorMedida, masCantidad } = compra;
+  const { cantidad, total, promo, otros, otroTamano, conMas, sinComparar, unidad, precioPorMedida, masCantidad } = compra;
 
   return (
     <div className={`${estilos.linea} ${sugerida || masCantidad ? estilos.sugerida : ""}`}>
       <button className={estilos.desplegar} onClick={abrir} aria-expanded={abierta}>
         <span className={estilos.extremos}>
-          <span className={estilos.crece}><b>{cantidad} x</b> {describirOpcion(opcion)}</span>
+          <span className={estilos.crece}><b>{cantidad} x</b> {describirCompra(compra)}</span>
           <span className={estilos.precio}>{pesos(total)} <Icono nombre={abierta ? "cruz" : "lapiz"} medida={18} /></span>
         </span>
       </button>
@@ -342,6 +342,12 @@ function Carrito({ cadena, compras, web }) {
   return (
     <Marco className={conFavorito ? estilos.plegable : estilos.separado}>
       {conFavorito && <summary className={estilos.texto}>Cargar todo junto (opcional, más cómodo en la PC)</summary>}
+      {!conFavorito && (
+        <p className={estilos.texto} style={{ marginBottom: 10 }}>
+          <b>Antes, iniciá sesión en la web de {SUPERMERCADOS[cadena]} y revisá que esté tu sucursal.</b> Si no,
+          los precios y descuentos pueden ser otros.
+        </p>
+      )}
       <a href={enlace} target="_blank" rel="noreferrer" className={estilos.principal}>
         Armar carrito en {SUPERMERCADOS[cadena]} ({listos} de {compras.length})
       </a>
@@ -363,7 +369,7 @@ function Carrito({ cadena, compras, web }) {
       {faltan.length > 0 && (
         <p className={`${estilos.texto} ${estilos.separado}`}>
           <b>No se {faltan.length === 1 ? "puede" : "pueden"} agregar así. Buscá a mano:</b>{" "}
-          {faltan.map(c => `${c.cantidad} x ${describirOpcion(c.opcion)}`).join("; ")}
+          {faltan.map(c => `${c.cantidad} x ${describirCompra(c)}`).join("; ")}
         </p>
       )}
     </Marco>
@@ -378,7 +384,8 @@ function CompraGuiada({ cadena, compras, catalogo, agregados, tildar }) {
     <details className={estilos.plegable}>
       <summary><b>Comprar en la web de {SUPERMERCADOS[cadena]} ({listos} de {compras.length})</b></summary>
       <p className={estilos.texto}>
-        Iniciá sesión en su web. Después, buscá cada producto, agregalo al carrito y tildalo acá.
+        <b>Iniciá sesión en su web y revisá que esté tu sucursal:</b> si no, los precios pueden ser otros.
+        Después, buscá cada producto, agregalo al carrito y tildalo acá.
         {cadena === "jumbo" && " Con tu cuenta puede haber descuentos que acá no se ven."}
       </p>
       {compras.map(c => (
@@ -390,7 +397,7 @@ function CompraGuiada({ cadena, compras, catalogo, agregados, tildar }) {
               onChange={e => tildar(c.clave, e.target.checked)}
             />
             <span style={{ opacity: agregados[c.clave] ? 0.5 : 1 }}>
-              <b>{c.cantidad} x</b> {describirOpcion(c.opcion)}
+              <b>{c.cantidad} x</b> {describirCompra(c)}
             </span>
           </label>
           {/* ✅ siempre la misma pestaña, para no abrir una por producto */}
