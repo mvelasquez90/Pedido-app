@@ -23,6 +23,14 @@ export function obtenerPeriodoLista(fecha = new Date()) {
   return { mes: periodo.getMonth() + 1, anio: periodo.getFullYear() };
 }
 
+const HORAS_POR_TURNO = 3;
+
+// Turno de actualización de las promociones: "2026-12-24T06", y cambia a las 6, 9, 12...
+export function turnoActual(ahora = new Date()) {
+  const hora = Math.floor(ahora.getHours() / HORAS_POR_TURNO) * HORAS_POR_TURNO;
+  return `${ahora.toLocaleDateString("sv")}T${String(hora).padStart(2, "0")}`;
+}
+
 // Hoy y los seis días siguientes: { fecha: "2026-12-23", texto: "miércoles 23/12" }.
 export function proximosDias() {
   return Array.from({ length: 7 }, (_, i) => {

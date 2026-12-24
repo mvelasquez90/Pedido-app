@@ -1,3 +1,4 @@
+import { turnoActual } from "../utils/fecha";
 import { claveWeb } from "../utils/web";
 
 const MINUTOS_VIGENTES = 30;
@@ -11,11 +12,11 @@ const promos = new Map();
 
 // Promociones bancarias de un supermercado, en el formato de api/promos-bancarias.js.
 export function pedirPromos(cadena) {
-  // ✅ hay promociones de un solo día: al cambiar la fecha se piden de nuevo
-  const dia = new Date().toLocaleDateString("sv");
-  const clave = `${cadena}|${dia}`;
-  if (!vigente(promos.get(clave))) {
-    const pedido = fetch(`/api/promos-bancarias?cadena=${cadena}&dia=${dia}`, { signal: AbortSignal.timeout(20000) })
+  // ✅ el turno va en la dirección: al cambiar, tampoco sirve la copia de Vercel
+  const turno = turnoActual();
+  const clave = `${cadena}|${turno}`;
+  if (!promos.has(clave)) {
+    const pedido = fetch(`/api/promos-bancarias?cadena=${cadena}&turno=${turno}`, { signal: AbortSignal.timeout(20000) })
       .then(respuesta => {
         if (!respuesta.ok) throw new Error(`Sin promociones de ${cadena} (HTTP ${respuesta.status})`);
         return respuesta.json();
@@ -24,9 +25,9 @@ export function pedirPromos(cadena) {
         promos.delete(clave);
         throw error;
       });
-    promos.set(clave, { hora: Date.now(), pedido });
+    promos.set(clave, pedido);
   }
-  return promos.get(clave).pedido;
+  return promos.get(clave);
 }
 
 // Precios web ya consultados para ese código postal, por `claveWeb()`.

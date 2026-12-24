@@ -61,7 +61,7 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 | `src/utils/formato.js` | Escribe precios, fechas y sucursales |
 | `src/utils/medidas.js` | Medida para comparar rollos y bolsas |
 | `src/utils/equivalentes.js` | Busca lo mismo que se compra, de otra marca o tamaño |
-| `src/services/web.js` | Consulta y guarda por 30 minutos los precios web y las promociones bancarias |
+| `src/services/web.js` | Consulta y guarda los precios web, por 30 minutos, y las promociones bancarias, por turno |
 | `src/utils/web.js` | Pedidos de precios web y enlace que arma el carrito |
 | `src/utils/favorito.js` | Código del favorito que carga el carrito de Jumbo |
 | `src/utils/bancos.js` | Bancos, tarjetas y billeteras; elige qué promociones se pueden usar y estima el precio con ellas |
@@ -136,7 +136,7 @@ Las seis variables `VITE_FIREBASE_*` de `.env.example` van en `.env.local` y en 
 
 `api/precios-web.js` consulta la web de Carrefour, MasOnline y Jumbo (VTEX). Los dos primeros usan el código postal; en Jumbo la sucursal es el vendedor `jumboargentinaj5277comodoro`: al sumar otra ciudad hay que cambiarlo. Jumbo muestra algunos descuentos solo con la sesión iniciada: esos no se ven. La Anónima bloquea las consultas automáticas: no intentar evitarlo.
 
-`api/promos-bancarias.js` lee en el momento las promociones que publican Carrefour, MasOnline, Jumbo y la Coope: no dependen de la actualización diaria de precios, y cada día se piden de nuevo. La consulta de Carrefour lleva un código (`sha256Hash`) que puede cambiar si actualizan su web: en ese caso se muestra que no se pudo consultar. En la Coope, el porcentaje y el tope están solo en una imagen.
+`api/promos-bancarias.js` lee en el momento las promociones que publican Carrefour, MasOnline, Jumbo y la Coope: no dependen de la actualización diaria de precios, y se piden de nuevo en cada turno de 3 horas (6, 9, 12..., `turnoActual()`), cuando alguien abre la app o la tiene abierta. La consulta de Carrefour lleva un código (`sha256Hash`) que puede cambiar si actualizan su web: en ese caso se muestra que no se pudo consultar. En la Coope, el porcentaje y el tope están solo en una imagen.
 
 `api/search.js` es una función de Vercel que lee `carrefour_full.json` desde la raíz. Para probarla hace falta `vercel dev` o un deploy de Preview.
 
