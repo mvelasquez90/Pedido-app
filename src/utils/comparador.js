@@ -1,3 +1,4 @@
+import { tieneCarrefourBanco } from "./bancos";
 import { buscarEquivalentes } from "./equivalentes";
 import { limpiarMarcas, proponerMarcas } from "./marcas";
 import { medidaComparable } from "./medidas";
@@ -571,7 +572,7 @@ function sumarWeb(oficial, web, opciones) {
       return lista ? { lista, promos: [], soloWeb: true } : precio;
     },
     esSocio: sucursal => Boolean(opciones.supermercados[cadenas.get(sucursal)].socio),
-    conBanco: opciones.medios.includes("carrefour"),
+    conBanco: tieneCarrefourBanco(opciones),
     webDe: (sucursal, ean, cantidad) => {
       const cadena = cadenas.get(sucursal);
       return dudosas.includes(cadena) ? undefined : web[claveWeb(cadena, ean, cantidad)];

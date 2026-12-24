@@ -28,7 +28,9 @@ export const MEDIOS = {
     titulo: "Tarjetas",
     medios: [
       { id: "naranja", nombre: "Naranja X", patron: /naranja/ },
-      { id: "carrefour", nombre: "Carrefour Banco", patron: /carrefour banco|cuenta digital/ },
+      // ✅ tienen promos distintas; si solo dice "Carrefour Banco", vale para las dos
+      { id: "carrefourCredito", nombre: "Carrefour crédito", patron: /carrefour credito|^(?!.*cuenta digital).*carrefour banco/ },
+      { id: "cuentaDigital", nombre: "Cuenta Digital Carrefour", patron: /cuenta digital|^(?!.*credito).*carrefour banco/ },
       { id: "cencopay", nombre: "Cencopay", patron: /cencopay|cencosud/ },
       { id: "coopeplus", nombre: "Coopeplus", patron: /coopeplus/ }
     ]
@@ -46,6 +48,14 @@ export const MEDIOS = {
 const EMISORES = [...MEDIOS.bancos.medios, ...MEDIOS.tarjetas.medios];
 const BILLETERAS = MEDIOS.billeteras.medios;
 
+// Con cualquiera de los dos se accede a las ofertas de Carrefour Banco (api/precios-web.js).
+export function tieneCarrefourBanco({ medios }) {
+  return medios.includes("carrefourCredito") || medios.includes("cuentaDigital");
+}
+
+// Si un precio ya pide pagar con Carrefour Banco, no se puede usar la promo de otro.
+const sirveConCarrefour = ({ con }) => /Carrefour|Cualquier medio de pago/.test(con);
+
 // Dónde ver las condiciones completas.
 export const PAGINAS = {
   anonima: "https://www.laanonima.com.ar/",
@@ -62,6 +72,9 @@ export const CON_PROMOS = ["carrefour", "masonline", "jumbo", "cooperativa"];
 const JUBILADOS = /(exclusivo|para) jubilados|\banses\b|mayor(es)? de 60/;
 const SOLO_ALGUNOS = /emplead\w*( \w+)? publico/;
 const OTRAS_SUCURSALES = /en las sucursales de (?!.*comodoro)/;
+// ✅ con Carrefour crédito, el 20% del jueves no aparece al pagar en la web: lo devuelven después
+const DEVUELVEN = /devolucion|reintegro/;
+const EN_EL_ACTO = /en el acto/;
 const REGIONAL = /valid[oa] (para|en) (las |los )?(tiendas|provincias|locales|sucursales)? ?(de )?(amba|caba|buenos aires|cordoba)/;
 
 // Medios con los que se accede a una promoción; null si es para cualquiera.
@@ -77,6 +90,7 @@ export function mediosDe({ medio }) {
 }
 
 // Las que se pueden usar ese día con lo marcado en Opciones, de mayor a menor descuento.
+// `despues`: no se descuenta al pagar, así que no cuenta para estimar el precio.
 // `fecha`: "2026-12-23". `locales`: números de las sucursales de la Coope en la ciudad.
 export function promosPara(promos, { fecha, opciones, locales }) {
   const { medios, jubilado } = opciones;
@@ -105,7 +119,9 @@ export function promosPara(promos, { fecha, opciones, locales }) {
     const sirven = mediosDe(p);
     if (!sirven) return [{ ...p, con: "Cualquier medio de pago" }];
     const propios = sirven.filter(m => medios.includes(m.id));
-    return propios.length ? [{ ...p, con: propios.map(m => m.nombre).join(" o ") }] : [];
+    if (!propios.length) return [];
+    const despues = propios.every(m => m.id === "carrefourCredito") && DEVUELVEN.test(completo) && !EN_EL_ACTO.test(completo);
+    return [{ ...p, con: propios.map(m => m.nombre).join(" o "), ...(despues && { despues }) }];
   }).sort((a, b) => (b.porcentaje || 0) - (a.porcentaje || 0));
 }
 
@@ -137,13 +153,15 @@ const RUBROS = [
   [/\bvino/, /^(vino|vinto|champan|champagne|frizz?ante)|\b(sidra|espumante|anana fizz|malbec|cabernet|syrah|chardonnay|pinot|sauvignon|torrontes|merlot|bonarda|brut)\b/],
   [/bebidas blancas/, /\b(vodka|gin|ron|whisk(y|ey)|tequila|licor|conac|cognac|brandy|pisco|grapa|cachaca|aperitivo|vermouth?|vermut|smirnoff)\b/],
   [/fernet/, /fernet/], [/cerveza/, /^cerveza/], [/\bpan(es)?\b|panader/, /^(pan|panes|tortilla|tortillas|figazza)\b(?! rallado)/],
-  [/carne|vacuna/, /^(carne|bife|asado|nalga|milanesa)/], [/pollo|granja/, /^pollo/], [/cerdo/, /^cerdo|bondiola/],
+  [/carne|carnicer|vacuna/, /^(carne|bife|asado|nalga|milanesa)/], [/pollo|granja/, /^pollo/], [/cerdo/, /^cerdo|bondiola/],
   [/pescad/, /^(pescado|merluza|filet)/], [/cajas? navide/, /navide/]
 ];
 
 // Si las condiciones nombran el tipo de producto o una marca que no participa. Ante la
 // duda, queda afuera: es peor prometer un descuento que después no se hace.
-export function quedaExcluido({ excluye }, producto) {
+export function quedaExcluido(promo, producto) {
+  // ✅ a veces lo aclaran en el detalle: "No incluye carnicería, huevos..."
+  const excluye = promo.excluye || promo.detalle?.match(/no incluye.*/is)?.[0];
   if (!excluye || !producto) return false;
   const nombres = [producto.nombre, producto.nombreWeb].filter(Boolean)
     .map(n => normalizarNombre(`${n} ${producto.marca || ""}`));
@@ -158,6 +176,15 @@ export function quedaExcluido({ excluye }, producto) {
   return marcas.some(m => nombres.some(n => ` ${n} `.includes(` ${m} `)));
 }
 
+function leerTope(texto) {
+  const sinTope = /sin tope/i.test(texto);
+  return { sinTope, tope: sinTope ? null : leerMonto(texto, /tope[^$\d]{0,60}\$? ?(\d[\d.]{3,})/i) };
+}
+
+function leerCompraMinima(texto) {
+  return leerMonto(texto, /(?:m[ií]nimo de compra|iguales o superiores a)[^$\d]{0,10}\$ ?(\d[\d.]{3,})/i);
+}
+
 // Cuánto costaría un producto con una de esas promociones. Es una estimación: no se sabe
 // qué productos excluyen, y el tope vale para toda la compra.
 // Un mismo banco puede tener varios porcentajes, según la tarjeta o el plan: `total` usa
@@ -167,15 +194,14 @@ export function estimarConPromo(propias, { total, enOferta, producto }) {
   propias.forEach(p => {
     const texto = `${p.titulo} ${p.detalle}`;
     const limpio = normalizarNombre(texto);
-    if (!p.porcentaje || PARCIAL.test(limpio) || (enOferta && NO_SE_SUMA.test(limpio)) || quedaExcluido(p, producto)) return;
+    if (!p.porcentaje || p.despues || PARCIAL.test(limpio) || (enOferta && NO_SE_SUMA.test(limpio)) || quedaExcluido(p, producto)) return;
 
-    const sinTope = /sin tope/i.test(texto);
-    const tope = sinTope ? null : leerMonto(texto, /tope[^$\d]{0,60}\$? ?(\d[\d.]{3,})/i);
+    const { sinTope, tope } = leerTope(texto);
     (grupos[p.con] ||= []).push({
       ...p,
       sinTope,
       tope,
-      compraMinima: leerMonto(texto, /(?:m[ií]nimo de compra|iguales o superiores a)[^$\d]{0,10}\$ ?(\d[\d.]{3,})/i),
+      compraMinima: leerCompraMinima(texto),
       total: total - Math.min(total * p.porcentaje / 100, tope || Infinity)
     });
   });
@@ -189,4 +215,53 @@ export function estimarConPromo(propias, { total, enOferta, producto }) {
   }).sort((a, b) =>
     Boolean(a.promos[0].compraMinima) - Boolean(b.promos[0].compraMinima) || a.total - b.total || a.minimo - b.minimo
   )[0] || null;
+}
+
+// Lo mismo, sobre una oferta por llevar varias: { con, cantidad, precio (de cada una), promos }.
+export function estimarPorCantidad(propias, oferta, producto) {
+  const sirven = oferta.banco ? propias.filter(sirveConCarrefour) : propias;
+  const estimado = estimarConPromo(sirven, { total: oferta.precio * oferta.minimo, enOferta: true, producto });
+  return estimado && {
+    con: estimado.con,
+    cantidad: oferta.minimo,
+    precio: estimado.total / oferta.minimo,
+    promos: estimado.promos
+  };
+}
+
+// Cuánto se pagaría por toda la compra en un supermercado con la mejor promoción, con su tope.
+// `compras`: [{ total, enOferta, deBanco, producto }]. Con varios porcentajes, se usa el menor.
+export function estimarCompra(propias, compras) {
+  const total = compras.reduce((t, c) => t + c.total, 0);
+  const conBanco = compras.some(c => c.deBanco);
+  const grupos = {};
+  propias.forEach(p => {
+    const texto = `${p.titulo} ${p.detalle}`;
+    const limpio = normalizarNombre(texto);
+    if (!p.porcentaje || p.lugar === "local" || PARCIAL.test(limpio)) return;
+    if (conBanco && !sirveConCarrefour(p)) return;
+    const compraMinima = leerCompraMinima(texto);
+    if (compraMinima > total) return;
+
+    const entran = compras.filter(c => !(c.enOferta && NO_SE_SUMA.test(limpio)) && !quedaExcluido(p, c.producto));
+    const descuento = entran.reduce((t, c) => t + c.total, 0) * p.porcentaje / 100;
+    const { tope, sinTope } = leerTope(texto);
+    if (descuento > 0) {
+      (grupos[p.con] ||= []).push({
+        porcentaje: p.porcentaje, tope, sinTope, compraMinima,
+        ahorro: Math.min(descuento, tope || Infinity),
+        llegaAlTope: Boolean(tope) && descuento >= tope,
+        afuera: compras.length - entran.length
+      });
+    }
+  });
+
+  const mejor = Object.entries(grupos)
+    .map(([con, todas]) => {
+      const orden = todas.sort((a, b) => a.ahorro - b.ahorro);
+      const porcentajes = orden.map(p => p.porcentaje);
+      return { ...orden[0], con, porcentajes: [Math.min(...porcentajes), Math.max(...porcentajes)] };
+    })
+    .sort((a, b) => b.ahorro - a.ahorro)[0];
+  return mejor ? { ...mejor, total: total - mejor.ahorro } : null;
 }

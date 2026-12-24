@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import usePlus from "../hooks/usePlus";
+import { usePromosDelDia } from "../hooks/usePromos";
 import { cargarCatalogo } from "../services/hogar";
 import { leerPreciosWeb, pedirPreciosWeb } from "../services/web";
+import { estimarCompra } from "../utils/bancos";
 import { armarRenglones, comparar, juntarCantidades } from "../utils/comparador";
 import { FAVORITO_JUMBO } from "../utils/favorito";
 import { describirSucursal, fechaCorta, pesos, POR_MEDIDA, porMedida } from "../utils/formato";
 import { normalizarItem } from "../utils/items";
 import { describirOpcion } from "../utils/marcas";
-import { SUPERMERCADOS } from "../utils/opciones";
+import { MINIMO_WEB, SUPERMERCADOS } from "../utils/opciones";
 import { catalogoConOfertas, catalogoConPlus, usaPlus, usaSucursalPlus } from "../utils/plus";
 import Contador from "./Contador";
 import estilos from "./Detalle.module.css";
@@ -150,6 +152,29 @@ function Editor({ compra, cadena, sugerencias, fijar, cambiar, elegirMarcas, cer
       </div>
       <button className={`${estilos.boton} ${estilos.ancho}`} onClick={cerrar}>Cerrar</button>
     </div>
+  );
+}
+
+// "20%", o "10% a 15%" si depende de la tarjeta.
+function rango([menor, mayor]) {
+  return menor === mayor ? `${menor}%` : `${menor}% a ${mayor}%`;
+}
+
+// Cuánto se pagaría en un supermercado con la promoción del día. No se resta del total.
+function ConPromo({ estimada: e, dia, despues }) {
+  const { tope, sinTope, compraMinima, llegaAlTope } = e;
+  return (
+    <p className={`${estilos.texto} ${estilos.separado}`}>
+      <span className={estilos.oferta}>
+        Con {e.con === "Cualquier medio de pago" ? "cualquier medio de pago" : e.con}:{" "}
+        {despues ? `te devolverían unos ${pesos(e.ahorro)} después` : `unos ${pesos(e.total)}`}
+      </span>
+      <br />
+      {rango(e.porcentajes)} el {dia.replace("hoy, ", "")}
+      {llegaAlTope ? `, hasta el tope de ${pesos(tope)}` : tope ? `, con tope de ${pesos(tope)}` : sinTope ? ", sin tope" : ", no informa el tope"}
+      {compraMinima && `, comprando ${pesos(compraMinima)} o más`}{despues ? ". No se descuenta al pagar." : `: ahorrás ${pesos(e.ahorro)}.`}
+      {e.afuera > 0 && ` No cuenta ${e.afuera === 1 ? "1 producto" : `${e.afuera} productos`} que no entrarían.`}
+    </p>
   );
 }
 
@@ -520,6 +545,8 @@ export default function Comparador({
     };
   }, [ajustados, catalogo, cp, cadenasWeb]);
 
+  const promociones = usePromosDelDia(opciones);
+
   const resultado = useMemo(() => {
     if (!catalogo || !opciones) return null;
     // ✅ fecha local: con toISOString, a la noche ya sería mañana
@@ -595,6 +622,20 @@ export default function Comparador({
 
   const visitados = resultado?.supermercados.map(s => s.cadena) || [];
 
+  // Lo que se pagaría en cada supermercado con las promociones del día elegido.
+  const estimarPromos = despues => Object.fromEntries((resultado?.supermercados || []).flatMap(s => {
+    const compras = s.compras.map(c => ({
+      total: c.total, enOferta: Boolean(c.promo), deBanco: Boolean(c.deBanco), producto: catalogo.porEan.get(c.opcion.ean)
+    }));
+    const propias = promociones.propiasDe(s.cadena).filter(p => Boolean(p.despues) === despues);
+    const estimada = estimarCompra(propias, compras);
+    return estimada ? [[s.cadena, estimada]] : [];
+  }));
+  const estimadas = estimarPromos(false);
+  const devoluciones = estimarPromos(true);
+  const ahorroPromos = Object.values(estimadas).reduce((t, e) => t + e.ahorro, 0);
+  const diaPromos = promociones.dias.find(d => d.fecha === promociones.fecha).texto;
+
   return (
     <div className={estilos.pantalla}>
       <h1 className={pantalla.titulo}>Comparar precios</h1>
@@ -636,6 +677,12 @@ export default function Comparador({
             {conWeb.length > 0 && `, y de la web en ${enumerar(conWeb)}`}.
             {consulta.buscando && " Buscando precios web..."}
             {resultado.armado > 0 && ` Incluye ${pesos(resultado.armado)} de armado de pedidos.`}
+            {ahorroPromos > 0 && (
+              <>
+                <br />
+                Con tus promos del {diaPromos.replace("hoy, ", "")}, unos <strong>{pesos(resultado.total - ahorroPromos)}</strong>.
+              </>
+            )}
           </div>
 
           {!consulta.buscando && consulta.fallaron.length > 0 && (
@@ -688,9 +735,17 @@ export default function Comparador({
                   <span className={estilos.revisar}>{s.compras.filter(porRevisar).length} para revisar</span>
                 )}
               </button>
+              {estimadas[s.cadena] && <ConPromo estimada={estimadas[s.cadena]} dia={diaPromos} />}
+              {devoluciones[s.cadena] && <ConPromo estimada={devoluciones[s.cadena]} dia={diaPromos} despues />}
+              {MINIMO_WEB[s.cadena] && (
+                <p className={`${estilos.texto} ${estilos.separado}`}>
+                  {s.total < MINIMO_WEB[s.cadena] && <b>Te faltan {pesos(MINIMO_WEB[s.cadena] - s.total)}. </b>}
+                  Su web pide una compra mínima de {pesos(MINIMO_WEB[s.cadena])}.
+                </p>
+              )}
               {s.bajoMinimo && (
                 <p className={`${estilos.texto} ${estilos.separado}`}>
-                  <b>No llega al mínimo de {pesos(opciones.minimoPedido)}.</b> Se incluye porque elegiste comprar algo acá.
+                  <b>No llega a los {pesos(opciones.minimoPedido)} que pusiste como mínimo en Opciones.</b> Se incluye porque elegiste comprar algo acá.
                 </p>
               )}
               {desplegados[s.cadena] && (
@@ -742,7 +797,7 @@ export default function Comparador({
           ))}
 
           <PromosBancarias
-            opciones={opciones}
+            promociones={promociones}
             cadenas={[
               ...resultado.supermercados.map(s => s.cadena),
               ...resultado.descartados.map(d => d.cadena)

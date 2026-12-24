@@ -6,6 +6,9 @@ export const SUPERMERCADOS = {
   jumbo: "Jumbo"
 };
 
+// Compra mínima que pide cada web para aceptar el pedido. De la Coope no se conoce.
+export const MINIMO_WEB = { anonima: 20000, masonline: 20000, carrefour: 20000, jumbo: 10000 };
+
 export const USOS = {
   siempre: "Siempre",
   siConviene: "Solo si conviene",
@@ -42,7 +45,10 @@ export function completarOpciones(guardadas = {}) {
       { ...inicial, ...guardadas.supermercados?.[cadena] }
     ])
   );
-  return { ...OPCIONES_INICIALES, ...guardadas, supermercados };
+  // ✅ "Carrefour Banco" era una sola opción: ahora son la tarjeta de crédito y la Cuenta Digital
+  const medios = [...new Set((guardadas.medios || OPCIONES_INICIALES.medios)
+    .flatMap(m => (m === "carrefour" ? ["carrefourCredito", "cuentaDigital"] : [m])))];
+  return { ...OPCIONES_INICIALES, ...guardadas, medios, supermercados };
 }
 
 export function revisarCodigoPostal(codigo, ciudad) {

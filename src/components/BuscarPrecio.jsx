@@ -3,12 +3,12 @@ import usePlus from "../hooks/usePlus";
 import usePromos from "../hooks/usePromos";
 import { cargarCatalogo, cargarNombresWeb } from "../services/hogar";
 import { leerPreciosWeb, pedirPreciosWeb } from "../services/web";
-import { CON_PROMOS, estimarConPromo, localesCoope, LUGARES, promosPara, puedeUsarPromos } from "../utils/bancos";
+import { CON_PROMOS, estimarConPromo, estimarPorCantidad, localesCoope, LUGARES, promosPara, puedeUsarPromos } from "../utils/bancos";
 import { buscarPrecios, ofertaPorCantidad, ordenarPorPrecio, sePuedeBuscar, sumarNombresWeb } from "../utils/buscador";
 import { proximosDias } from "../utils/fecha";
 import { describirSucursal, fechaCorta, pesos, porMedida } from "../utils/formato";
 import { describirOpcion } from "../utils/marcas";
-import { SUPERMERCADOS } from "../utils/opciones";
+import { MINIMO_WEB, SUPERMERCADOS } from "../utils/opciones";
 import { catalogoConOfertas, usaPlus, usaSucursalPlus } from "../utils/plus";
 import { armarPedidos, CON_WEB } from "../utils/web";
 import estilos from "./Detalle.module.css";
@@ -19,6 +19,18 @@ import SearchBar from "./SearchBar";
 
 const POR_PAGINA = 8;
 const SIN_WEB = {};
+
+// "$20.000 en La Anónima y Carrefour; $10.000 en Jumbo"
+function describirMinimos(supermercados) {
+  const porMonto = {};
+  Object.entries(MINIMO_WEB)
+    .filter(([cadena]) => supermercados[cadena]?.uso !== "no")
+    .forEach(([cadena, monto]) => (porMonto[monto] ||= []).push(SUPERMERCADOS[cadena]));
+  return Object.entries(porMonto)
+    .sort(([a], [b]) => b - a)
+    .map(([monto, nombres]) => `${pesos(Number(monto))} en ${new Intl.ListFormat("es").format(nombres)}`)
+    .join("; ");
+}
 
 // "con Naranja X", "por ser jubilado"
 function describirCon(con) {
@@ -99,8 +111,20 @@ function Precio({ precio: p, mejor }) {
           Llevando {o.minimo}{o.banco && " con Carrefour Banco"}, {pesos(o.precio)} cada uno
         </div>
       ))}
+      {p.masPromo && (
+        <div className={estilos.oferta}>
+          Llevando {p.masPromo.cantidad} y sumando el {p.masPromo.promos[0].porcentaje}% {describirCon(p.masPromo.con)}:
+          {" "}unos {pesos(p.masPromo.precio)} cada uno
+          {p.masPromo.promos[0].tope && ` (tope de ${pesos(p.masPromo.promos[0].tope)})`}
+        </div>
+      )}
       {p.soloAhi && <div className={estilos.texto}>Solo figura en {describirSucursal(p.sucursal)}</div>}
       {p.conPromo && <ConPromo estimado={p.conPromo} />}
+      {p.despues && (
+        <div className={estilos.texto}>
+          {p.despues.porcentaje}% {describirCon(p.despues.con)}: no se descuenta al pagar, lo devolverían después
+        </div>
+      )}
       {p.sinPorcentaje && (
         <div className={estilos.texto}>
           Hay promo {describirCon(p.sinPorcentaje.con)}, pero no informa el porcentaje.{" "}
@@ -122,12 +146,17 @@ function Resultado({ resultado: { producto, precios: normales, agotados }, dias,
   const precios = normales.map(p => ({
     ...p,
     conPromo: estimar(p, fecha),
+    masPromo: p.conMas && estimarPorCantidad(promosDe(p.cadena, fecha), p.conMas, producto),
+    despues: promosDe(p.cadena, fecha).find(x => x.despues && x.porcentaje),
     sinPorcentaje: promosDe(p.cadena, fecha).find(x => x.imagen && !/cuotas/i.test(x.titulo))
   }));
 
   // ✅ se decide con el descuento más bajo: el mayor puede ser de otra tarjeta o plan
   const costo = p => p.conPromo?.total ?? p.total;
   const conviene = precios.length ? precios.reduce((a, b) => (costo(b) < costo(a) ? b : a)) : null;
+  // ✅ la oferta por cantidad y la promo juntas pueden cambiar dónde conviene
+  const conAmbas = precios.filter(p => p.masPromo).sort((a, b) => a.masPromo.precio - b.masPromo.precio)[0];
+  const ambasConviene = conAmbas && conAmbas.masPromo.precio <= costo(conviene) * (1 - ahorroMinimo / 100);
   const otroDia = precios.flatMap(p => dias.flatMap(d => {
     const estimado = d.fecha !== fecha && estimar(p, d.fecha);
     return estimado ? [{ ...estimado, cadena: p.cadena, texto: d.texto }] : [];
@@ -157,6 +186,13 @@ function Resultado({ resultado: { producto, precios: normales, agotados }, dias,
         <p className={`${estilos.linea} ${estilos.oferta}`} style={{ margin: 0 }}>
           Con tu promo conviene {SUPERMERCADOS[conviene.cadena]}: unos {pesos(costo(conviene))}
           {conviene.conPromo.promos[0].compraMinima && `, comprando ${pesos(conviene.conPromo.promos[0].compraMinima)} o más`}
+        </p>
+      )}
+      {ambasConviene && precios.length > 1 && (
+        <p className={`${estilos.linea} ${estilos.oferta}`} style={{ margin: 0 }}>
+          Si llevás {conAmbas.masPromo.cantidad} con tu promo, conviene {SUPERMERCADOS[conAmbas.cadena]}: unos{" "}
+          {pesos(conAmbas.masPromo.precio)} cada uno, {pesos(conAmbas.masPromo.precio * conAmbas.masPromo.cantidad)} en total
+          {conAmbas.masPromo.promos[0].compraMinima && `, comprando ${pesos(conAmbas.masPromo.promos[0].compraMinima)} o más`}
         </p>
       )}
       {otroDia && Math.round(otroDia.total) < Math.round(costo(conviene)) && (
@@ -269,6 +305,7 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto }) {
   );
   const sinPromos = CON_PROMOS.filter(c => promos[c] === "fallo");
 
+  const minimos = describirMinimos(opciones.supermercados);
   const listo = !cadenasWeb || consulta.listo === pedido;
 
   return (
@@ -292,6 +329,7 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto }) {
               {new Intl.ListFormat("es").format(consulta.fallaron.map(c => SUPERMERCADOS[c]))}: se usa el precio oficial.
             </p>
           )}
+          {minimos && <p className={estilos.texto}>Compra mínima en la web: {minimos}.</p>}
           {conPlus && <EstadoPlus plus={plus} hoy={hoy} />}
           {usaPromos ? (
             <>

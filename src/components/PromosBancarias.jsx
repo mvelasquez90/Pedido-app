@@ -1,7 +1,4 @@
-import { useState } from "react";
-import usePromos from "../hooks/usePromos";
-import { CON_PROMOS, localesCoope, LUGARES, PAGINAS, promosPara, puedeUsarPromos } from "../utils/bancos";
-import { proximosDias } from "../utils/fecha";
+import { CON_PROMOS, LUGARES, PAGINAS } from "../utils/bancos";
 import { SUPERMERCADOS } from "../utils/opciones";
 import estilos from "./Detalle.module.css";
 
@@ -32,6 +29,7 @@ function Promo({ promo }) {
         </details>
       )}
       <div className={estilos.texto}>
+        {promo.despues && "No se descuenta al pagar: lo devolverían después · "}
         {LUGARES[promo.lugar] || "Fijate en las condiciones si vale en la web"}
         {promo.imagen && (
           <> · <a href={promo.imagen} target="_blank" rel="noreferrer" className={estilos.resaltado}>
@@ -45,15 +43,9 @@ function Promo({ promo }) {
 
 // Promociones que se pueden usar con los medios de pago marcados en Opciones. Solo
 // informa: muchas excluyen productos o devuelven después, y no se restan del total.
-// `cadenas`: supermercados en uso, primero los de la compra.
-export default function PromosBancarias({ opciones, cadenas }) {
-  const [dias] = useState(proximosDias);
-  const [fecha, setFecha] = useState(dias[0].fecha);
-  const conPromos = puedeUsarPromos(opciones);
-  const consultadas = CON_PROMOS.filter(c => conPromos && cadenas.includes(c)).join();
-
-  const promos = usePromos(consultadas);
-  const locales = localesCoope(opciones.ciudad);
+// `cadenas`: supermercados en uso, primero los de la compra. `promociones`: lo que da `usePromosDelDia`.
+export default function PromosBancarias({ cadenas, promociones }) {
+  const { activas: conPromos, promos, dias, fecha, setFecha, propiasDe } = promociones;
 
   // Lo que se lee sin desplegar, y las promociones si las hay.
   function buscar(cadena) {
@@ -61,7 +53,7 @@ export default function PromosBancarias({ opciones, cadenas }) {
     if (!promos[cadena]) return { resumen: "buscando...", propias: [] };
     if (promos[cadena] === "fallo") return { resumen: "no se pudieron consultar", propias: [] };
 
-    const propias = promosPara(promos[cadena], { fecha, opciones, locales });
+    const propias = propiasDe(cadena);
     if (!propias.length) return { resumen: "ese día no hay con lo que tenés", propias };
     const cantidad = propias.length === 1 ? "1 promoción" : `${propias.length} promociones`;
     // ✅ vienen ordenadas: la primera es la de mayor descuento
@@ -87,7 +79,8 @@ export default function PromosBancarias({ opciones, cadenas }) {
             </select>
           </label>
           <p className={estilos.texto} style={{ marginBottom: 8 }}>
-            No están descontadas del total: pueden tener tope, excluir productos o no sumarse a otras ofertas.
+            No están descontadas del total ni cambian dónde conviene: pueden excluir productos o no sumarse a otras
+            ofertas. Arriba se estima cuánto pagarías con ellas ese día.
           </p>
           {cadenas.map(c => {
             const { resumen, propias } = buscar(c);
