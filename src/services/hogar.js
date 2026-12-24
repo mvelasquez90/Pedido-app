@@ -120,6 +120,18 @@ async function descargarPrecios() {
   }
 }
 
+let nombresWeb;
+
+// { [código]: nombre completo }: los oficiales suelen venir abreviados. Sin ellos, sigue con esos.
+export function cargarNombresWeb() {
+  nombresWeb ||= pedirPrecios("/datos/nombres-web.json", 15000).catch(error => {
+    console.error(error);
+    nombresWeb = undefined;
+    return {};
+  });
+  return nombresWeb;
+}
+
 async function descargarCatalogo() {
   const { fecha, generado = null, avisos: informados, sucursales, leyendas, productos } = await descargarPrecios();
   const dias = diasDesde(fecha);

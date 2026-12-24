@@ -9,6 +9,16 @@ export function sePuedeBuscar(texto) {
   return normalizarNombre(texto).length >= MINIMO_LETRAS && separarPalabras(texto).length > 0;
 }
 
+// Suma el nombre de la web al oficial, que suele venir abreviado: "CHECK LOMO ACEI 170G".
+// Es solo para el buscador: marcas, tipos y reparto usan siempre el oficial.
+export function sumarNombresWeb(catalogo, nombres) {
+  const productos = catalogo.productos.map(p => {
+    const nombreWeb = Object.hasOwn(nombres, p.ean) && nombres[p.ean];
+    return nombreWeb ? { ...p, nombreWeb, texto: `${p.texto} ${normalizarNombre(nombreWeb)}` } : p;
+  });
+  return { ...catalogo, productos, porEan: new Map(productos.map(p => [p.ean, p])) };
+}
+
 // Productos que tienen todas las palabras escritas.
 function buscarEnCatalogo(texto, catalogo) {
   const palabras = separarPalabras(texto).map(raiz);
@@ -78,7 +88,8 @@ export function buscarPrecios(texto, { catalogo, web, opciones, plus, hoy }) {
     .map(resultado => ({
       ...resultado,
       // ✅ con "leche", primero las leches y después el dulce de leche
-      empieza: palabras.length === 1 && raiz(separarPalabras(resultado.producto.nombre)[0] || "") === palabras[0]
+      empieza: palabras.length === 1 && [resultado.producto.nombre, resultado.producto.nombreWeb || ""]
+        .some(n => raiz(separarPalabras(n)[0] || "") === palabras[0])
     }))
     .filter(r => r.precios.length || r.agotados.length));
 }

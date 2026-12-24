@@ -142,16 +142,17 @@ const RUBROS = [
 // duda, queda afuera: es peor prometer un descuento que después no se hace.
 export function quedaExcluido({ excluye }, producto) {
   if (!excluye || !producto) return false;
-  const nombre = normalizarNombre(`${producto.nombre} ${producto.marca || ""}`);
+  const nombres = [producto.nombre, producto.nombreWeb].filter(Boolean)
+    .map(n => normalizarNombre(`${n} ${producto.marca || ""}`));
   const condiciones = normalizarNombre(excluye);
-  if (RUBROS.some(([nombrado, tipo]) => nombrado.test(condiciones) && tipo.test(nombre))) return true;
+  if (RUBROS.some(([nombrado, tipo]) => nombrado.test(condiciones) && nombres.some(n => tipo.test(n)))) return true;
 
   // ✅ las marcas que nombran son de bebidas: en otros productos, "light" no dice nada
   if (producto.medida?.[1] !== "ml") return false;
   const marcas = [...excluye.matchAll(/\(([^)]*)\)/g)].flatMap(([, lista]) => lista.split(/,| y /))
     .concat(excluye.match(/quilmes|coca-cola/gi) || [])
     .map(m => normalizarNombre(m)).filter(m => m.length > 3 && m !== "light");
-  return marcas.some(m => ` ${nombre} `.includes(` ${m} `));
+  return marcas.some(m => nombres.some(n => ` ${n} `.includes(` ${m} `)));
 }
 
 // Cuánto costaría un producto con una de esas promociones. Es una estimación: no se sabe

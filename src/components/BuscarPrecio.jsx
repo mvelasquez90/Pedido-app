@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import usePlus from "../hooks/usePlus";
 import usePromos from "../hooks/usePromos";
-import { cargarCatalogo } from "../services/hogar";
+import { cargarCatalogo, cargarNombresWeb } from "../services/hogar";
 import { leerPreciosWeb, pedirPreciosWeb } from "../services/web";
 import { CON_PROMOS, estimarConPromo, localesCoope, LUGARES, promosPara, puedeUsarPromos } from "../utils/bancos";
-import { buscarPrecios, ofertaPorCantidad, ordenarPorPrecio, sePuedeBuscar } from "../utils/buscador";
+import { buscarPrecios, ofertaPorCantidad, ordenarPorPrecio, sePuedeBuscar, sumarNombresWeb } from "../utils/buscador";
 import { proximosDias } from "../utils/fecha";
 import { describirSucursal, fechaCorta, pesos, porMedida } from "../utils/formato";
 import { describirOpcion } from "../utils/marcas";
@@ -131,7 +131,7 @@ function Resultado({ resultado: { producto, precios: normales, agotados }, dias,
   })).reduce((a, b) => (!a || Math.round(b.total) < Math.round(a.total) ? b : a), null);
   return (
     <div className={estilos.tarjeta}>
-      <h3>{describirOpcion(producto)}</h3>
+      <h3>{describirOpcion({ ...producto, nombre: producto.nombreWeb || producto.nombre })}</h3>
       <div className={estilos.texto} style={{ marginBottom: 8 }}>
         {producto.porPeso
           ? "Se vende por peso: precio de 1 kilo"
@@ -181,7 +181,9 @@ export default function BuscarPrecio({ opciones, texto, setTexto }) {
   const [fallo, setFallo] = useState(false);
 
   useEffect(() => {
-    cargarCatalogo().then(setCatalogo).catch(error => {
+    Promise.all([cargarCatalogo(), cargarNombresWeb()]).then(([oficial, nombres]) => {
+      setCatalogo(sumarNombresWeb(oficial, nombres));
+    }).catch(error => {
       console.error(error);
       setFallo(true);
     });
