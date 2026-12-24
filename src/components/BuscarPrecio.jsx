@@ -122,7 +122,7 @@ function Precio({ precio: p, cantidad, kilos, etiqueta, conviene, elegido, elegi
     <div className={conviene ? `${estilos.linea} ${estilos.conviene}` : estilos.linea}>
       {conviene && (
         <div className={estilos.oferta}>
-          ✓ Te conviene {presencial && "presencial "}{conviene}, llevando {kilos ? enKilos(kilos) : cantidad}
+          ✓ {presencial ? `Si comprás en el local, ${conviene} conviene ${SUPERMERCADOS[p.cadena]}` : `Te conviene ${conviene}`}, llevando {kilos ? enKilos(kilos) : cantidad}
           {p.conPromo && `: unos ${pesos(p.conPromo.total)}${cantidad > 1 ? " en total" : ""}`}
           {minima && `, comprando ${pesos(minima)} o más`}
         </div>
