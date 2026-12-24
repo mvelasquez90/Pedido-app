@@ -39,7 +39,7 @@ function armarTexto({ supermercados, soloAfuera, sinPrecio, agotados, total }, s
     `*${SUPERMERCADOS[s.cadena]}* - ${describirSucursal(s.sucursal)}`,
     ...s.compras.map(c => {
       const comentario = c.comentario.trim() ? ` (${c.comentario.trim()})` : "";
-      return `- ${c.cantidad} x ${describirOpcion(c.opcion)}${comentario}: ${pesos(c.total)}${c.promo?.plus ? " con PLUS" : ""}`;
+      return `- ${c.cantidad} x ${describirOpcion(c.opcion)}${comentario}: ${pesos(c.total)}${c.promo?.plus ? " con PLUS" : ""}${c.deBanco ? " con Carrefour Banco" : ""}`;
     }),
     `Total: ${pesos(s.total)}`,
     ...(s.armado ? [`Más el armado del pedido: ${pesos(s.armado)}`] : [])
@@ -208,8 +208,12 @@ function Compra({ compra, cadena, original, cambiar, sugerida, abierta, abrir, c
           {promo.plus ? "Con PLUS" : "En oferta"}{compra.web && " en la web"}
           {promo.minimo > 1 && ` llevando ${promo.minimo}: ${pesos(promo.precio)} cada uno`}
           {compra.deSocio && ` con Mi Carrefour`}
+          {compra.deBanco && `${compra.deSocio ? " y" : ""} pagando con Carrefour Banco`}
           {promo.hasta && !promo.plus && !promo.diaria && ` hasta el ${fechaCorta(promo.hasta)}`}
         </div>
+      )}
+      {compra.deBanco && (
+        <div className={estilos.texto}>Con otro medio de pago, {pesos(compra.sinBanco)}</div>
       )}
       {compra.soloWeb && <div className={estilos.texto}>Precio de la web: no lo informa en los oficiales</div>}
       {masCantidad && <MasCantidad mas={masCantidad} compra={compra} cadena={cadena} cambiar={cambiar} />}
@@ -222,7 +226,7 @@ function Compra({ compra, cadena, original, cambiar, sugerida, abierta, abrir, c
         <div className={estilos.texto}>Con Mi Carrefour, {pesos(compra.totalSocio)}</div>
       )}
       {conMas && masCantidad?.cadena !== cadena && (
-        <div className={estilos.texto}>Llevando {conMas.minimo}{conMas.plus && " con PLUS"}, {pesos(conMas.precio)} cada uno</div>
+        <div className={estilos.texto}>Llevando {conMas.minimo}{conMas.plus && " con PLUS"}{conMas.banco && " con Carrefour Banco"}, {pesos(conMas.precio)} cada uno</div>
       )}
       {otroTamano && (
         <div className={estilos.texto}>

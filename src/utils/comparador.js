@@ -171,21 +171,31 @@ function sinErrores(ofrecidas) {
 
 // El precio web, si se conoce para esa cantidad, trae las ofertas que solo hay ahí.
 // `socio`: si se tiene el programa del supermercado; si no, se paga sin esos descuentos.
-function aplicarWeb(calculo, dato, lista, cantidad, socio) {
+// `banco`: si se paga con Carrefour Banco, que tiene ofertas propias.
+function aplicarWeb(calculo, dato, lista, cantidad, { socio, banco }) {
   if (!dato?.disponible) return calculo;
   const descuento = dato.descuentoSocio || 0;
-  const total = dato.total + (socio ? 0 : descuento);
+  const sinBanco = dato.total + (socio ? 0 : descuento);
+  const conBanco = banco && dato.conBanco
+    ? dato.conBanco.total + (socio ? 0 : dato.conBanco.descuentoSocio)
+    : Infinity;
+  const deBanco = conBanco < sinBanco * 0.99;
+  const total = deBanco ? conBanco : sinBanco;
   const enOferta = total < lista * cantidad * 0.99;
-  const conMas = (dato.ofertas || [])
-    .filter(o => (socio || !o.socio) && o.minimo > cantidad && o.precio * cantidad < total)
-    .sort((a, b) => a.precio - b.precio)[0];
+  const ofertas = (dato.ofertas || [])
+    .filter(o => (socio || !o.socio) && (banco || !o.banco) && o.minimo > cantidad && o.precio * cantidad < total)
+    .sort((a, b) => a.precio - b.precio);
+  const [conMas] = ofertas;
   return {
     total,
     promo: enOferta ? { precio: total / cantidad, texto: "" } : null,
     conMas: conMas || null,
+    // ✅ también la que sirve con cualquier medio de pago
+    conMasComun: conMas?.banco ? ofertas.find(o => !o.banco) : undefined,
+    ...(deBanco && { deBanco, sinBanco }),
     web: true,
-    deSocio: socio && descuento > 0,
-    totalSocio: !socio && descuento > 0 ? dato.total : null
+    deSocio: socio && (deBanco ? dato.conBanco.descuentoSocio : descuento) > 0,
+    totalSocio: !socio && !deBanco && descuento > 0 ? dato.total : null
   };
 }
 
@@ -205,7 +215,7 @@ function buscarOfrecidas(renglon, cantidad, sucursal, catalogo, hoy) {
       enWeb,
       precio.lista,
       cantidad,
-      catalogo.esSocio(sucursal)
+      { socio: catalogo.esSocio(sucursal), banco: catalogo.conBanco }
     );
     // ✅ por peso: el precio es de 1 kilo y se lleva una porción
     const porcion = p.porPeso && renglon.porcion;
@@ -454,9 +464,10 @@ function buscarMejorReparto({ renglones, ofertas, costos, minimos, cadenas, opci
   return mejor;
 }
 
-// Programa de socios de una oferta, si lo pide.
+// Programa de socios o medio de pago de una oferta, si lo pide.
 export function programaDe(promo) {
   if (promo?.plus) return "PLUS";
+  if (promo?.banco) return "Carrefour Banco";
   return promo?.socio ? "Mi Carrefour" : null;
 }
 
@@ -483,7 +494,7 @@ function preverCantidad(renglon, cantidad, sucursal, catalogo, hoy) {
       ...prevista,
       // ✅ algunas webs no avisan la oferta: se ve recién al consultar esa cantidad
       porCantidad: alcanza || prevista.total / cantidad < o.total / renglon.cantidad * 0.99,
-      programa: prevista.deSocio ? "Mi Carrefour" : programaDe(prevista.promo)
+      programa: prevista.deBanco ? "Carrefour Banco" : prevista.deSocio ? "Mi Carrefour" : programaDe(prevista.promo)
     }];
   });
 }
@@ -560,6 +571,7 @@ function sumarWeb(oficial, web, opciones) {
       return lista ? { lista, promos: [], soloWeb: true } : precio;
     },
     esSocio: sucursal => Boolean(opciones.supermercados[cadenas.get(sucursal)].socio),
+    conBanco: opciones.medios.includes("carrefour"),
     webDe: (sucursal, ean, cantidad) => {
       const cadena = cadenas.get(sucursal);
       return dudosas.includes(cadena) ? undefined : web[claveWeb(cadena, ean, cantidad)];

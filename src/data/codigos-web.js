@@ -298,5 +298,17 @@ export const CODIGOS_WEB = {
     "7794820903223": "7794820902769", // Yogur Cremoso Milkaut Vainilla 120 G
     "7794820902264": "7794820015162", // Yogur Bebible Milkaut Frutilla 900 G
     "7794820902257": "7794820015179" // Yogur Bebible Milkaut Vainilla 900 G
+  },
+  jumbo: {
+    "4005808257584": "8412300816113", // Desodorante Femenino Nivea Dry Comfort Roll On 50 Ml
+    "4005808257553": "8412300816106", // Desodorante Nivea Men Active Dry Impact Roll On 50 Ml
+    "7791130002844": "7791130144506", // Procenex Limpiador De Vidrios Repuesto 420ml
+    "7798119220183": "7798119220237", // Energizante Speed Unlimited 473cc
+    "7805010002258": "8000580203329", // Finish Sal Para Lavavajillas Doypack 1kg
+    "7798062540284": "7799155000876", // Saborizada Levite Pomelo 2.25lt
+    "7798062540291": "7799155000340", // Saborizada Levite Naranja 2.25lt
+    "7790315000880": "7799155000333", // Saborizada Levite Manzana 2.25lt
+    "7501064106859": "7792798003716", // Cerveza Rubia 710ml Corona
+    "5000267023601": "5000267125046" // Whisky Johnnie Walker Black Label 1000ml
   }
 };

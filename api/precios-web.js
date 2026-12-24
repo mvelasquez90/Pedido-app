@@ -5,14 +5,18 @@
 import { CODIGOS_WEB } from "../src/data/codigos-web.js";
 
 // `vendedor`: en Jumbo la sucursal se elige así, y no por el código postal.
+// `banco`: medio de pago de la Tarjeta Carrefour, para ver sus ofertas propias.
 // `probar`: MasOnline no avisa sus ofertas por cantidad, así que se prueba con esas cantidades.
 const TIENDAS = {
-  carrefour: { url: "https://www.carrefour.com.ar", canal: 1 },
+  carrefour: { url: "https://www.carrefour.com.ar", canal: 1, banco: "502" },
   masonline: { url: "https://www.masonline.com.ar", canal: 1, probar: [2, 3, 4] },
   jumbo: { url: "https://www.jumbo.com.ar", canal: 32, vendedor: "jumboargentinaj5277comodoro" }
 };
 // Así nombra Carrefour las ofertas que exigen estar registrado en Mi Carrefour.
 const DE_SOCIO = /\bmi c(rf|arrefour)\b/i;
+// Y así, las que exigen pagar con Carrefour Banco.
+const DE_BANCO = /tarjeta carrefour|cuenta digital/i;
+const EN_UN_PAGO = /en 1 pago/i;
 const MAXIMO = 50;
 const CODIGOS_POR_PEDIDO = 25;
 
@@ -73,8 +77,8 @@ function leerLista({ price, listPrice }) {
   return (listPrice >= price && listPrice < price * 5 ? listPrice : price) / 100;
 }
 
-// Simula la compra: no crea ningún carrito.
-function simular({ url, canal }, cp, codigos, items) {
+// Simula la compra: no crea ningún carrito. `pago`: código del medio de pago, si importa.
+function simular({ url, canal }, cp, codigos, items, pago) {
   return pedir(`${url}/api/checkout/pub/orderForms/simulation?sc=${canal}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -85,9 +89,61 @@ function simular({ url, canal }, cp, codigos, items) {
         seller: codigos.get(i.ean).vendedor
       })),
       postalCode: cp,
-      country: "ARG"
+      country: "ARG",
+      ...(pago && {
+        paymentData: { payments: [{ paymentSystem: pago, installments: 1, referenceValue: 1000000, value: 1000000 }] }
+      })
     })
   });
+}
+
+// Partes en que la web divide el producto `n` del pedido, con los descuentos de cada una:
+// con "2do al 70%" y 3 unidades, responde 2 con oferta y 1 sin.
+function leerPartes(simulacion, n) {
+  const beneficios = simulacion.ratesAndBenefitsData?.rateAndBenefitsIdentifiers || [];
+  const partes = (simulacion.items || []).filter(s => s.requestIndex === n && s.availability === "available");
+  const descuentos = partes.flatMap(s => s.priceTags || []).map(({ name, value }) => ({
+    nombre: beneficios.find(b => name.includes(b.id))?.name || "",
+    monto: -value / 100
+  }));
+  return { partes, descuentos };
+}
+
+// Lo que cuesta pagando con Carrefour Banco, si tiene una oferta propia: { [ean]: { total, descuentoSocio } },
+// y la que tendría llevando una más, si la cantidad es impar: { [ean]: oferta }.
+async function probarBanco(tienda, cp, codigos, items) {
+  if (!tienda.banco) return { precios: {}, ofertas: {} };
+  const impares = items.filter(i => i.cantidad % 2);
+  try {
+    const [actual, conUnaMas] = await Promise.all([
+      simular(tienda, cp, codigos, items, tienda.banco),
+      impares.length
+        ? simular(tienda, cp, codigos, impares.map(i => ({ ...i, cantidad: i.cantidad + 1 })), tienda.banco)
+        : {}
+    ]);
+
+    const precios = Object.fromEntries(items.flatMap(({ ean, cantidad }, n) => {
+      const { partes, descuentos } = leerPartes(actual, n);
+      if (partes.reduce((t, s) => t + s.quantity, 0) !== cantidad) return [];
+      if (!descuentos.some(d => DE_BANCO.test(d.nombre))) return [];
+      // ✅ el 10 % por pagar en un pago vale para toda la compra y tiene tope: no se cuenta
+      const sumar = lista => lista.reduce((t, d) => t + d.monto, 0);
+      const total = partes.reduce((t, s) => t + s.price * s.quantity, 0) / 100
+        - sumar(descuentos.filter(d => !EN_UN_PAGO.test(d.nombre)));
+      return total > 0 ? [[ean, { total, descuentoSocio: sumar(descuentos.filter(d => DE_SOCIO.test(d.nombre))) }]] : [];
+    }));
+
+    const ofertas = Object.fromEntries(impares.flatMap(({ ean, cantidad }, n) => {
+      const nombres = leerPartes(conUnaMas, n).descuentos.map(d => d.nombre).filter(nombre => DE_BANCO.test(nombre));
+      const [oferta] = leerOfertas(nombres);
+      return oferta ? [[ean, { ...oferta, minimo: cantidad + 1, banco: true }]] : [];
+    }));
+    return { precios, ofertas };
+  } catch (error) {
+    // ✅ sin este dato, los precios siguen sirviendo
+    console.error("ofertas de Carrefour Banco", error.message);
+    return { precios: {}, ofertas: {} };
+  }
 }
 
 // Ofertas por cantidad que se ven recién al llevar más: { [ean]: ofertas }. Se leen del
@@ -99,13 +155,9 @@ async function probarCantidades(tienda, cp, codigos, items) {
     if (!menores.length) return;
     try {
       const simulacion = await simular(tienda, cp, codigos, menores.map(i => ({ ...i, cantidad })));
-      const beneficios = simulacion.ratesAndBenefitsData?.rateAndBenefitsIdentifiers || [];
       menores.forEach(({ ean, cantidad: pedida }, n) => {
-        const etiquetas = (simulacion.items || [])
-          .filter(s => s.requestIndex === n && s.availability === "available")
-          .flatMap(s => s.priceTags || []);
-        const nombres = beneficios.filter(b => etiquetas.some(t => t.name.includes(b.id))).map(b => b.name);
-        const nuevas = leerOfertas(nombres).filter(o => o.minimo === cantidad && o.minimo > pedida);
+        const nuevas = leerOfertas(leerPartes(simulacion, n).descuentos.map(d => d.nombre))
+          .filter(o => o.minimo === cantidad && o.minimo > pedida);
         if (nuevas.length) (halladas[ean] ||= []).push(...nuevas);
       });
     } catch (error) {
@@ -128,9 +180,10 @@ export async function consultar(cadena, cp, items) {
   const hallados = items.filter(i => codigos.has(i.ean));
   if (!hallados.length) return precios;
 
-  const [simulacion, porCantidad] = await Promise.all([
+  const [simulacion, porCantidad, deBanco] = await Promise.all([
     simular(tienda, cp, codigos, hallados),
-    probarCantidades(tienda, cp, codigos, hallados)
+    probarCantidades(tienda, cp, codigos, hallados),
+    probarBanco(tienda, cp, codigos, hallados)
   ]);
 
   const deSocio = (simulacion.ratesAndBenefitsData?.rateAndBenefitsIdentifiers || [])
@@ -152,7 +205,8 @@ export async function consultar(cadena, cp, items) {
       .filter(t => deSocio.some(id => t.name.includes(id)))
       .reduce((t, { value }) => t - value, 0) / 100;
     const { sku, vendedor, ofertas: avisadas } = codigos.get(pedido.ean);
-    const ofertas = [...avisadas, ...(porCantidad[pedido.ean] || [])];
+    const ofertas = [...avisadas, ...(porCantidad[pedido.ean] || []), deBanco.ofertas[pedido.ean]].filter(Boolean);
+    const conBanco = deBanco.precios[pedido.ean];
     precios[pedido.ean] = {
       disponible: true,
       total,
@@ -160,8 +214,11 @@ export async function consultar(cadena, cp, items) {
       sku,
       vendedor,
       ...(descuentoSocio > 0 && { descuentoSocio }),
+      ...(conBanco && { conBanco }),
       ...(ofertas.length && {
-        ofertas: ofertas.map(({ minimo, factor, socio }) => ({ minimo, precio: partes[0].price * factor / 100, socio }))
+        ofertas: ofertas.map(({ minimo, factor, socio, banco }) => ({
+          minimo, precio: partes[0].price * factor / 100, socio, ...(banco && { banco })
+        }))
       })
     };
   });

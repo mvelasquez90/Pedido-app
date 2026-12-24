@@ -94,9 +94,11 @@ function Precio({ precio: p, mejor }) {
       )}
       {p.soloWeb && <div className={estilos.texto}>Precio de la web: no lo informa en los oficiales</div>}
       {p.totalSocio && <div className={estilos.texto}>Con Mi Carrefour, {pesos(p.totalSocio)}</div>}
-      {p.conMas && (
-        <div className={estilos.texto}>Llevando {p.conMas.minimo}, {pesos(p.conMas.precio)} cada uno</div>
-      )}
+      {[p.conMasComun, p.conMas].filter(Boolean).map(o => (
+        <div key={o.precio} className={o.banco ? estilos.oferta : estilos.texto}>
+          Llevando {o.minimo}{o.banco && " con Carrefour Banco"}, {pesos(o.precio)} cada uno
+        </div>
+      ))}
       {p.soloAhi && <div className={estilos.texto}>Solo figura en {describirSucursal(p.sucursal)}</div>}
       {p.conPromo && <ConPromo estimado={p.conPromo} />}
       {p.sinPorcentaje && (
