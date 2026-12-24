@@ -73,14 +73,30 @@ export function ofertaPorCantidad(precios, ahorroMinimo, cantidad = 1) {
   return mejor.precio <= menor * (1 - ahorroMinimo / 100) ? mejor : null;
 }
 
+// Lo que se vende por peso, de precio por kilo a precio por las piezas que se llevan.
+function porPiezas(precio, pieza) {
+  const llevar = oferta => oferta && { ...oferta, precio: oferta.precio * pieza };
+  return {
+    ...precio,
+    total: precio.total * pieza,
+    sinBanco: precio.sinBanco && precio.sinBanco * pieza,
+    totalSocio: precio.totalSocio && precio.totalSocio * pieza,
+    conMas: llevar(precio.conMas),
+    conMasComun: llevar(precio.conMasComun)
+  };
+}
+
 // Los mismos resultados, en el mismo orden, con lo que cuesta llevar varios: `cantidades`, { [ean]: cantidad }.
+// Por peso, la cantidad es de piezas: `pieza` son los kilos de cada una en la web.
 export function calcularCantidades(resultados, cantidades, { catalogo, web, opciones, plus, hoy }) {
   const consultar = preciosPorSupermercado({ catalogo, web, opciones, hoy });
   return resultados.map(r => {
     const cantidad = cantidades[r.producto.ean] || 1;
-    if (cantidad === 1) return r;
-    const { precios, agotados } = consultar(r.producto, cantidad);
-    return { ...r, precios: sumarPlus(precios, r.producto, plus, hoy, cantidad), agotados };
+    // ✅ lo que se vende por peso tiene un código de cada cadena: está en una sola
+    const pieza = (r.producto.porPeso && r.precios[0]?.pieza) || null;
+    const { precios, agotados } = cantidad === 1 ? r : consultar(r.producto, cantidad);
+    const finales = cantidad === 1 ? precios : sumarPlus(precios, r.producto, plus, hoy, cantidad);
+    return { ...r, pieza, agotados, precios: pieza ? finales.map(p => porPiezas(p, pieza)) : finales };
   });
 }
 

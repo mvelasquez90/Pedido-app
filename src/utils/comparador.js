@@ -208,7 +208,8 @@ function buscarOfrecidas(renglon, cantidad, sucursal, catalogo, hoy) {
     const precio = p && catalogo.precioEn(p, sucursal);
     if (!precio) return [];
 
-    const enWeb = catalogo.webDe?.(sucursal, o.ean, cantidad);
+    // ✅ el precio web de lo que se vende por peso, solo en Buscar
+    const enWeb = (!p.porPeso || renglon.conPeso) && catalogo.webDe?.(sucursal, o.ean, cantidad);
     // ✅ se compra por la web: si ahí no está, no sirve que lo tenga la sucursal
     // Lo que se vende por peso puede estar solo en el local: ahí vale el oficial.
     if (enWeb && !enWeb.disponible && !p.porPeso) return [];
@@ -605,7 +606,7 @@ export function preciosPorSupermercado({ catalogo: oficial, web = {}, opciones, 
     const agotados = [];
     enUso.forEach(({ cadena, sucursales }) => {
       const halladas = sucursales.flatMap(id =>
-        buscarOfrecidas({ opciones: [producto] }, cantidad, id, catalogo, hoy).map(o => ({ ...o, cadena, sucursal: id }))
+        buscarOfrecidas({ opciones: [producto], conPeso: true }, cantidad, id, catalogo, hoy).map(o => ({ ...o, cadena, sucursal: id }))
       ).sort((a, b) => a.total - b.total);
       if (halladas.length) {
         precios.push({

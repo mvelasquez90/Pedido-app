@@ -1,5 +1,5 @@
 import { turnoActual } from "../utils/fecha";
-import { claveWeb } from "../utils/web";
+import { claveWeb, codigoWeb } from "../utils/web";
 
 const MINUTOS_VIGENTES = 30;
 const guardados = new Map();
@@ -46,10 +46,10 @@ export async function pedirPreciosWeb(cadena, cp, items) {
   const parametros = new URLSearchParams({
     cadena,
     cp,
-    items: faltan.map(i => `${i.ean}:${i.cantidad}`).join(",")
+    items: faltan.map(i => `${codigoWeb(cadena, i.ean)}:${i.cantidad}`).join(",")
   });
   const respuesta = await fetch(`/api/precios-web?${parametros}`, { signal: AbortSignal.timeout(20000) });
   if (!respuesta.ok) throw new Error(`Sin precios web de ${cadena} (HTTP ${respuesta.status})`);
   const precios = await respuesta.json();
-  faltan.forEach(i => guardados.set(claveDe(i), { hora: Date.now(), dato: precios[i.ean] || { disponible: false } }));
+  faltan.forEach(i => guardados.set(claveDe(i), { hora: Date.now(), dato: precios[codigoWeb(cadena, i.ean)] || { disponible: false } }));
 }

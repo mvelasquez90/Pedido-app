@@ -19,14 +19,32 @@ export function claveWeb(cadena, ean, cantidad) {
   return `${cadena}|${ean}|${cantidad}`;
 }
 
+// Código de un producto en la web de una cadena; null si no se puede saber.
+// Lo que se vende por peso se guarda como `cadena-código`: Carrefour usa el mismo en su web, y
+// Jumbo informa uno interno que va adentro del código de barras: 0000000970129 -> 2597012000008.
+export function codigoWeb(cadena, ean) {
+  if (/^\d{8,14}$/.test(ean || "")) return ean;
+  const [, propia, codigo] = ean?.match(/^(\w+)-(\d{8,14})$/) || [];
+  if (propia !== cadena) return null;
+  if (cadena === "carrefour") return codigo;
+  const interno = Number(codigo);
+  if (cadena !== "jumbo" || interno < 100000 || interno > 999999) return null;
+
+  const base = `25${String(interno).slice(0, 5)}00000`;
+  const suma = [...base].reduce((t, n, i) => t + n * (i % 2 ? 3 : 1), 0);
+  return `${base}${(10 - suma % 10) % 10}`;
+}
+
 // Pedidos para una cadena: en cada uno va una sola opción de cada producto, como en un
 // carrito real. Si fueran juntas, se activarían ofertas por llevar varias.
 // `conPeso`, en un renglón: también lo que se vende por peso, si esa web usa el mismo código.
 export function armarPedidos(cadena, renglones, catalogo) {
   const sucursales = catalogo.sucursales.filter(s => s.cadena === cadena).map(s => s.id);
   const buscar = (ean, conPeso) => {
-    const producto = /^\d{8,14}$/.test(ean || "") && catalogo.porEan.get(ean);
-    return producto && (!producto.porPeso || (conPeso && cadena === "masonline")) ? producto : null;
+    const producto = codigoWeb(cadena, ean) && catalogo.porEan.get(ean);
+    // ✅ por peso, un código sin cadena es de MasOnline
+    const propio = producto?.porPeso && (cadena === "masonline" || ean.startsWith(`${cadena}-`));
+    return producto && (!producto.porPeso || (conPeso && propio)) ? producto : null;
   };
   const precioDe = (ean, conPeso) => {
     const producto = buscar(ean, conPeso);
@@ -58,7 +76,7 @@ export function armarPedidos(cadena, renglones, catalogo) {
 }
 
 // Productos de una compra que se pueden cargar en el carrito, con el enlace que los
-// agrega, y los que hay que buscar a mano. `piezas`: cuántas se cargan, si se vende por peso.
+// agrega, y los que hay que buscar a mano.
 export function armarCarrito(cadena, compras, web) {
   const cantidades = new Map();
   const faltan = [];
@@ -70,7 +88,7 @@ export function armarCarrito(cadena, compras, web) {
       return;
     }
     const previa = cantidades.get(dato.sku);
-    cantidades.set(dato.sku, { vendedor: dato.vendedor, cantidad: (previa?.cantidad || 0) + (c.piezas || c.cantidad) });
+    cantidades.set(dato.sku, { vendedor: dato.vendedor, cantidad: (previa?.cantidad || 0) + c.cantidad });
   });
 
   const productos = [...cantidades];
