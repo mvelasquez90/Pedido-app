@@ -60,7 +60,7 @@ function ConPromo({ base, estimado: { con, total, minimo, promos, sinBanco } }) 
     <>
       <div className={estilos.oferta}>
         {pesos(base)} − {alTope ? pesos(alTope) : `${menor}%`} {describirCon(con)}{alTope && " (llega al tope)"}
-        {Math.round(total) !== Math.round(minimo) && `. Según tu tarjeta o plan, hasta ${mayor}%: unos ${pesos(minimo)}`}
+        {Math.round(total) !== Math.round(minimo) && `. Según tu tarjeta o plan, hasta ${mayor}%: ${pesos(minimo)}`}
         {sinBanco && ", sin la oferta de Carrefour Banco"}
       </div>
       <details className={`${estilos.plegable} ${estilos.texto}`}>
@@ -130,7 +130,7 @@ function Precio({ precio: p, cantidad, kilos, etiqueta, conviene, elegido, elegi
         {/* ✅ tocar el que ya está elegido lo saca */}
         {!presencial && <input type="checkbox" checked={elegido} onChange={() => elegir(elegido ? null : p.cadena)} />}
         <span className={estilos.crece}>{SUPERMERCADOS[p.cadena]}{etiqueta && ` · ${etiqueta}`}</span>
-        <span>{p.conPromo && "unos "}{pesos(costo)}</span>
+        <span>{pesos(costo)}</span>
       </label>
       {p.conPromo && <ConPromo estimado={p.conPromo} base={p.conPromo.sinBanco ? p.sinBanco : p.total} />}
       {kilos && kilos !== 1 && <div className={estilos.texto}>{pesos(costo / kilos)} el kilo</div>}
@@ -160,7 +160,7 @@ function Precio({ precio: p, cantidad, kilos, etiqueta, conviene, elegido, elegi
       {p.masPromo && (
         <div className={estilos.oferta}>
           Llevando {p.masPromo.cantidad} y sumando el {p.masPromo.promos[0].porcentaje}% {describirCon(p.masPromo.con)}:
-          {" "}unos {pesos(p.masPromo.precio)} cada uno
+          {" "}{pesos(p.masPromo.precio)} cada uno
           {p.masPromo.promos[0].tope && ` (tope de ${pesos(p.masPromo.promos[0].tope)})`}
         </div>
       )}
@@ -258,14 +258,14 @@ function Resultado({
       )}
       {ambasConviene && precios.length > 1 && (
         <p className={`${estilos.linea} ${estilos.oferta}`} style={{ margin: 0 }}>
-          Si llevás {conAmbas.masPromo.cantidad} con tu promo, conviene {SUPERMERCADOS[conAmbas.cadena]}: unos{" "}
+          Si llevás {conAmbas.masPromo.cantidad} con tu promo, conviene {SUPERMERCADOS[conAmbas.cadena]}:{" "}
           {pesos(conAmbas.masPromo.precio)} cada uno, {pesos(conAmbas.masPromo.precio * conAmbas.masPromo.cantidad)} en total
           {conAmbas.masPromo.promos[0].compraMinima && `, comprando ${pesos(conAmbas.masPromo.promos[0].compraMinima)} o más`}
         </p>
       )}
       {otroDia && Math.round(otroDia.total) < Math.round(costo(conviene)) && (
         <div className={estilos.texto}>
-          <b>Si se mantiene el precio de hoy,</b> {otroDia.texto.startsWith("hoy") ? "hoy" : `el ${otroDia.texto}`} pagarías menos: unos {pesos(otroDia.total)}{" "}
+          <b>Si se mantiene el precio de hoy,</b> {otroDia.texto.startsWith("hoy") ? "hoy" : `el ${otroDia.texto}`} pagarías menos: {pesos(otroDia.total)}{" "}
           en {SUPERMERCADOS[otroDia.cadena]}, {describirCon(otroDia.con)}
           {otroDia.promos[0].compraMinima && `, comprando ${pesos(otroDia.promos[0].compraMinima)} o más`}
         </div>
