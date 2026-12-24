@@ -10,6 +10,7 @@ import { describirOpcion } from "../utils/marcas";
 import { SUPERMERCADOS } from "../utils/opciones";
 import Contador from "./Contador";
 import estilos from "./Detalle.module.css";
+import EstadoPrecios from "./EstadoPrecios";
 import Icono from "./Icono";
 import pantalla from "./Pantalla.module.css";
 import PromosBancarias from "./PromosBancarias";
@@ -556,6 +557,7 @@ export default function Comparador({
   return (
     <div className={estilos.pantalla}>
       <h1 className={pantalla.titulo}>Comparar precios</h1>
+      {catalogo && <EstadoPrecios catalogo={catalogo} />}
 
       <select
         value={guardada ? elegida : "actual"}

@@ -1,0 +1,34 @@
+// Desde esta hora se buscan los precios del día (scripts/precios/horario.js), en Argentina.
+const HORA_PREVISTA = "12:30";
+const HORAS_DE_ESPERA = 3;
+const ZONA = "America/Argentina/Buenos_Aires";
+
+const dia = momento => new Date(momento).toLocaleDateString("sv", { timeZone: ZONA });
+
+function cuando(generado, ahora) {
+  const fecha = dia(generado);
+  const hora = new Date(generado).toLocaleTimeString("es-AR", { timeZone: ZONA, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  if (fecha === dia(ahora)) return `hoy ${hora}`;
+  if (fecha === dia(ahora - 86400000)) return `ayer ${hora}`;
+  return `el ${diaYMes(fecha)} ${hora}`;
+}
+
+function diaYMes(fecha) {
+  const [, mes, numero] = fecha.split("-");
+  return `${numero}/${mes}`;
+}
+
+// `fecha`: de qué día son los precios. `generado`: cuándo se bajaron, si se sabe.
+// Hasta la hora prevista, los de ayer son los últimos que existen.
+export function estadoPrecios({ fecha, generado }, ahora = Date.now()) {
+  const previstaHoy = Date.parse(`${dia(ahora)}T${HORA_PREVISTA}:00-03:00`);
+  const prevista = ahora >= previstaHoy ? previstaHoy : previstaHoy - 86400000;
+
+  if (fecha >= dia(prevista)) {
+    return { nivel: "verde", texto: `Precios actualizados ${generado ? cuando(generado, ahora) : `el ${diaYMes(fecha)}`}` };
+  }
+  if (ahora - prevista <= HORAS_DE_ESPERA * 3600000) {
+    return { nivel: "amarillo", texto: `Actualización pendiente: precios del ${diaYMes(fecha)}` };
+  }
+  return { nivel: "rojo", texto: `Sin actualizar: precios del ${diaYMes(fecha)}` };
+}

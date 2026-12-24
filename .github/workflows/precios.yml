@@ -6,11 +6,15 @@ name: Precios
 
 on:
   schedule:
-    # El archivo oficial sale cerca de las 16:20 (UTC). Los otros dos son reintentos:
-    # si los precios del día ya están publicados, terminan sin bajar nada.
-    - cron: "37 17 * * *"
-    - cron: "37 20 * * *"
-    - cron: "37 0 * * *"
+    # El archivo oficial sale después de las 12 (15:00 UTC), pero GitHub arranca estas
+    # tareas entre 4 y 6 horas tarde. Por eso empiezan antes: el programa espera la hora y
+    # reintenta cada media hora. Si los precios del día ya están, terminan sin bajar nada.
+    - cron: "7 9 * * *"
+    - cron: "7 12 * * *"
+    - cron: "7 15 * * *"
+    - cron: "7 18 * * *"
+    - cron: "7 21 * * *"
+    - cron: "7 0 * * *"
   workflow_dispatch:
   # Para probar los cambios del programa antes de pasarlos a main.
   push:
@@ -25,7 +29,7 @@ concurrency:
 jobs:
   actualizar:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
 
@@ -34,7 +38,7 @@ jobs:
           node-version: 22
 
       - name: Probar el programa
-        run: node --test scripts/precios/sepa.test.js
+        run: node --test scripts/precios/sepa.test.js scripts/precios/horario.test.js
 
       - name: Traer los precios publicados
         run: |
@@ -45,7 +49,7 @@ jobs:
           fi
 
       - name: Bajar y controlar los precios nuevos
-        run: node scripts/precios/actualizar.js --anterior "$RUNNER_TEMP/anterior.json" --salida "$RUNNER_TEMP/publicar/comodoro.json"
+        run: node scripts/precios/actualizar.js --anterior "$RUNNER_TEMP/anterior.json" --salida "$RUNNER_TEMP/publicar/comodoro.json" --esperar 300
 
       - name: Publicar
         env:

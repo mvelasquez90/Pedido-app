@@ -7,6 +7,8 @@
 //   --anterior a.json   lo ya publicado: si no hay nada nuevo termina, y si faltan
 //                       precios da error
 //   --salida b.json     escribe solo la versión de la app, en ese archivo
+//   --esperar 300       hasta esa cantidad de minutos, espera los precios del día y
+//                       reintenta cada media hora
 //
 // No usa claves ni toca Firestore.
 import fs from "node:fs";
@@ -15,12 +17,17 @@ import path from "node:path";
 import process from "node:process";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { setTimeout as esperar } from "node:timers/promises";
+import { estaAlDia, proximaBusqueda, tocaBuscar } from "./horario.js";
 import { armarCatalogo, CADENAS, compactar, leerComercio, leerZip, revisarCambio } from "./sepa.js";
 
 const FICHA = "https://datos.produccion.gob.ar/api/3/action/package_show?id=sepa-precios";
 const LOCALIDAD = /comodoro rivadavia/i;
 const DIAS_MAXIMOS = 3;
 const MINIMO_PRODUCTOS = 1000;
+const INTENTOS_DESCARGA = 3;
+// Un archivo que bajó entero y vino mal se vuelve a bajar una vez; después se espera otro.
+const DESCARGAS_POR_ARCHIVO = 2;
 const SALIDA = path.join("precios", "comodoro.json");
 // Versión reducida que publica la app.
 const SALIDA_APP = path.join("public", "datos", "comodoro.json");
@@ -38,11 +45,28 @@ async function buscarUltimo() {
   return ultimo;
 }
 
+// Si se corta, vuelve a empezar.
 async function bajar(ultimo, destino) {
+  for (let intento = 1; ; intento++) {
+    try {
+      return await bajarUnaVez(ultimo, destino);
+    } catch (error) {
+      if (intento === INTENTOS_DESCARGA) throw error;
+      console.warn(`Se cortó la descarga (${error.message}). Se intenta de nuevo.`);
+      await esperar(60000);
+    }
+  }
+}
+
+async function bajarUnaVez(ultimo, destino) {
   console.log(`Bajando ${path.basename(ultimo.url)}. Pesa más de 300 MB y puede tardar varios minutos.`);
   const respuesta = await fetch(ultimo.url, { signal: AbortSignal.timeout(15 * 60000) });
   if (!respuesta.ok) throw new Error(`no se pudo bajar el archivo (HTTP ${respuesta.status})`);
   await pipeline(Readable.fromWeb(respuesta.body), fs.createWriteStream(destino));
+
+  const total = Number(respuesta.headers.get("content-length"));
+  const bajado = fs.statSync(destino).size;
+  if (total && bajado !== total) throw new Error(`llegaron ${bajado} de ${total} bytes`);
 }
 
 function procesar(archivo) {
@@ -92,25 +116,30 @@ function leerAnterior(archivo) {
   return archivo && fs.existsSync(archivo) ? JSON.parse(fs.readFileSync(archivo, "utf8")) : null;
 }
 
-async function main() {
-  const propio = parametro("--archivo");
-  const salida = parametro("--salida");
-  const anterior = leerAnterior(parametro("--anterior"));
+const descargas = new Map();
 
+// Devuelve true si escribió precios nuevos.
+async function actualizar({ propio, salida, anterior }) {
   const ultimo = propio ? null : await buscarUltimo();
   const fuente = ultimo?.last_modified || null;
   if (fuente && anterior?.fuente === fuente) {
-    console.log(`Ya están publicados los precios del ${anterior.fecha}`);
-    return;
+    console.log(`No hay precios nuevos: ya están publicados los del ${anterior.fecha}`);
+    return false;
+  }
+  if (descargas.get(fuente) >= DESCARGAS_POR_ARCHIVO) {
+    throw new Error("el archivo oficial sigue siendo el que vino incompleto");
   }
 
   const carpeta = propio ? null : fs.mkdtempSync(path.join(os.tmpdir(), "sepa-"));
   const archivo = propio || path.join(carpeta, "sepa.zip");
 
   try {
-    if (!propio) await bajar(ultimo, archivo);
+    if (!propio) {
+      await bajar(ultimo, archivo);
+      descargas.set(fuente, (descargas.get(fuente) || 0) + 1);
+    }
     const catalogo = procesar(archivo);
-    const reducido = { ...compactar(catalogo), fuente };
+    const reducido = { ...compactar(catalogo), generado: catalogo.generado, fuente };
     if (anterior) {
       const problema = revisarCambio(reducido, anterior);
       if (problema) throw new Error(problema);
@@ -127,12 +156,47 @@ async function main() {
     catalogo.avisos.forEach(a => console.warn(`AVISO: ${a}`));
     const mb = (fs.statSync(archivos[0][0]).size / 1e6).toFixed(1);
     console.log(`Listo: ${archivos[0][0]}, ${catalogo.productos.length} productos, ${mb} MB, precios del ${catalogo.fecha}`);
+    return true;
   } finally {
     if (!propio) {
       fs.rmSync(archivo, { force: true });
       fs.rmdirSync(carpeta);
     }
   }
+}
+
+async function main() {
+  const opciones = {
+    propio: parametro("--archivo"),
+    salida: parametro("--salida"),
+    anterior: leerAnterior(parametro("--anterior"))
+  };
+  const minutos = Number(parametro("--esperar") || 0);
+  if (!minutos) return actualizar(opciones);
+
+  const limite = Date.now() + minutos * 60000;
+  const publicada = opciones.anterior?.fecha;
+  let fallo = null;
+
+  while (!estaAlDia(publicada, Date.now())) {
+    if (tocaBuscar(publicada, Date.now())) {
+      try {
+        fallo = null;
+        if (await actualizar(opciones)) return;
+      } catch (error) {
+        fallo = error;
+        console.warn(`No se pudo: ${error.message}`);
+      }
+    }
+
+    const proxima = proximaBusqueda(Date.now());
+    if (proxima > limite) break;
+    console.log(`Próximo intento: ${new Date(proxima).toLocaleTimeString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hourCycle: "h23" })}`);
+    await esperar(proxima - Date.now());
+  }
+
+  if (fallo) throw fallo;
+  console.log(`Quedan publicados los precios del ${publicada}`);
 }
 
 main().catch(error => {

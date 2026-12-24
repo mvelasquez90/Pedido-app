@@ -52,6 +52,7 @@ body {
   --suave: #e4f3ea;
   --sobre-verde: #ffffff;
   --rojo: #b8321f;
+  --amarillo: #8a5a00;
   color-scheme: light;
 }
 
@@ -65,6 +66,7 @@ body {
   --suave: #1a3325;
   --sobre-verde: #08150d;
   --rojo: #ff9a87;
+  --amarillo: #f2c14e;
   color-scheme: dark;
 }
 

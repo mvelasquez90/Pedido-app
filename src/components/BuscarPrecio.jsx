@@ -10,6 +10,7 @@ import { describirOpcion } from "../utils/marcas";
 import { SUPERMERCADOS } from "../utils/opciones";
 import { armarPedidos, CON_WEB } from "../utils/web";
 import estilos from "./Detalle.module.css";
+import EstadoPrecios from "./EstadoPrecios";
 import pantalla from "./Pantalla.module.css";
 import SearchBar from "./SearchBar";
 
@@ -157,6 +158,7 @@ export default function BuscarPrecio({ opciones, texto, setTexto }) {
   return (
     <div className={estilos.pantalla}>
       <h1 className={pantalla.titulo}>¿Dónde está más barato?</h1>
+      {catalogo && <EstadoPrecios catalogo={catalogo} />}
       {catalogo && opciones ? (
         <Buscador catalogo={catalogo} opciones={opciones} texto={texto} setTexto={setTexto} />
       ) : (

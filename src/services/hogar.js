@@ -1,5 +1,6 @@
 import { doc, getDoc, onSnapshot, setDoc } from "firebase/firestore";
 import { db } from "./firebase";
+import { estadoPrecios } from "../utils/actualizacion";
 import { diasDesde } from "../utils/fecha";
 import { SUPERMERCADOS } from "../utils/opciones";
 import { normalizarNombre } from "../utils/similares";
@@ -63,11 +64,21 @@ export function guardarOpciones(opciones) {
 }
 
 let catalogo;
+let ultimo = null;
+let pedidoEn = 0;
+const ESPERA_REPEDIR = 30 * 60000;
 
 // Precios oficiales de la ciudad, en el formato de `compactar()` (scripts/precios).
 // Pesa cerca de 1 MB: se pide recién al buscar una marca o comparar.
 export function cargarCatalogo() {
-  catalogo ??= descargarCatalogo().catch(error => {
+  // ✅ con la app abierta y precios pendientes, se fija cada media hora si llegaron
+  const pendiente = ultimo && estadoPrecios(ultimo).nivel !== "verde";
+  if (pendiente && Date.now() - pedidoEn > ESPERA_REPEDIR) catalogo = undefined;
+  if (catalogo) return catalogo;
+
+  pedidoEn = Date.now();
+  catalogo = descargarCatalogo().then(nuevo => (ultimo = nuevo)).catch(error => {
+    if (ultimo) return ultimo;
     catalogo = undefined;
     throw error;
   });
@@ -102,7 +113,7 @@ async function descargarPrecios() {
 }
 
 async function descargarCatalogo() {
-  const { fecha, avisos: informados, sucursales, leyendas, productos } = await descargarPrecios();
+  const { fecha, generado = null, avisos: informados, sucursales, leyendas, productos } = await descargarPrecios();
   const dias = diasDesde(fecha);
   const avisos = dias > DIAS_VIEJOS
     ? [`Los precios son de hace ${dias} días: puede haber cambios y ofertas vencidas.`, ...informados]
@@ -127,6 +138,7 @@ async function descargarCatalogo() {
 
   return {
     fecha,
+    generado,
     avisos,
     sucursales,
     productos: lista,
