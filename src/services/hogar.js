@@ -122,7 +122,7 @@ async function descargarPrecios() {
 
 let nombresWeb;
 
-// { [código]: nombre completo }: los oficiales suelen venir abreviados. Sin ellos, sigue con esos.
+// { [código]: nombre completo, o [nombre, otras palabras] }: los oficiales suelen venir abreviados. Sin ellos, sigue con esos.
 export function cargarNombresWeb() {
   nombresWeb ||= pedirPrecios("/datos/nombres-web.json", 15000).catch(error => {
     console.error(error);

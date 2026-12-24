@@ -10,11 +10,13 @@ export function sePuedeBuscar(texto) {
 }
 
 // Suma el nombre de la web al oficial, que suele venir abreviado: "CHECK LOMO ACEI 170G".
+// `nombres`: { [ean]: nombre } o { [ean]: [nombre, palabras que solo usan otras webs] }.
 // Es solo para el buscador: marcas, tipos y reparto usan siempre el oficial.
 export function sumarNombresWeb(catalogo, nombres) {
   const productos = catalogo.productos.map(p => {
-    const nombreWeb = Object.hasOwn(nombres, p.ean) && nombres[p.ean];
-    return nombreWeb ? { ...p, nombreWeb, texto: `${p.texto} ${normalizarNombre(nombreWeb)}` } : p;
+    if (!Object.hasOwn(nombres, p.ean)) return p;
+    const [nombreWeb, palabras = ""] = [nombres[p.ean]].flat();
+    return { ...p, nombreWeb, texto: `${p.texto} ${normalizarNombre(`${nombreWeb} ${palabras}`)}` };
   });
   return { ...catalogo, productos, porEan: new Map(productos.map(p => [p.ean, p])) };
 }
