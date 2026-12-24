@@ -3,14 +3,15 @@ import usePlus from "../hooks/usePlus";
 import usePromos from "../hooks/usePromos";
 import { cargarCatalogo, cargarNombresWeb } from "../services/hogar";
 import { leerPreciosWeb, pedirPreciosWeb } from "../services/web";
-import { CON_PROMOS, estimarConPromo, estimarPorCantidad, localesCoope, LUGARES, promosPara, puedeUsarPromos, quedaExcluido } from "../utils/bancos";
-import { buscarPrecios, ofertaPorCantidad, ordenarPorPrecio, sePuedeBuscar, sumarNombresWeb } from "../utils/buscador";
+import { CON_PROMOS, estimarPorCantidad, estimarPrecio, localesCoope, LUGARES, promosPara, puedeUsarPromos, quedaExcluido } from "../utils/bancos";
+import { buscarPrecios, calcularCantidades, ofertaPorCantidad, ordenarPorPrecio, sePuedeBuscar, sumarNombresWeb } from "../utils/buscador";
 import { proximosDias } from "../utils/fecha";
 import { describirSucursal, fechaCorta, pesos, porMedida } from "../utils/formato";
 import { describirOpcion } from "../utils/marcas";
 import { MINIMO_WEB, SUPERMERCADOS } from "../utils/opciones";
 import { catalogoConOfertas, usaPlus, usaSucursalPlus } from "../utils/plus";
-import { armarPedidos, CON_WEB } from "../utils/web";
+import { armarCarrito, armarPedidos, CON_CARRITO, CON_WEB, enlaceBusqueda } from "../utils/web";
+import Contador from "./Contador";
 import estilos from "./Detalle.module.css";
 import EstadoPlus from "./EstadoPlus";
 import EstadoPrecios from "./EstadoPrecios";
@@ -19,6 +20,7 @@ import SearchBar from "./SearchBar";
 
 const POR_PAGINA = 8;
 const SIN_WEB = {};
+const MAXIMO = 99;
 
 // "$20.000 en La Anónima y Carrefour; $10.000 en Jumbo"
 function describirMinimos(supermercados) {
@@ -46,15 +48,17 @@ function describirCondiciones({ sinTope, tope, compraMinima, lugar }) {
   ].filter(Boolean).join(" · ");
 }
 
-function ConPromo({ estimado: { con, total, minimo, promos } }) {
+function ConPromo({ estimado: { con, total, minimo, promos, sinBanco } }) {
   const [menor, mayor] = [promos[0].porcentaje, promos.at(-1).porcentaje];
+  const alTope = promos[0].llegaAlTope && promos[0].tope;
   return (
     <>
       <div className={estilos.oferta}>
         {describirCon(con).replace(/^./, letra => letra.toUpperCase())}:{" "}
         {Math.round(total) === Math.round(minimo)
-          ? `unos ${pesos(total)} (${menor}% menos)`
-          : `entre ${pesos(minimo)} y ${pesos(total)} (${menor}% a ${mayor}% menos, según tu tarjeta o plan)`}
+          ? `unos ${pesos(total)} (${alTope ? `${pesos(alTope)} menos: llega al tope` : `${menor}% menos`})`
+          : `entre ${pesos(minimo)} y ${pesos(total)} (${menor}% a ${mayor}% menos, según tu tarjeta o plan${alTope ? "; llega al tope" : ""})`}
+        {sinBanco && ", sin la oferta de Carrefour Banco"}
       </div>
       <details className={`${estilos.plegable} ${estilos.texto}`}>
         <summary>{promos.length === 1 ? describirCondiciones(promos[0]) : "Ver condiciones"}</summary>
@@ -90,21 +94,29 @@ function Plus({ plus: { precio, minimo, verificado, fecha, descuento }, sinPlus 
 }
 
 // `etiqueta`: "el más barato", si lo es. `conviene`: cuándo, si es el recomendado para el día elegido.
-function Precio({ precio: p, etiqueta, conviene }) {
+function Precio({ precio: p, cantidad, etiqueta, conviene, elegido, elegir }) {
   const minima = p.conPromo?.promos[0].compraMinima;
   return (
     <div className={conviene ? `${estilos.linea} ${estilos.conviene}` : estilos.linea}>
       {conviene && (
         <div className={estilos.oferta}>
-          ✓ Te conviene {conviene}, llevando {p.porKilo ? "1 kilo" : "1"}
-          {p.conPromo && `: unos ${pesos(p.conPromo.total)}`}
+          ✓ Te conviene {conviene}, llevando {p.porKilo ? `${cantidad} ${cantidad > 1 ? "kilos" : "kilo"}` : cantidad}
+          {p.conPromo && `: unos ${pesos(p.conPromo.total)}${cantidad > 1 ? " en total" : ""}`}
           {minima && `, comprando ${pesos(minima)} o más`}
         </div>
       )}
-      <div className={estilos.extremos} style={{ fontSize: 16, fontWeight: conviene ? 700 : undefined }}>
-        <span>{SUPERMERCADOS[p.cadena]}{etiqueta && ` · ${etiqueta}`}</span>
+      <label className={estilos.elegir} style={{ fontWeight: conviene ? 700 : undefined }}>
+        {/* ✅ tocar el que ya está elegido lo saca */}
+        <input type="checkbox" checked={elegido} onChange={() => elegir(elegido ? null : p.cadena)} />
+        <span className={estilos.crece}>{SUPERMERCADOS[p.cadena]}{etiqueta && ` · ${etiqueta}`}</span>
         <span>{pesos(p.total)}</span>
-      </div>
+      </label>
+      {cantidad > 1 && (
+        <div className={estilos.texto}>
+          {pesos((p.conPromo?.total ?? p.total) / cantidad)} {p.porKilo ? "el kilo" : "cada uno"}{p.conPromo && " con tu promo"}
+        </div>
+      )}
+      {p.deBanco && <div className={estilos.oferta}>Precio con Carrefour Banco. Sin él, {pesos(p.sinBanco)}</div>}
       {p.plus && <Plus plus={p.plus} sinPlus={p.sinPlus} />}
       {p.promo && (
         <div className={estilos.texto}>
@@ -115,7 +127,7 @@ function Precio({ precio: p, etiqueta, conviene }) {
       )}
       {p.pieza && (
         <div className={estilos.texto}>
-          Pieza de {p.pieza.toLocaleString("es-AR")} kg: {pesos(p.total * p.pieza)}
+          Pieza de {p.pieza.toLocaleString("es-AR")} kg: {pesos(p.total / cantidad * p.pieza)}
         </div>
       )}
       {p.soloWeb && <div className={estilos.texto}>Precio de la web: no lo informa en los oficiales</div>}
@@ -153,10 +165,13 @@ function Precio({ precio: p, etiqueta, conviene }) {
 }
 
 // `promosDe(cadena, fecha)`: las que se pueden usar ese día.
-function Resultado({ resultado: { producto, precios: normales, agotados }, dias, fecha, promosDe, ahorroMinimo }) {
+function Resultado({
+  resultado: { producto, precios: normales, agotados }, cantidad, cambiarCantidad, buscando,
+  elegido, elegir, dias, fecha, promosDe, ahorroMinimo
+}) {
   const menor = normales[0];
-  const llevando = ofertaPorCantidad(normales, ahorroMinimo);
-  const estimar = (p, dia) => estimarConPromo(promosDe(p.cadena, dia), { total: p.total, enOferta: Boolean(p.promo), producto });
+  const llevando = ofertaPorCantidad(normales, ahorroMinimo, cantidad);
+  const estimar = (p, dia) => estimarPrecio(promosDe(p.cadena, dia), p, producto);
   const precios = normales.map(p => ({
     ...p,
     porKilo: producto.porPeso,
@@ -173,23 +188,32 @@ function Resultado({ resultado: { producto, precios: normales, agotados }, dias,
   const cuando = fecha === dias[0].fecha ? "hoy" : `el ${dias.find(d => d.fecha === fecha).texto}`;
   // ✅ la oferta por cantidad y la promo juntas pueden cambiar dónde conviene
   const conAmbas = precios.filter(p => p.masPromo).sort((a, b) => a.masPromo.precio - b.masPromo.precio)[0];
-  const ambasConviene = conAmbas && conAmbas.masPromo.precio <= costo(conviene) * (1 - ahorroMinimo / 100);
+  const ambasConviene = conAmbas && conAmbas.masPromo.precio <= costo(conviene) / cantidad * (1 - ahorroMinimo / 100);
   const otroDia = precios.flatMap(p => dias.flatMap(d => {
     const estimado = d.fecha !== fecha && estimar(p, d.fecha);
     return estimado ? [{ ...estimado, cadena: p.cadena, texto: d.texto }] : [];
   })).reduce((a, b) => (!a || Math.round(b.total) < Math.round(a.total) ? b : a), null);
+  const nombre = describirOpcion({ ...producto, nombre: producto.nombreWeb || producto.nombre });
   return (
     <div className={estilos.tarjeta}>
-      <h3>{describirOpcion({ ...producto, nombre: producto.nombreWeb || producto.nombre })}</h3>
+      <h3>{nombre}</h3>
       <div className={estilos.texto} style={{ marginBottom: 8 }}>
         {producto.porPeso
-          ? "Se vende por peso: precio de 1 kilo"
+          ? (cantidad > 1 ? "Se vende por peso" : "Se vende por peso: precio de 1 kilo")
           : menor?.precioPorMedida && `Desde ${porMedida(menor.precioPorMedida)}`}
       </div>
+      <div className={estilos.renglon}>
+        <span className={estilos.crece}>{producto.porPeso ? "Kilos que llevo" : "Cuántos llevo"}</span>
+        <Contador cantidad={cantidad} minimo={1} maximo={MAXIMO} nombre={nombre} cambiar={cambiarCantidad} />
+      </div>
+      {buscando && cantidad > 1 && <div className={estilos.texto}>Buscando el precio web por {cantidad}...</div>}
       {precios.map(p => (
         <Precio
           key={p.cadena}
           precio={p}
+          cantidad={cantidad}
+          elegido={elegido === p.cadena}
+          elegir={elegir}
           etiqueta={precios.length > 1 && Math.round(p.total) === Math.round(menor.total)
             && (convienePromo ? "el más barato sin promo" : "el más barato")}
           conviene={precios.length > 1 && Math.round(costo(p)) === Math.round(costo(conviene)) && cuando}
@@ -220,8 +244,39 @@ function Resultado({ resultado: { producto, precios: normales, agotados }, dias,
       )}
       {agotados.length > 0 && (
         <div className={estilos.texto}>
-          No lo encontramos disponible en la web de {new Intl.ListFormat("es").format(agotados.map(c => SUPERMERCADOS[c]))}
+          No {cantidad > 1 ? `encontramos ${cantidad} disponibles` : "lo encontramos disponible"} en la web de {new Intl.ListFormat("es").format(agotados.map(c => SUPERMERCADOS[c]))}
         </div>
+      )}
+    </div>
+  );
+}
+
+// Para el supermercado elegido: agrega al carrito de su web, o abre ahí la búsqueda si no lo permite.
+function BarraCarrito({ producto, precio, cantidad, web, catalogo, buscando }) {
+  const { cadena, pieza } = precio;
+  // ✅ lo que se vende por peso va por piezas enteras
+  const piezas = pieza ? Math.max(1, Math.round(cantidad / pieza)) : null;
+  const enlace = CON_CARRITO[cadena]
+    ? !buscando && armarCarrito(cadena, [{ opcion: producto, cantidad, piezas }], web).enlace
+    : enlaceBusqueda(cadena, producto, catalogo.porEan.get(producto.ean)?.marca);
+  const nombre = SUPERMERCADOS[cadena];
+  const cuanto = pieza
+    ? `${piezas} ${piezas > 1 ? "piezas" : "pieza"} de ${pieza.toLocaleString("es-AR")} kg`
+    : `${cantidad}${producto.porPeso ? " kg" : ""}`;
+
+  return (
+    <div className={`${estilos.flotante} ${estilos.barraCarrito}`} role="status">
+      <div className={estilos.texto}>
+        {enlace
+          ? `${CON_CARRITO[cadena] ? "" : `${nombre} no permite cargar el carrito desde acá: se abre el producto y agregás ${cuanto}. `}Iniciá sesión en su web y revisá tu sucursal.`
+          : buscando ? "Buscando el precio web..."
+            : `No está disponible en la web de ${nombre}: no se puede agregar desde acá.`}
+      </div>
+      {enlace && (
+        // ✅ siempre la misma pestaña, para no abrir una por producto
+        <a href={enlace} target={`super-${cadena}`} referrerPolicy="no-referrer" className={estilos.principal}>
+          {CON_CARRITO[cadena] ? `Agregar al carrito de ${nombre} · ${cuanto}` : `Abrir en ${nombre} · ${cuanto}`}
+        </a>
       )}
     </div>
   );
@@ -259,6 +314,8 @@ export default function BuscarPrecio({ opciones, texto, setTexto }) {
 
 function Buscador({ catalogo: oficial, opciones, texto, setTexto }) {
   const [visibles, setVisibles] = useState(POR_PAGINA);
+  const [cantidades, setCantidades] = useState({});
+  const [elegido, setElegido] = useState(null);
   const [consulta, setConsulta] = useState({ web: SIN_WEB, listo: "", fallaron: [] });
 
   // ✅ cuáles se muestran lo deciden el precio oficial y PLUS: si no, cambiarían al llegar los de la web
@@ -275,7 +332,10 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto }) {
 
   const cp = opciones.codigoPostal;
   const cadenasWeb = CON_WEB.filter(c => opciones.supermercados[c]?.uso !== "no").join();
-  const pedido = mostrados.map(r => r.producto.ean).join();
+  // ✅ siempre también el de una unidad: decide el orden, que no cambia al tocar la cantidad
+  const pedido = mostrados.flatMap(({ producto: { ean } }) => (
+    cantidades[ean] > 1 ? [`${ean}:1`, `${ean}:${cantidades[ean]}`] : [`${ean}:1`]
+  )).join();
   useEffect(() => {
     if (!pedido || !cadenasWeb) return;
     let vigente = true;
@@ -283,9 +343,13 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto }) {
     // ✅ espera a que se termine de escribir
     const espera = setTimeout(async () => {
       const cadenas = cadenasWeb.split(",");
-      const renglon = { clave: "busqueda", cantidad: 1, conPeso: true, opciones: pedido.split(",").map(ean => ({ ean })) };
+      // ✅ cada uno en un pedido aparte: juntos, se podrían activar ofertas por llevar varios
+      const renglones = pedido.split(",").map(p => {
+        const [ean, cantidad] = p.split(":");
+        return { clave: "busqueda", cantidad: Number(cantidad), conPeso: true, opciones: [{ ean }] };
+      });
       const resultados = await Promise.allSettled(cadenas.map(c =>
-        Promise.all(armarPedidos(c, [renglon], catalogo).map(items => pedirPreciosWeb(c, cp, items)))
+        Promise.all(armarPedidos(c, renglones, catalogo).map(items => pedirPreciosWeb(c, cp, items)))
       ));
       resultados.filter(r => r.reason).forEach(r => console.error(r.reason));
       if (!vigente) return;
@@ -305,8 +369,12 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto }) {
   const resultados = useMemo(() => {
     const conWeb = new Map(buscarPrecios(texto, { catalogo, web: consulta.web, opciones, plus, hoy })
       .map(r => [r.producto.ean, r]));
-    return ordenarPorPrecio(mostrados.map(r => conWeb.get(r.producto.ean) || r));
-  }, [texto, mostrados, catalogo, consulta.web, opciones, plus, hoy]);
+    return calcularCantidades(
+      ordenarPorPrecio(mostrados.map(r => conWeb.get(r.producto.ean) || r)),
+      cantidades,
+      { catalogo, web: consulta.web, opciones, plus, hoy }
+    );
+  }, [texto, mostrados, cantidades, catalogo, consulta.web, opciones, plus, hoy]);
 
   const [dias] = useState(proximosDias);
   const [fecha, setFecha] = useState(dias[0].fecha);
@@ -321,10 +389,12 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto }) {
 
   const minimos = describirMinimos(opciones.supermercados);
   const listo = !cadenasWeb || consulta.listo === pedido;
+  const marcado = elegido && resultados.find(r => r.producto.ean === elegido.ean);
+  const precioMarcado = marcado?.precios.find(p => p.cadena === elegido.cadena);
 
   return (
     <div>
-      <SearchBar value={texto} onChange={t => { setTexto(t); setVisibles(POR_PAGINA); }} />
+      <SearchBar value={texto} onChange={t => { setTexto(t); setVisibles(POR_PAGINA); setElegido(null); }} />
 
       {!sePuedeBuscar(texto) ? (
         <p className={`${estilos.texto} ${estilos.separado}`}>Escribí el producto y, si querés, la marca. Por ejemplo: papas noisette mc cain.</p>
@@ -371,7 +441,19 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto }) {
             </p>
           )}
           {resultados.map(r => (
-            <Resultado key={r.producto.ean} resultado={r} dias={dias} fecha={fecha} promosDe={promosDe} ahorroMinimo={opciones.ahorroMinimo} />
+            <Resultado
+              key={r.producto.ean}
+              resultado={r}
+              cantidad={cantidades[r.producto.ean] || 1}
+              cambiarCantidad={n => setCantidades(c => ({ ...c, [r.producto.ean]: n }))}
+              buscando={!listo}
+              elegido={elegido?.ean === r.producto.ean ? elegido.cadena : null}
+              elegir={cadena => setElegido(cadena && { ean: r.producto.ean, cadena })}
+              dias={dias}
+              fecha={fecha}
+              promosDe={promosDe}
+              ahorroMinimo={opciones.ahorroMinimo}
+            />
           ))}
           {encontrados.length > visibles && (
             <button
@@ -380,6 +462,20 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto }) {
             >
               Ver más ({encontrados.length - visibles})
             </button>
+          )}
+          {precioMarcado && (
+            <>
+              {/* ✅ lugar para que la barra no tape el último producto */}
+              <div style={{ height: 130 }} />
+              <BarraCarrito
+                producto={marcado.producto}
+                precio={precioMarcado}
+                cantidad={cantidades[elegido.ean] || 1}
+                web={consulta.web}
+                catalogo={catalogo}
+                buscando={!listo}
+              />
+            </>
           )}
         </>
       )}

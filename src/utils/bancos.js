@@ -213,6 +213,7 @@ export function estimarConPromo(propias, { total, enOferta, producto }) {
       sinTope,
       tope,
       compraMinima: leerCompraMinima(texto),
+      llegaAlTope: Boolean(tope) && total * p.porcentaje / 100 >= tope,
       total: total - Math.min(total * p.porcentaje / 100, tope || Infinity)
     });
   });
@@ -226,6 +227,16 @@ export function estimarConPromo(propias, { total, enOferta, producto }) {
   }).sort((a, b) =>
     Boolean(a.promos[0].compraMinima) - Boolean(b.promos[0].compraMinima) || a.total - b.total || a.minimo - b.minimo
   )[0] || null;
+}
+
+// Lo mismo, para un precio de `preciosPorSupermercado()`. Si es el de Carrefour Banco, solo se le
+// suman sus promociones; con otro banco se parte del precio común, y se elige lo que salga menos.
+export function estimarPrecio(propias, { total, promo, deBanco, sinBanco }, producto) {
+  const datos = { enOferta: Boolean(promo), producto };
+  if (!deBanco) return estimarConPromo(propias, { ...datos, total });
+  const propia = estimarConPromo(propias.filter(sirveConCarrefour), { ...datos, total });
+  const otra = estimarConPromo(propias.filter(p => !sirveConCarrefour(p)), { ...datos, total: sinBanco });
+  return otra && otra.total < (propia?.total ?? total) ? { ...otra, sinBanco: true } : propia;
 }
 
 // Lo mismo, sobre una oferta por llevar varias: { con, cantidad, precio (de cada una), promos }.

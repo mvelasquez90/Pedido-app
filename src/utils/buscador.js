@@ -59,18 +59,29 @@ export function ordenarPorPrecio(resultados) {
 }
 
 // La mejor oferta por llevar más unidades, si cada una sale bastante menos que el mejor
-// precio de una sola.
-export function ofertaPorCantidad(precios, ahorroMinimo) {
+// precio que se consigue con `cantidad`.
+export function ofertaPorCantidad(precios, ahorroMinimo, cantidad = 1) {
   const ofertas = precios.flatMap(p => [
     p.conMas && { cadena: p.cadena, cantidad: p.conMas.minimo, precio: p.conMas.precio, programa: programaDe(p.conMas) },
-    p.plus?.verificado && p.plus.minimo > 1
+    p.plus?.verificado && p.plus.minimo > cantidad
       && { cadena: p.cadena, cantidad: p.plus.minimo, precio: p.plus.precio, programa: "PLUS" }
   ].filter(Boolean));
   if (!ofertas.length) return null;
 
   const mejor = ofertas.reduce((a, b) => (b.precio < a.precio ? b : a));
-  const menor = Math.min(...precios.map(p => p.total));
+  const menor = Math.min(...precios.map(p => p.total)) / cantidad;
   return mejor.precio <= menor * (1 - ahorroMinimo / 100) ? mejor : null;
+}
+
+// Los mismos resultados, en el mismo orden, con lo que cuesta llevar varios: `cantidades`, { [ean]: cantidad }.
+export function calcularCantidades(resultados, cantidades, { catalogo, web, opciones, plus, hoy }) {
+  const consultar = preciosPorSupermercado({ catalogo, web, opciones, hoy });
+  return resultados.map(r => {
+    const cantidad = cantidades[r.producto.ean] || 1;
+    if (cantidad === 1) return r;
+    const { precios, agotados } = consultar(r.producto, cantidad);
+    return { ...r, precios: sumarPlus(precios, r.producto, plus, hoy, cantidad), agotados };
+  });
 }
 
 // Lo encontrado, con su precio en cada supermercado que se usa.

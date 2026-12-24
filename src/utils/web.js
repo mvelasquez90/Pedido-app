@@ -58,7 +58,7 @@ export function armarPedidos(cadena, renglones, catalogo) {
 }
 
 // Productos de una compra que se pueden cargar en el carrito, con el enlace que los
-// agrega, y los que hay que buscar a mano.
+// agrega, y los que hay que buscar a mano. `piezas`: cuántas se cargan, si se vende por peso.
 export function armarCarrito(cadena, compras, web) {
   const cantidades = new Map();
   const faltan = [];
@@ -70,7 +70,7 @@ export function armarCarrito(cadena, compras, web) {
       return;
     }
     const previa = cantidades.get(dato.sku);
-    cantidades.set(dato.sku, { vendedor: dato.vendedor, cantidad: (previa?.cantidad || 0) + c.cantidad });
+    cantidades.set(dato.sku, { vendedor: dato.vendedor, cantidad: (previa?.cantidad || 0) + (c.piezas || c.cantidad) });
   });
 
   const productos = [...cantidades];
@@ -96,6 +96,12 @@ export const CON_BUSCADOR = {
   jumbo: texto => `https://www.jumbo.com.ar/${texto}?_q=${texto}&map=ft`
 };
 
+// Lo mismo, para un producto suelto: también la Coope, donde se compra poco por la web.
+const CON_BUSCADOR_SUELTO = {
+  ...CON_BUSCADOR,
+  cooperativa: texto => `https://www.lacoopeencasa.coop/listado/busqueda-avanzada/${texto}`
+};
+
 // Pocas palabras y la marca: "ACEITE DE GIRASOL, COCINERO, 1500 cm3" -> "aceite girasol cocinero".
 // Los nombres oficiales tienen abreviaturas ("liq.", "c/palo") que un buscador no entiende.
 export function textoBusqueda({ ean, nombre }, marca = "") {
@@ -113,5 +119,5 @@ export function textoBusqueda({ ean, nombre }, marca = "") {
 }
 
 export function enlaceBusqueda(cadena, opcion, marca) {
-  return CON_BUSCADOR[cadena](encodeURIComponent(textoBusqueda(opcion, marca)));
+  return CON_BUSCADOR_SUELTO[cadena](encodeURIComponent(textoBusqueda(opcion, marca)));
 }

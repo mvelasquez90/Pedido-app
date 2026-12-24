@@ -236,6 +236,37 @@ a.principal {
   transform: translateX(-50%);
 }
 
+/* Barra con el botón flotante: tapa lo que queda detrás */
+.barraCarrito {
+  box-sizing: border-box;
+  padding: 10px;
+  border: 1px solid var(--linea);
+  border-radius: 18px;
+  background: var(--fondo);
+}
+
+.barraCarrito .principal {
+  box-sizing: border-box;
+  margin-top: 8px;
+}
+
+.elegir {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.elegir input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--verde);
+}
+
 /* Campos */
 .campo {
   box-sizing: border-box;

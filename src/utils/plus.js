@@ -40,9 +40,9 @@ export function catalogoConOfertas(catalogo, plus) {
   };
 }
 
-// Suma el precio PLUS al de La Anónima. Solo cuenta para elegir el más barato si se capturó
-// hoy y vale llevando uno; si no, queda como dato. El precio oficial se conserva en `sinPlus`.
-export function sumarPlus(precios, producto, plus, hoy) {
+// Suma el precio PLUS al de La Anónima, por `cantidad` unidades. Solo cuenta para elegir el más
+// barato si se capturó hoy y vale llevando esa cantidad; si no, queda como dato. El precio oficial se conserva en `sinPlus`.
+export function sumarPlus(precios, producto, plus, hoy, cantidad = 1) {
   const dato = plus?.productos.get(producto.ean);
   const dias = plus ? Math.round((Date.parse(hoy) - Date.parse(plus.fecha)) / 86400000) : 0;
   // ✅ lo que se vende por peso tiene el precio de 1 kilo: no se puede comparar así
@@ -52,18 +52,21 @@ export function sumarPlus(precios, producto, plus, hoy) {
   const verificado = dias === 0;
   const oficial = precios.find(p => p.cadena === "anonima");
   // ✅ la web lo tiene hoy, aunque el archivo oficial no lo informe
-  const actual = oficial || (verificado && { cadena: "anonima", sucursal: SUCURSAL_PLUS, medida: medidaComparable(producto), total: base });
+  const actual = oficial || (verificado && { cadena: "anonima", sucursal: SUCURSAL_PLUS, medida: medidaComparable(producto), total: base * cantidad });
   if (!actual) return precios;
   // ✅ otra sucursal puede tener una oferta mejor que el PLUS de esta
-  if (precio >= actual.total) return precios;
+  if (precio * cantidad >= actual.total) return precios;
 
   const datosPlus = { precio, minimo, verificado, fecha: plus.fecha, descuento: Math.round((1 - precio / base) * 100) };
-  const cuenta = verificado && minimo === 1;
-  const total = cuenta ? precio : actual.total;
+  // ✅ con "llevando 2" y 3 unidades, la que no completa el par va sin PLUS
+  const sinPar = cantidad % minimo;
+  const conPlus = (cantidad - sinPar) * precio + sinPar * base;
+  const cuenta = verificado && minimo <= cantidad && conPlus < actual.total;
+  const total = cuenta ? conPlus : actual.total;
   const nuevo = {
     ...actual,
     total,
-    precioPorMedida: precioPorMedida({ ...actual, total }, 1),
+    precioPorMedida: precioPorMedida({ ...actual, total }, cantidad),
     plus: datosPlus,
     ...(cuenta && { sinPlus: actual.total, promo: null, conMas: null, varia: false, soloAhi: false, sucursal: SUCURSAL_PLUS })
   };

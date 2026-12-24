@@ -594,23 +594,23 @@ function buscarEnUso(opciones, catalogo) {
     .filter(c => c.sucursales.length);
 }
 
-// Para buscar un producto suelto: devuelve una función que da el precio de una unidad en
-// cada supermercado, del más barato al más caro, y dónde no está disponible.
+// Para buscar un producto suelto: devuelve una función que da lo que cuesta llevar esa
+// cantidad en cada supermercado, del más barato al más caro, y dónde no está disponible.
 export function preciosPorSupermercado({ catalogo: oficial, web = {}, opciones, hoy }) {
   const catalogo = sumarWeb(oficial, web, opciones);
   const enUso = buscarEnUso(opciones, catalogo);
 
-  return producto => {
+  return (producto, cantidad = 1) => {
     const precios = [];
     const agotados = [];
     enUso.forEach(({ cadena, sucursales }) => {
       const halladas = sucursales.flatMap(id =>
-        buscarOfrecidas({ opciones: [producto] }, 1, id, catalogo, hoy).map(o => ({ ...o, cadena, sucursal: id }))
+        buscarOfrecidas({ opciones: [producto] }, cantidad, id, catalogo, hoy).map(o => ({ ...o, cadena, sucursal: id }))
       ).sort((a, b) => a.total - b.total);
       if (halladas.length) {
         precios.push({
           ...halladas[0],
-          precioPorMedida: precioPorMedida(halladas[0], 1),
+          precioPorMedida: precioPorMedida(halladas[0], cantidad),
           varia: halladas.some(o => o.total !== halladas[0].total),
           // ✅ las demás sucursales que se usan no lo informan
           soloAhi: halladas.length === 1 && sucursales.length > 1
