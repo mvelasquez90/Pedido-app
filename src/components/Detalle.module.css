@@ -105,6 +105,20 @@
   padding-bottom: 0;
 }
 
+/* El supermercado recomendado: resalta sobre los demás renglones */
+.conviene,
+.conviene:last-child {
+  margin: 6px -8px;
+  padding: 10px 8px;
+  border: 2px solid var(--verde);
+  border-radius: 12px;
+  background: var(--suave);
+}
+
+.conviene + .linea {
+  border-top-color: transparent;
+}
+
 .crece {
   flex: 1;
   min-width: 0;

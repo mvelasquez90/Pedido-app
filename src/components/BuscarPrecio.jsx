@@ -89,11 +89,20 @@ function Plus({ plus: { precio, minimo, verificado, fecha, descuento }, sinPlus 
   );
 }
 
-function Precio({ precio: p, mejor }) {
+// `etiqueta`: "el más barato", si lo es. `conviene`: cuándo, si es el recomendado para el día elegido.
+function Precio({ precio: p, etiqueta, conviene }) {
+  const minima = p.conPromo?.promos[0].compraMinima;
   return (
-    <div className={estilos.linea}>
-      <div className={mejor ? `${estilos.extremos} ${estilos.oferta}` : estilos.extremos} style={{ fontSize: 16 }}>
-        <span>{SUPERMERCADOS[p.cadena]}{mejor && " · el más barato"}</span>
+    <div className={conviene ? `${estilos.linea} ${estilos.conviene}` : estilos.linea}>
+      {conviene && (
+        <div className={estilos.oferta}>
+          ✓ Te conviene {conviene}, llevando {p.porKilo ? "1 kilo" : "1"}
+          {p.conPromo && `: unos ${pesos(p.conPromo.total)}`}
+          {minima && `, comprando ${pesos(minima)} o más`}
+        </div>
+      )}
+      <div className={estilos.extremos} style={{ fontSize: 16, fontWeight: conviene ? 700 : undefined }}>
+        <span>{SUPERMERCADOS[p.cadena]}{etiqueta && ` · ${etiqueta}`}</span>
         <span>{pesos(p.total)}</span>
       </div>
       {p.plus && <Plus plus={p.plus} sinPlus={p.sinPlus} />}
@@ -150,6 +159,7 @@ function Resultado({ resultado: { producto, precios: normales, agotados }, dias,
   const estimar = (p, dia) => estimarConPromo(promosDe(p.cadena, dia), { total: p.total, enOferta: Boolean(p.promo), producto });
   const precios = normales.map(p => ({
     ...p,
+    porKilo: producto.porPeso,
     conPromo: estimar(p, fecha),
     masPromo: p.conMas && estimarPorCantidad(promosDe(p.cadena, fecha), p.conMas, producto),
     despues: promosDe(p.cadena, fecha).find(x => x.despues && x.porcentaje && !quedaExcluido(x, producto)),
@@ -159,6 +169,8 @@ function Resultado({ resultado: { producto, precios: normales, agotados }, dias,
   // ✅ se decide con el descuento más bajo: el mayor puede ser de otra tarjeta o plan
   const costo = p => p.conPromo?.total ?? p.total;
   const conviene = precios.length ? precios.reduce((a, b) => (costo(b) < costo(a) ? b : a)) : null;
+  const convienePromo = Boolean(conviene?.conPromo);
+  const cuando = fecha === dias[0].fecha ? "hoy" : `el ${dias.find(d => d.fecha === fecha).texto}`;
   // ✅ la oferta por cantidad y la promo juntas pueden cambiar dónde conviene
   const conAmbas = precios.filter(p => p.masPromo).sort((a, b) => a.masPromo.precio - b.masPromo.precio)[0];
   const ambasConviene = conAmbas && conAmbas.masPromo.precio <= costo(conviene) * (1 - ahorroMinimo / 100);
@@ -178,19 +190,15 @@ function Resultado({ resultado: { producto, precios: normales, agotados }, dias,
         <Precio
           key={p.cadena}
           precio={p}
-          mejor={precios.length > 1 && Math.round(p.total) === Math.round(menor.total)}
+          etiqueta={precios.length > 1 && Math.round(p.total) === Math.round(menor.total)
+            && (convienePromo ? "el más barato sin promo" : "el más barato")}
+          conviene={precios.length > 1 && Math.round(costo(p)) === Math.round(costo(conviene)) && cuando}
         />
       ))}
       {llevando && (
         <p className={`${estilos.linea} ${estilos.oferta}`} style={{ margin: 0 }}>
           Si llevás {llevando.cantidad}, conviene {SUPERMERCADOS[llevando.cadena]}{llevando.programa && ` con ${llevando.programa}`}:{" "}
           {pesos(llevando.precio)} cada uno, {pesos(llevando.precio * llevando.cantidad)} en total
-        </p>
-      )}
-      {conviene?.conPromo && precios.length > 1 && (
-        <p className={`${estilos.linea} ${estilos.oferta}`} style={{ margin: 0 }}>
-          Con tu promo conviene {SUPERMERCADOS[conviene.cadena]}: unos {pesos(costo(conviene))}
-          {conviene.conPromo.promos[0].compraMinima && `, comprando ${pesos(conviene.conPromo.promos[0].compraMinima)} o más`}
         </p>
       )}
       {ambasConviene && precios.length > 1 && (
@@ -202,7 +210,7 @@ function Resultado({ resultado: { producto, precios: normales, agotados }, dias,
       )}
       {otroDia && Math.round(otroDia.total) < Math.round(costo(conviene)) && (
         <div className={estilos.texto}>
-          <b>Si se mantiene el precio de hoy,</b> el {otroDia.texto} pagarías menos: unos {pesos(otroDia.total)}{" "}
+          <b>Si se mantiene el precio de hoy,</b> {otroDia.texto.startsWith("hoy") ? "hoy" : `el ${otroDia.texto}`} pagarías menos: unos {pesos(otroDia.total)}{" "}
           en {SUPERMERCADOS[otroDia.cadena]}, {describirCon(otroDia.con)}
           {otroDia.promos[0].compraMinima && `, comprando ${pesos(otroDia.promos[0].compraMinima)} o más`}
         </div>
