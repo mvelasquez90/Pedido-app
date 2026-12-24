@@ -6,11 +6,12 @@ import { CODIGOS_WEB } from "../src/data/codigos-web.js";
 
 // `vendedor`: en Jumbo la sucursal se elige así, y no por el código postal.
 // `banco`: medio de pago de la Tarjeta Carrefour, para ver sus ofertas propias.
+// `promos`: Jumbo no descuenta sus ofertas en la simulación; las publica aparte.
 // `probar`: MasOnline no avisa sus ofertas por cantidad, así que se prueba con esas cantidades.
 const TIENDAS = {
   carrefour: { url: "https://www.carrefour.com.ar", canal: 1, banco: "502" },
   masonline: { url: "https://www.masonline.com.ar", canal: 1, probar: [2, 3, 4] },
-  jumbo: { url: "https://www.jumbo.com.ar", canal: 32, vendedor: "jumboargentinaj5277comodoro" }
+  jumbo: { url: "https://www.jumbo.com.ar", canal: 32, vendedor: "jumboargentinaj5277comodoro", promos: true }
 };
 // Así nombra Carrefour las ofertas que exigen estar registrado en Mi Carrefour.
 const DE_SOCIO = /\bmi c(rf|arrefour)\b/i;
@@ -177,6 +178,44 @@ async function probarCantidades(tienda, cp, codigos, items) {
   return halladas;
 }
 
+// Las de Jumbo Prime vienen en otro grupo, pero por las dudas se descartan también por nombre.
+const DE_PRIME = /^PR\b|\bprime\b/i;
+
+// Ofertas generales que Jumbo publica para esa sucursal: { [sku]: oferta }.
+async function pedirPromociones({ url, vendedor, promos }, codigos) {
+  if (!promos) return {};
+  try {
+    const { promotions } = await pedir(`${url}/_v/search-promotions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ seller: vendedor, skus: [...new Set([...codigos.values()].map(c => c.sku))] })
+    });
+    return promotions?.generic?.promotions || {};
+  } catch (error) {
+    // ✅ sin este dato, los precios siguen sirviendo
+    console.error("ofertas de Jumbo", error.message);
+    return {};
+  }
+}
+
+// Cada cuántas unidades vale una oferta de Jumbo y qué se paga por cada una. Lo que no se
+// reconoce no se descuenta. `precio`: el de una unidad, sin ofertas.
+export function leerPromocion(promo, precio, ahora = Date.now()) {
+  if (!promo || DE_PRIME.test(promo.name) || Object.keys(promo.days || {}).length) return null;
+  if (!(Date.parse(promo.start) <= ahora && ahora <= Date.parse(promo.end))) return null;
+
+  const { categoryType: tipo, code = "", value } = promo;
+  const [, a, b] = code.match(tipo === "nxm" ? /^(\d+)x(\d+)$/i : /(\d+)\s*%/) || [];
+  const [minimo, cadaUna] = {
+    percentual: [1, precio * (1 - a / 100)],
+    segundo_al: [2, precio * (1 - a / 200)],
+    nxm: [Number(a), precio * b / a],
+    fixed_price: [1, value],
+    llevando_2: [2, value]
+  }[tipo] || [];
+  return minimo > 0 && cadaUna > 0 && cadaUna < precio ? { minimo, precio: cadaUna } : null;
+}
+
 export async function consultar(cadena, cp, items) {
   const tienda = TIENDAS[cadena];
   const alternativos = CODIGOS_WEB[cadena] || {};
@@ -189,10 +228,11 @@ export async function consultar(cadena, cp, items) {
   const hallados = items.filter(i => codigos.has(i.ean));
   if (!hallados.length) return precios;
 
-  const [simulacion, porCantidad, deBanco] = await Promise.all([
+  const [simulacion, porCantidad, deBanco, promociones] = await Promise.all([
     simular(tienda, cp, codigos, hallados),
     probarCantidades(tienda, cp, codigos, hallados),
-    probarBanco(tienda, cp, codigos, hallados)
+    probarBanco(tienda, cp, codigos, hallados),
+    pedirPromociones(tienda, codigos)
   ]);
 
   const deSocio = (simulacion.ratesAndBenefitsData?.rateAndBenefitsIdentifiers || [])
@@ -206,7 +246,7 @@ export async function consultar(cadena, cp, items) {
     if (cantidad !== pedido.cantidad || partes.some(s => s.availability !== "available")) return;
 
     const { pieza } = codigos.get(pedido.ean);
-    const total = partes.reduce((t, s) => t + (s.priceDefinition?.total ?? s.sellingPrice * s.quantity), 0) / 100 / (pieza || 1);
+    let total = partes.reduce((t, s) => t + (s.priceDefinition?.total ?? s.sellingPrice * s.quantity), 0) / 100 / (pieza || 1);
     if (!(total > 0)) return;
 
     // Lo que descuentan las ofertas para socios: sin el programa, se paga de más.
@@ -217,6 +257,16 @@ export async function consultar(cadena, cp, items) {
     const { sku, vendedor, ofertas: avisadas } = codigos.get(pedido.ean);
     const ofertas = [...avisadas, ...(porCantidad[pedido.ean] || []), deBanco.ofertas[pedido.ean]].filter(Boolean);
     const conBanco = deBanco.precios[pedido.ean];
+
+    const unidad = partes[0].price / 100;
+    const promo = leerPromocion(promociones[sku], unidad);
+    // ✅ por peso, no se sabe si el precio fijo es por kilo o por pieza: ahí vale solo el porcentaje
+    if (promo && (!pieza || promociones[sku].categoryType === "percentual")) {
+      const sueltas = cantidad % promo.minimo;
+      const conPromo = (cantidad - sueltas) * promo.precio + sueltas * unidad;
+      total = Math.min(total, pieza ? total * promo.precio / unidad : conPromo);
+      if (sueltas) ofertas.push({ minimo: cantidad - sueltas + promo.minimo, factor: promo.precio / unidad, socio: false });
+    }
     precios[pedido.ean] = {
       disponible: true,
       total,

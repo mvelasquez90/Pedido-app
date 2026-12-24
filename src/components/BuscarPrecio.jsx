@@ -97,19 +97,22 @@ function Plus({ plus: { precio, minimo, verificado, fecha, descuento }, sinPlus 
   );
 }
 
-// `etiqueta`: "el más barato", si lo es. `conviene`: cuándo, si es el recomendado para el día elegido.
+// Lo que cobra ese supermercado por preparar el pedido, si cobra.
+const masArmado = (armado, donde = "") => (armado > 0 ? ` (más ${pesos(armado)} de armado por pedido${donde})` : "");
+
 // Dónde sale menos, comprando en la sucursal o por la web.
 function Cartel({ lugares: { local, web, gana } }) {
-  const describir = ({ cadena, costo }) => `${pesos(costo)} en ${SUPERMERCADOS[cadena]}`;
+  const describir = ({ cadena, costo, armado }) => `${pesos(costo)} en ${SUPERMERCADOS[cadena]}${masArmado(armado)}`;
   return (
     <div className={estilos.cartel} role="status">
       {gana === "local" && <><b>Más barato presencial:</b> {describir(local)}. Por la web, {describir(web)}.</>}
-      {gana === "web" && <><b>Más barato por la web:</b> {describir(web)}, sin contar armado ni envío. Presencial, {describir(local)}.</>}
-      {!gana && <><b>Sale lo mismo presencial que por la web:</b> {describir(local)}{local.cadena !== web.cadena && ` y ${describir(web)}`}.</>}
+      {gana === "web" && <><b>Más barato por la web:</b> {describir(web)}. Presencial, {describir(local)}.</>}
+      {!gana && <><b>Sale lo mismo presencial que por la web:</b> {describir(local)}{local.cadena === web.cadena ? masArmado(web.armado, " por la web") : ` y ${describir(web)}`}.</>}
     </div>
   );
 }
 
+// `etiqueta`: "el más barato", si lo es. `conviene`: cuándo, si es el recomendado para el día elegido.
 // `enWeb`: al comprar en la sucursal, lo que cuesta en la web de ese supermercado.
 function Precio({ precio: p, cantidad, kilos, etiqueta, conviene, elegido, elegir, enWeb }) {
   const presencial = !elegir;
@@ -179,7 +182,7 @@ function Precio({ precio: p, cantidad, kilos, etiqueta, conviene, elegido, elegi
       )}
       {enWeb && Math.abs(enWeb.costo - costo) > costo * 0.005 && (
         <div className={enWeb.costo < costo ? estilos.oferta : estilos.texto}>
-          {enWeb.costo < costo ? "Más barato por su web" : "Por su web sale más"}: {pesos(enWeb.costo)}
+          {enWeb.costo < costo ? "Más barato por su web" : "Por su web sale más"}: {pesos(enWeb.costo)}{masArmado(enWeb.armado)}
         </div>
       )}
       {p.varia && <div className={estilos.texto}>Cambia según la sucursal. Este es el de {describirSucursal(p.sucursal)}</div>}
@@ -430,6 +433,7 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto }) {
     const { producto, precios } = porWeb.find(r => r.producto.ean === ean);
     return precios.filter(p => p.web).map(p => ({
       cadena: p.cadena,
+      armado: opciones.supermercados[p.cadena].armado,
       costo: estimarPrecio(promosDe(p.cadena, fecha, false), p, producto)?.total ?? p.total
     }));
   };
