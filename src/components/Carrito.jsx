@@ -97,7 +97,7 @@ function Plan({ plan, elegido, elegir, etiqueta, ahorro, pocos = [] }) {
 }
 
 // Los dos carritos, con lo que cuesta cada uno y dónde conviene ir. No cambia la lista del mes.
-export default function Carrito({ catalogo: oficial, opciones, carritos, facil, productos, hogar, guardar }) {
+export default function Carrito({ catalogo: oficial, opciones, carritos, facil, productos, hogar, guardar, pasarAWeb }) {
   const [clave, setClave] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [dias] = useState(proximosDias);
@@ -111,13 +111,20 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
 
   const presenciales = useMemo(() => aItems(carritos.presencial), [carritos.presencial]);
   const deWeb = useMemo(() => (facil ? [] : aItems(carritos.web)), [carritos.web, facil]);
+  // Todo junto por la web, por si se arrepiente de ir: lo que está en los dos carritos se suma.
+  const juntos = useMemo(() => (facil || !presenciales.length ? [] : aItems(Object.fromEntries(
+    [...new Set([...deWeb, ...presenciales].map(i => i.ean))].map(ean => [ean, {
+      cantidad: Math.min(MAXIMO, (carritos.web[ean]?.cantidad || 0) + (carritos.presencial[ean]?.cantidad || 0))
+    }])
+  ))), [facil, presenciales, deWeb, carritos.web, carritos.presencial]);
   // ✅ también de a uno: de ahí sale cuánto pesa cada pieza
-  const pedido = [...new Set([...presenciales, ...deWeb].flatMap(i => [`${i.ean}:1`, `${i.ean}:${i.cantidad}`]))].join();
+  const pedido = [...new Set([...presenciales, ...deWeb, ...juntos].flatMap(i => [`${i.ean}:1`, `${i.ean}:${i.cantidad}`]))].join();
   const { web, listo, fallaron } = usePreciosWeb(pedido, opciones, catalogo, true);
 
   const datos = useMemo(() => ({ catalogo, web, opciones, plus, hoy }), [catalogo, web, opciones, plus, hoy]);
   const enLocal = useMemo(() => cotizar(presenciales, { ...datos, local: true }), [presenciales, datos]);
   const enWeb = useMemo(() => cotizar(deWeb, datos), [deWeb, datos]);
+  const todoEnWeb = useMemo(() => cotizar(juntos, datos), [juntos, datos]);
   const perdidos = [...presenciales, ...deWeb].filter(i => !catalogo.porEan.has(i.ean));
 
   const comoCompra = c => ({ total: c.total, enOferta: Boolean(c.promo), deBanco: Boolean(c.deBanco), producto: c.producto });
@@ -154,9 +161,9 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
   const completos = planes.filter(p => p.faltan.length === faltanMenos);
   const masBarato = completos.length > 1 && completos.reduce((a, b) => (b.total < a.total ? b : a));
 
-  // El carrito web: cada producto donde se eligió.
-  const webPorCadena = Object.keys(SUPERMERCADOS).flatMap(cadena => {
-    const compras = enWeb.filter(r => carritos.web[r.producto.ean].cadena === cadena).map(r => ({
+  // El carrito web: cada producto donde dice `cadenaDe(ean)`.
+  const armarWeb = (cotizados, cadenaDe) => Object.keys(SUPERMERCADOS).flatMap(cadena => {
+    const compras = cotizados.filter(r => cadenaDe(r.producto.ean) === cadena).map(r => ({
       ...r.precios.find(p => p.cadena === cadena), ean: r.producto.ean, producto: r.producto, cantidad: r.cantidad, pieza: r.pieza
     }));
     if (!compras.length) return [];
@@ -172,11 +179,28 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
       sinPromo: enSuWeb + gastos, total: (promo ? promo.total : subtotal) + gastos
     }];
   });
+  const webPorCadena = armarWeb(enWeb, ean => carritos.web[ean].cadena);
   const totalWeb = webPorCadena.reduce((t, l) => t + l.total, 0);
   const totalSinPromo = webPorCadena.reduce((t, l) => t + l.sinPromo, 0);
   const conDescuento = Math.round(totalSinPromo) > Math.round(totalWeb);
   const totalPresencial = elegido?.total || 0;
   const hayWeb = webPorCadena.length > 0;
+
+  // Si pasa a la web: cada uno en el mismo supermercado; si ahí no está, en el más barato que lo tenga.
+  const destinos = Object.fromEntries(todoEnWeb.flatMap(({ producto: { ean }, precios }) => {
+    const cadena = carritos.web[ean]?.cadena || (precios.some(p => p.cadena === lugarDe[ean]) ? lugarDe[ean] : precios[0]?.cadena);
+    return cadena ? [[ean, cadena]] : [];
+  }));
+  const pasan = presenciales.filter(i => destinos[i.ean]);
+  const sinWeb = presenciales.length - pasan.length;
+  const webSiPasa = pasan.length ? armarWeb(todoEnWeb, ean => destinos[ean]) : [];
+
+  function pasar() {
+    pasarAWeb(
+      Object.fromEntries(juntos.filter(i => destinos[i.ean]).map(i => [i.ean, { cantidad: i.cantidad, cadena: destinos[i.ean] }])),
+      Object.fromEntries(Object.entries(carritos.presencial).filter(([ean]) => !destinos[ean]))
+    );
+  }
 
   const nombrar = producto => nombreEnHogar(producto, productos, hogar);
 
@@ -385,6 +409,19 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
       <p className={`${estilos.texto} ${estilos.separado}`}>
         Es un estimado: las promos pueden excluir productos, y en la góndola el precio puede ser otro. La Anónima no permite consultar sus promos bancarias.
       </p>
+      {listo && pasan.length > 0 && (
+        <section className={estilos.tarjeta} style={{ marginTop: 12 }}>
+          <h2>¿Preferís comprar por la web?</h2>
+          <p className={estilos.texto}>
+            Pagarías {pesos(webSiPasa.reduce((t, l) => t + l.total, 0))}
+            {webSiPasa.some(l => describirGastos(l)) && `, con ${juntar(webSiPasa.filter(l => describirGastos(l)).map(l => `${describirGastos(l)} en ${SUPERMERCADOS[l.cadena]}`))}`}
+            , en {juntar(webSiPasa.map(l => SUPERMERCADOS[l.cadena]))}{hayWeb && ", contando lo que ya tenés en el carrito web"}.
+            {" "}El precio final puede variar.
+            {sinWeb > 0 && ` ${cuantos(sinWeb)} no ${sinWeb === 1 ? "está" : "están"} en la web: ${sinWeb === 1 ? "queda" : "quedan"} en el carrito presencial.`}
+          </p>
+          <button className={`${estilos.boton} ${estilos.ancho}`} disabled={guardando} onClick={pasar}>Pasar a compra web</button>
+        </section>
+      )}
       <button className={`${estilos.principal} ${estilos.separado}`} disabled={guardando || !listo} onClick={terminar}>
         {guardando ? "Guardando..." : "Guardar en el historial y vaciar"}
       </button>

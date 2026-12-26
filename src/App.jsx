@@ -782,6 +782,22 @@ function usarCarrito({ modo: cual, items }) {
   avisarConDeshacer("Carrito cargado", () => carritos.reemplazar(cual, anterior));
 }
 
+// ✅ se arrepintió de ir: `web` es el carrito web con todo, y `quedan`, lo que la web no tiene
+function pasarAWeb(web, quedan) {
+  const { presencial, web: anterior, lugar } = carritos;
+  carritos.reemplazar("web", web);
+  carritos.reemplazar("presencial", quedan);
+  if (!Object.keys(quedan).length) carritos.reemplazar("lugar", null);
+  setCompra("web");
+  window.scrollTo(0, 0);
+  avisarConDeshacer("Pasaste a compra web", () => {
+    carritos.reemplazar("web", anterior);
+    carritos.reemplazar("presencial", presencial);
+    carritos.reemplazar("lugar", lugar);
+    setCompra("presencial");
+  });
+}
+
 async function guardarCarritos(nuevas) {
   for (const lista of nuevas) {
     await subirLista({ mes, anio, fecha: new Date(), ...lista });
@@ -960,6 +976,7 @@ const faltantes = sugeridos.filter(
     facil={facil}
     compra={compra}
     setCompra={setCompra}
+    pasarAWeb={pasarAWeb}
     carritos={carritos}
     enCarrito={enCarrito}
     verCarrito={ver => {

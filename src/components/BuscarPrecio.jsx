@@ -391,7 +391,7 @@ function BarraCarrito({ producto, precio: { cadena }, pieza, cantidad, web, cata
 // Busca un producto cualquiera y muestra dónde está más barato, también con las promociones
 // de los bancos marcados en Opciones. No cambia la lista ni la comparación.
 // `compra`: "web", "presencial" o null si todavía no eligió. `facil`: solo presencial, sin preguntar.
-export default function BuscarPrecio({ opciones, texto, setTexto, facil, compra: elegida, setCompra, carritos, enCarrito, verCarrito, productos, hogar, guardarCarritos }) {
+export default function BuscarPrecio({ opciones, texto, setTexto, facil, compra: elegida, setCompra, carritos, enCarrito, verCarrito, productos, hogar, guardarCarritos, pasarAWeb }) {
   const compra = facil ? "presencial" : elegida;
   const [catalogo, setCatalogo] = useState(null);
   const [fallo, setFallo] = useState(false);
@@ -422,6 +422,7 @@ export default function BuscarPrecio({ opciones, texto, setTexto, facil, compra:
           productos={productos}
           hogar={hogar}
           guardar={guardarCarritos}
+          pasarAWeb={pasarAWeb}
         />
       ) : compra && (
         <Buscador
