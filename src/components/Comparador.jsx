@@ -163,7 +163,8 @@ function rango([menor, mayor]) {
 
 // Cuánto se pagaría en un supermercado con la promoción del día. No se resta del total.
 function ConPromo({ estimada: e, dia, despues }) {
-  const { tope, sinTope, compraMinima, llegaAlTope } = e;
+  const { tope, sinTope, mensual, compraMinima, llegaAlTope } = e;
+  const porMes = mensual ? " por mes" : "";
   return (
     <p className={`${estilos.texto} ${estilos.separado}`}>
       <span className={estilos.oferta}>
@@ -172,7 +173,7 @@ function ConPromo({ estimada: e, dia, despues }) {
       </span>
       <br />
       {rango(e.porcentajes)} el {dia.replace("hoy, ", "")}
-      {llegaAlTope ? `, hasta el tope de ${pesos(tope)}` : tope ? `, con tope de ${pesos(tope)}` : sinTope ? ", sin tope" : ", no informa el tope"}
+      {llegaAlTope ? `, hasta el tope de ${pesos(tope)}${porMes}` : tope ? `, con tope de ${pesos(tope)}${porMes}` : sinTope ? ", sin tope" : ", no informa el tope"}
       {compraMinima && `, comprando ${pesos(compraMinima)} o más`}{despues ? ". No se descuenta al pagar." : `: ahorrás ${pesos(e.ahorro)}.`}
       {e.afuera > 0 && ` No cuenta ${e.afuera === 1 ? "1 producto" : `${e.afuera} productos`} que no entrarían.`}
       {e.porCuenta && " Depende de tu cuenta: confirmá cuál aplica y elegila en Más > Opciones."}

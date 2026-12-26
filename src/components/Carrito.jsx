@@ -21,8 +21,9 @@ const cuantos = n => `${n} ${n === 1 ? "producto" : "productos"}`;
 const enKilos = kilos => `${kilos.toLocaleString("es-AR", { maximumFractionDigits: 2 })} kg`;
 const aItems = carrito => Object.entries(carrito).map(([ean, { cantidad }]) => ({ ean, cantidad }));
 
-function describirPromo({ con, porcentajes: [menor, mayor], ahorro, llegaAlTope, tope, sinTope, porCuenta }) {
-  const limite = llegaAlTope ? `, llega al tope de ${pesos(tope)}` : tope ? `, tope ${pesos(tope)}` : sinTope ? ", sin tope" : "";
+function describirPromo({ con, porcentajes: [menor, mayor], ahorro, llegaAlTope, tope, sinTope, mensual, porCuenta }) {
+  const porMes = mensual ? " por mes" : "";
+  const limite = llegaAlTope ? `, llega al tope de ${pesos(tope)}${porMes}` : tope ? `, tope ${pesos(tope)}${porMes}` : sinTope ? ", sin tope" : "";
   const como = con.startsWith("Jubilados") ? con.replace("Jubilados", "por ser jubilado") : `con ${con === "Cualquier medio de pago" ? "cualquier medio de pago" : con}`;
   return `−${pesos(ahorro)}: ${menor === mayor ? menor : `${menor} a ${mayor}`}% ${como}${limite}${porCuenta ? ". Depende de tu cuenta: confirmá cuál aplica" : ""}`;
 }

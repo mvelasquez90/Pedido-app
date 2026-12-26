@@ -226,7 +226,8 @@ export function quedaExcluido(promo, producto) {
 
 function leerTope(texto) {
   const sinTope = /sin tope/i.test(texto);
-  return { sinTope, tope: sinTope ? null : leerMonto(texto, /tope[^$\d]{0,60}\$? ?(\d[\d.]{3,})/i) };
+  const mensual = /tope[^$]{0,60}(por mes|mensual)|\$ ?\d[\d.]* (por mes|mensual)/i.test(texto);
+  return { sinTope, mensual, tope: sinTope ? null : leerMonto(texto, /tope[^$\d]{0,60}\$? ?(\d[\d.]{3,})/i) };
 }
 
 function leerCompraMinima(texto) {
@@ -240,6 +241,7 @@ const dependeDeLaCuenta = promos => promos.some(p => p.cuenta) && new Set(promos
 // qué productos excluyen, y el tope vale para toda la compra.
 // Un mismo banco puede tener varios porcentajes, según la tarjeta o el plan: `total` usa
 // el menor y `minimo`, el mayor. `propias`: lo que devuelve `promosPara`.
+// `otras`: lo que saldría con los demás bancos o billeteras que también sirven.
 export function estimarConPromo(propias, { total, enOferta, producto }) {
   const grupos = {};
   propias.forEach(p => {
@@ -247,18 +249,19 @@ export function estimarConPromo(propias, { total, enOferta, producto }) {
     const limpio = normalizarNombre(texto);
     if (!p.porcentaje || p.despues || PARCIAL.test(limpio) || (enOferta && NO_SE_SUMA.test(limpio)) || quedaExcluido(p, producto)) return;
 
-    const { sinTope, tope } = leerTope(texto);
+    const { sinTope, tope, mensual } = leerTope(texto);
     (grupos[p.con] ||= []).push({
       ...p,
       sinTope,
       tope,
+      mensual,
       compraMinima: leerCompraMinima(texto),
       llegaAlTope: Boolean(tope) && total * p.porcentaje / 100 >= tope,
       total: total - Math.min(total * p.porcentaje / 100, tope || Infinity)
     });
   });
 
-  return Object.values(grupos).map(todas => {
+  const [mejor, ...otras] = Object.values(grupos).map(todas => {
     // ✅ los precios son los de la web: lo del local, solo si no hay otra
     const deWeb = todas.filter(p => p.lugar !== "local");
     const promos = (deWeb.length ? deWeb : todas).sort((a, b) => b.total - a.total);
@@ -266,7 +269,17 @@ export function estimarConPromo(propias, { total, enOferta, producto }) {
   // ✅ primero las que sirven aunque se lleve poco
   }).sort((a, b) =>
     Boolean(a.promos[0].compraMinima) - Boolean(b.promos[0].compraMinima) || a.total - b.total || a.minimo - b.minimo
-  )[0] || null;
+  );
+  return mejor ? { ...mejor, otras } : null;
+}
+
+// Con qué no hay descuento porque el producto ya está en oferta: ["MODO o Mercado Pago"].
+export function sinSumarse(propias, { promo }, producto) {
+  if (!promo) return [];
+  const sirven = propias.filter(p => p.porcentaje && !p.despues && !PARCIAL.test(normalizarNombre(`${p.titulo} ${p.detalle}`)) && !quedaExcluido(p, producto));
+  const seSuma = p => !NO_SE_SUMA.test(normalizarNombre(`${p.titulo} ${p.detalle}`));
+  const igual = new Set(sirven.filter(seSuma).map(p => p.con));
+  return [...new Set(sirven.map(p => p.con))].filter(con => !igual.has(con));
 }
 
 // Lo mismo, para un precio de `preciosPorSupermercado()`. Si es el de Carrefour Banco, solo se le
@@ -307,10 +320,10 @@ export function estimarCompra(propias, compras) {
 
     const entran = compras.filter(c => !(c.enOferta && NO_SE_SUMA.test(limpio)) && !quedaExcluido(p, c.producto));
     const descuento = entran.reduce((t, c) => t + c.total, 0) * p.porcentaje / 100;
-    const { tope, sinTope } = leerTope(texto);
+    const { tope, sinTope, mensual } = leerTope(texto);
     if (descuento > 0) {
       (grupos[p.con] ||= []).push({
-        porcentaje: p.porcentaje, cuenta: p.cuenta, tope, sinTope, compraMinima, despues: p.despues,
+        porcentaje: p.porcentaje, cuenta: p.cuenta, tope, sinTope, mensual, compraMinima, despues: p.despues,
         ahorro: Math.min(descuento, tope || Infinity),
         llegaAlTope: Boolean(tope) && descuento >= tope,
         afuera: compras.length - entran.length

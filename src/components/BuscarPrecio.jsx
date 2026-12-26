@@ -3,7 +3,7 @@ import usePlus from "../hooks/usePlus";
 import usePreciosWeb from "../hooks/usePreciosWeb";
 import { usePromosPorLugar } from "../hooks/usePromos";
 import { cargarCatalogo, cargarNombresWeb } from "../services/hogar";
-import { describirCuenta, estimarPorCantidad, estimarPrecio, LUGARES, quedaExcluido } from "../utils/bancos";
+import { describirCuenta, estimarPorCantidad, estimarPrecio, LUGARES, quedaExcluido, sinSumarse } from "../utils/bancos";
 import { buscarPrecios, calcularCantidades, compararLugares, elegirMejor, ofertaPorCantidad, ordenarPara, sePuedeBuscar, sumarNombresWeb } from "../utils/buscador";
 import { proximosDias } from "../utils/fecha";
 import { describirGastos, describirSucursal, fechaCorta, pesos, POR_MEDIDA, porMedida } from "../utils/formato";
@@ -47,22 +47,25 @@ function describirCon(con) {
   return `con ${con === "Cualquier medio de pago" ? "cualquier medio de pago" : con}`;
 }
 
-function describirCondiciones({ sinTope, tope, compraMinima, lugar }) {
+const describirTope = ({ tope, mensual }) => `${pesos(tope)}${mensual ? " por mes" : ""}`;
+
+function describirCondiciones({ sinTope, tope, mensual, compraMinima, lugar }) {
   return [
-    sinTope ? "Sin tope" : tope ? `Tope de ${pesos(tope)}` : "No informa el tope",
+    sinTope ? "Sin tope" : tope ? `Tope de ${describirTope({ tope, mensual })}` : "No informa el tope",
     compraMinima && `compra mínima de ${pesos(compraMinima)}`,
     lugar === "local" && LUGARES.local.toLowerCase()
   ].filter(Boolean).join(" · ");
 }
 
 // Cómo se llega al precio con la promo: "$ 22.400 − 15% con Mercado Pago". `base`: el precio sin ella.
-function ConPromo({ base, estimado: { con, total, minimo, promos, sinBanco, porCuenta } }) {
+// Si sirven varios bancos o billeteras, van todos, cada uno con su precio.
+function ConPromo({ base, estimado: { con, total, minimo, promos, sinBanco, porCuenta, otras = [] }, conPrecio = otras.length > 0 }) {
   const [menor, mayor] = [promos[0].porcentaje, promos.at(-1).porcentaje];
   const alTope = promos[0].llegaAlTope && promos[0].tope;
   return (
     <>
       <div className={estilos.oferta}>
-        {pesos(base)} − {alTope ? pesos(alTope) : `${menor}%`} {describirCon(con)}{alTope && " (llega al tope)"}
+        {pesos(base)} − {alTope ? pesos(alTope) : `${menor}%`} {describirCon(con)}{alTope && " (llega al tope)"}{conPrecio && `: ${pesos(total)}`}
         {!porCuenta && Math.round(total) !== Math.round(minimo) && `. Según tu tarjeta o plan, hasta ${mayor}%: ${pesos(minimo)}`}
         {sinBanco && ", sin la oferta de Carrefour Banco"}
       </div>
@@ -70,7 +73,7 @@ function ConPromo({ base, estimado: { con, total, minimo, promos, sinBanco, porC
         <div className={estilos.texto}>
           <b>Depende de tu cuenta:</b>
           {promos.map(p => (
-            <div key={p.id}>{p.cuenta ? describirCuenta(p.cuenta) : "Otras"}: {p.porcentaje}%, {pesos(p.total)}</div>
+            <div key={p.id}>{p.cuenta ? describirCuenta(p.cuenta) : "Otras"}: {p.porcentaje}%, {pesos(p.total)}{p.tope && `, tope de ${describirTope(p)}`}</div>
           ))}
           Confirmá cuál aplica para la tuya y elegila en Más &gt; Opciones.
         </div>
@@ -84,6 +87,7 @@ function ConPromo({ base, estimado: { con, total, minimo, promos, sinBanco, porC
           </p>
         ))}
       </details>
+      {otras.map(o => <ConPromo key={o.con} base={base} estimado={{ ...o, sinBanco }} conPrecio />)}
     </>
   );
 }
@@ -150,6 +154,9 @@ function Precio({ precio: p, cantidad, kilos, etiqueta, conviene, unico, sinPlus
       </label>
       {aca && <div className={estilos.texto}>Donde estás comprando{menos && <>. <b>En {tiendas[menos.cadena]} sale {pesos(menos.ahorro)} menos</b></>}</div>}
       {p.conPromo && <ConPromo estimado={p.conPromo} base={p.conPromo.sinBanco ? p.sinBanco : p.total} />}
+      {p.noSuman?.length > 0 && (
+        <div className={estilos.texto}>Como el producto está en oferta, no aplica el descuento de {new Intl.ListFormat("es").format(p.noSuman)}</div>
+      )}
       {kilos && kilos !== 1 && <div className={estilos.texto}>{pesos(costo / kilos)} el kilo</div>}
       {!kilos && cantidad > 1 && (
         <div className={estilos.texto}>{pesos(costo / cantidad)} cada uno</div>
@@ -227,6 +234,7 @@ function Resultado({
   const precios = normales.map(p => ({
     ...p,
     conPromo: estimar(p, fecha),
+    noSuman: sinSumarse(promosDe(p.cadena, fecha), p, producto),
     masPromo: p.conMas && estimarPorCantidad(promosDe(p.cadena, fecha), p.conMas, producto),
     despues: promosDe(p.cadena, fecha).find(x => x.despues && x.porcentaje && !quedaExcluido(x, producto)),
     sinPorcentaje: promosDe(p.cadena, fecha).find(x => x.imagen && !/cuotas/i.test(x.titulo))
