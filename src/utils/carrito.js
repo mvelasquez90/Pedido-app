@@ -2,7 +2,7 @@ import { calcularCantidades } from "./buscador";
 import { preciosPorSupermercado } from "./comparador";
 import { describirOpcion } from "./marcas";
 import { pesos } from "./formato";
-import { SUPERMERCADOS } from "./opciones";
+import { EN_LOCAL, SUPERMERCADOS } from "./opciones";
 import { sumarPlus } from "./plus";
 import { buscarIgual } from "./similares";
 
@@ -187,7 +187,7 @@ export function textoDelCarrito({ modo, items, total }) {
   const cadenas = [...new Set(items.map(i => i.cadena || ""))];
   return [
     MODOS_COMPRA[modo],
-    ...cadenas.map(c => `${c ? SUPERMERCADOS[c] : "Sin precio"}:\n${items.filter(i => (i.cadena || "") === c).map(linea).join("\n")}`),
+    ...cadenas.map(c => `${c ? (modo === "presencial" ? EN_LOCAL : SUPERMERCADOS)[c] : "Sin precio"}:\n${items.filter(i => (i.cadena || "") === c).map(linea).join("\n")}`),
     `Total estimado: ${pesos(total)}`
   ].join("\n\n");
 }

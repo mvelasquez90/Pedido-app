@@ -6,6 +6,12 @@ export const SUPERMERCADOS = {
   jumbo: "Jumbo"
 };
 
+// Cómo se llama cada uno en la calle: MasOnline es la tienda web de ChangoMás.
+export const EN_LOCAL = { ...SUPERMERCADOS, masonline: "ChangoMás" };
+
+// En las opciones, que valen para los dos.
+export const LOCAL_Y_WEB = { ...SUPERMERCADOS, masonline: "ChangoMás (MasOnline)" };
+
 // Compra mínima que pide cada web para aceptar el pedido. De la Coope no se conoce.
 export const MINIMO_WEB = { anonima: 20000, masonline: 20000, carrefour: 20000, jumbo: 10000 };
 

@@ -3,7 +3,7 @@ import { MODOS_COMPRA } from "../utils/carrito";
 import { nombrePersona } from "../utils/cambios";
 import { nombreMes } from "../utils/fecha";
 import { pesos } from "../utils/formato";
-import { SUPERMERCADOS } from "../utils/opciones";
+import { EN_LOCAL, SUPERMERCADOS } from "../utils/opciones";
 import { esCreador, hogarActual } from "../services/rutas";
 import DatosLista from "./DatosLista";
 import Fila from "./Fila";
@@ -68,7 +68,7 @@ export default function Historial({ listas: todas, nombres, facil, verPrecios, r
               <b>{titulo(l)}</b>
               {l.modo && (
                 <div className={detalle.oferta}>
-                  {MODOS_COMPRA[l.modo]} · {(l.supermercados || []).map(c => SUPERMERCADOS[c]).join(", ")} · {pesos(l.total)}
+                  {MODOS_COMPRA[l.modo]} · {(l.supermercados || []).map(c => (l.modo === "presencial" ? EN_LOCAL : SUPERMERCADOS)[c]).join(", ")} · {pesos(l.total)}
                 </div>
               )}
               {!l.modo && l.compra && <div className={detalle.oferta}>{MODOS_COMPRA[l.compra]}</div>}

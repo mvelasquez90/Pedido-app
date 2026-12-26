@@ -7,7 +7,7 @@ import { estimarCompra, estimarPrecio } from "../utils/bancos";
 import { armarElegido, armarPlanes, cotizar, listaDelCarrito, nombreDe, nombreEnHogar, valenIr } from "../utils/carrito";
 import { proximosDias } from "../utils/fecha";
 import { describirGastos, pesos } from "../utils/formato";
-import { faltaEnvio, gastosWeb, MINIMO_WEB, SUPERMERCADOS } from "../utils/opciones";
+import { EN_LOCAL, faltaEnvio, gastosWeb, MINIMO_WEB, SUPERMERCADOS } from "../utils/opciones";
 import { catalogoConOfertas, usaPlus, usaSucursalPlus } from "../utils/plus";
 import { armarCarrito, CON_CARRITO, enlaceBusqueda } from "../utils/web";
 import Contador from "./Contador";
@@ -38,7 +38,7 @@ function Producto({ producto, cantidad, pieza, detalle, precio, cambiar, lugares
         {precio && <div className={estilos.texto}>{precio}</div>}
         {lugares.length > 0 && (
           <select value={donde} onChange={e => mudar(e.target.value)} aria-label={`Dónde comprar ${nombre}`} className={estilos.campo} style={{ height: 44, marginTop: 6, fontSize: 15 }}>
-            {lugares.map(l => <option key={l.cadena} value={l.cadena}>{SUPERMERCADOS[l.cadena]} · {pesos(l.total)}</option>)}
+            {lugares.map(l => <option key={l.cadena} value={l.cadena}>{EN_LOCAL[l.cadena]} · {pesos(l.total)}</option>)}
           </select>
         )}
       </div>
@@ -60,16 +60,16 @@ function Plan({ plan, elegido, elegir, etiqueta, ahorro, pocos = [] }) {
     <div className={elegido ? `${estilos.linea} ${estilos.conviene}` : estilos.linea}>
       <label className={estilos.elegir} style={{ fontWeight: elegido ? 700 : undefined }}>
         <input type="radio" name="plan" checked={elegido} onChange={elegir} />
-        <span className={estilos.crece}>{juntar(lugares.map(l => SUPERMERCADOS[l.cadena]))}</span>
+        <span className={estilos.crece}>{juntar(lugares.map(l => EN_LOCAL[l.cadena]))}</span>
         <span>{pesos(total)}</span>
       </label>
       {etiqueta && <div className={estilos.oferta}>★ {etiqueta}</div>}
-      {pocos.length > 0 && <div className={estilos.texto}>A {juntar(pocos.map(c => SUPERMERCADOS[c]))} irías por muy pocos productos</div>}
+      {pocos.length > 0 && <div className={estilos.texto}>A {juntar(pocos.map(c => EN_LOCAL[c]))} irías por muy pocos productos</div>}
       {ahorro > 0 && <div className={estilos.oferta}>Ahorrás {pesos(ahorro)} más, con una parada más</div>}
       {faltan.length > 0 && <div className={estilos.error} style={{ marginTop: 0 }}>Le {faltan.length === 1 ? "falta 1 producto: el total no lo incluye" : `faltan ${faltan.length} productos: el total no los incluye`}</div>}
       {lugares.map(l => (lugares.length > 1 || l.promo) && (
         <div key={l.cadena} className={estilos.texto}>
-          {lugares.length > 1 && <><b>{SUPERMERCADOS[l.cadena]}</b>: {cuantos(l.compras.length)}, {pesos(l.total)}. </>}
+          {lugares.length > 1 && <><b>{EN_LOCAL[l.cadena]}</b>: {cuantos(l.compras.length)}, {pesos(l.total)}. </>}
           {l.promo && describirPromo(l.promo)}
         </div>
       ))}
@@ -78,7 +78,7 @@ function Plan({ plan, elegido, elegir, etiqueta, ahorro, pocos = [] }) {
           <summary><b>Qué comprar{lugares.length > 1 && " en cada uno"}</b></summary>
           {lugares.map(l => (
             <div key={l.cadena} className={estilos.separado}>
-              {lugares.length > 1 && <h3>{SUPERMERCADOS[l.cadena]}</h3>}
+              {lugares.length > 1 && <h3>{EN_LOCAL[l.cadena]}</h3>}
               {l.compras.map(c => (
                 <div key={c.ean} className={`${estilos.texto} ${estilos.extremos}`} style={{ padding: "4px 0" }}>
                   <span>{nombreDe(c.producto)} x{c.cantidad}{(c.promo || c.plus?.verificado) && " · en oferta"}</span>
@@ -206,7 +206,7 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
         </label>
       )}
       {(!listo || buscando) && <p className={estilos.texto} role="status">Buscando precios y promos: los totales pueden cambiar...</p>}
-      {listo && fallaron.length > 0 && <p className={estilos.texto}>No se pudo consultar la web de {juntar(fallaron.map(c => SUPERMERCADOS[c]))}: se usa el precio oficial.</p>}
+      {listo && fallaron.length > 0 && <p className={estilos.texto}>No se pudo consultar la web de {juntar(fallaron.map(c => (facil ? EN_LOCAL : SUPERMERCADOS)[c]))}: se usa el precio oficial.</p>}
       {perdidos.length > 0 && (
         <p className={estilos.error}>
           {cuantos(perdidos.length)} ya no figura{perdidos.length > 1 && "n"} en los precios de hoy.{" "}
@@ -356,7 +356,7 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
       <section className={estilos.total}>
         {presenciales.length > 0 && hayWeb ? "Presencial más web" : hayWeb ? "Total del carrito web" : "Total estimado"}
         <b>{pesos(totalPresencial + totalWeb)}</b>
-        {presenciales.length > 0 && elegido && <div>{hayWeb && `Presencial ${pesos(totalPresencial)}, `}{hayWeb ? "en " : "En "}{juntar(elegido.lugares.map(l => SUPERMERCADOS[l.cadena]))}</div>}
+        {presenciales.length > 0 && elegido && <div>{hayWeb && `Presencial ${pesos(totalPresencial)}, `}{hayWeb ? "en " : "En "}{juntar(elegido.lugares.map(l => EN_LOCAL[l.cadena]))}</div>}
         {hayWeb && presenciales.length > 0 && <div>Web {pesos(totalWeb)}, en {juntar(webPorCadena.map(l => SUPERMERCADOS[l.cadena]))}</div>}
       </section>
       <p className={`${estilos.texto} ${estilos.separado}`}>

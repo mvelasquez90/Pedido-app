@@ -1,7 +1,7 @@
 import { useState } from "react";
 import ciudades from "../data/ciudades.json";
 import { guardarOpciones } from "../services/hogar";
-import { completarOpciones, SUPERMERCADOS } from "../utils/opciones";
+import { completarOpciones, LOCAL_Y_WEB } from "../utils/opciones";
 import { Medios, Programa, Seccion, Sucursales } from "./CamposOpciones";
 import estilos from "./Detalle.module.css";
 import pantalla from "./Pantalla.module.css";
@@ -47,7 +47,7 @@ export default function PrimerosPasos({ terminar }) {
       </p>
 
       <Seccion titulo="Programas y sucursales" ayuda={`Los supermercados de ${ciudad.nombre}. Marcá las sucursales donde comprás.`}>
-        {Object.entries(SUPERMERCADOS).map(([cadena, nombre]) => {
+        {Object.entries(LOCAL_Y_WEB).map(([cadena, nombre]) => {
           const { sucursales, socio } = opciones.supermercados[cadena];
           const disponibles = ciudad.sucursales.filter(s => s.cadena === cadena);
           return (
