@@ -19,15 +19,15 @@ function diaYMes(fecha) {
 }
 
 // `fecha`: de qué día son los precios. `generado`: cuándo se bajaron, si se sabe.
-// Hasta la hora prevista, los de ayer son los últimos que existen.
+// Hasta la hora prevista, los de ayer son los últimos que existen. El atraso se cuenta
+// desde el primer día que falta: si no, cada mediodía volvería a decir "pendiente".
 export function estadoPrecios({ fecha, generado }, ahora = Date.now()) {
-  const previstaHoy = Date.parse(`${dia(ahora)}T${HORA_PREVISTA}:00-03:00`);
-  const prevista = ahora >= previstaHoy ? previstaHoy : previstaHoy - 86400000;
+  const siguiente = Date.parse(`${fecha}T${HORA_PREVISTA}:00-03:00`) + 86400000;
 
-  if (fecha >= dia(prevista)) {
+  if (ahora < siguiente) {
     return { nivel: "verde", texto: `Precios actualizados ${generado ? cuando(generado, ahora) : `el ${diaYMes(fecha)}`}` };
   }
-  if (ahora - prevista <= HORAS_DE_ESPERA * 3600000) {
+  if (ahora - siguiente <= HORAS_DE_ESPERA * 3600000) {
     return { nivel: "amarillo", texto: `Actualización pendiente: precios del ${diaYMes(fecha)}` };
   }
   return { nivel: "rojo", texto: `Sin actualizar: precios del ${diaYMes(fecha)}` };
