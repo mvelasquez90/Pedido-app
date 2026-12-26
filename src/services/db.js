@@ -21,6 +21,13 @@ export async function guardarLista(lista) {
   await addDoc(coleccion("listas"), { ...lista, por: quienSoy() });
 }
 
+// `datos`: { por, compra } de listas ya guardadas: todas o ninguna. No cambia nada más.
+export async function guardarDatosLista(ids, datos) {
+  const lote = writeBatch(db);
+  ids.forEach(id => lote.update(documento("listas", id), datos));
+  await lote.commit();
+}
+
 export async function guardarProducto(producto) {
   const ref = doc(coleccion("productos"));
   const lote = writeBatch(db);

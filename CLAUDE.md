@@ -98,7 +98,7 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 ### Datos en Firestore
 
 - `productos`: `{ nombre, categoria }`, con `categoria` = `alimentos`, `limpieza` u `otros`, y opcionalmente `marcas`: `[{ variedad, soloOferta, valeIr, opciones: [{ nombre, ean?, medida? }] }]`. Con `marcas: []`, sirve cualquiera. La carga inicial (`productos.json`) incluye `activo`, que la app no usa.
-- `listas`: `{ mes, anio, fecha, items: [{ producto, cantidad, comentario }] }`. `mes` va de 1 a 12. Un ítem puede tener `variedades: [{ variedad, cantidad }]`, que vale mientras sume su `cantidad`. Los ítems de "Otros" también pueden tener `categoria`. `por`: correo de quien la hizo; `editadaPor`: el último que cambió cantidades. Las anteriores al 26/12/2026 no los tienen.
+- `listas`: `{ mes, anio, fecha, items: [{ producto, cantidad, comentario }] }`. `mes` va de 1 a 12. Un ítem puede tener `variedades: [{ variedad, cantidad }]`, que vale mientras sume su `cantidad`. Los ítems de "Otros" también pueden tener `categoria`. `por`: correo de quien la hizo; `editadaPor`: el último que cambió cantidades. Las anteriores al 26/12/2026 no tenían `por`: quien creó el hogar lo completa desde Historial (`DatosLista.jsx`), con `compra`: `web` o `presencial`, que es solo una etiqueta. No usar `modo` para eso: `modo` es de los carritos y los saca de Comparar.
 
 - `hogar/datos`: `{ generado, propuesta, compras }`, un solo documento con las marcas propuestas y las compras de los últimos 24 meses.
 - `listas` guardadas desde un carrito: además `modo` (`presencial` o `web`), `total` y `supermercados`; sus ítems, `ean`, `cadena` y `precio` (de toda la cantidad). Suman a las estadísticas, pero no se muestran en Comparar.
