@@ -47,7 +47,7 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 | `src/components/AgregarProducto.jsx` | Ventana para agregar un producto, al catálogo o solo a esta lista |
 | `src/components/BorrarHistorial.jsx` | En modo administrador, borra todas las listas, desde Estadísticas |
 | `src/components/BarraInferior.jsx` | Secciones (Lista, Buscar, Comparar, Historial y Más) y acciones de la lista |
-| `src/components/Mas.jsx` | Entrada a Marcas, Estadísticas y Opciones; autoselección, modo oscuro, administrador y sesión |
+| `src/components/Mas.jsx` | Entrada a Marcas, Estadísticas y Opciones; autoselección, modo oscuro, administrador, sesión y el botón de Cafecito |
 | `src/components/Historial.jsx` | Listas guardadas: usar, enviar, PDF y borrar |
 | `src/components/Hoja.jsx`, `Fila.jsx` | Ventana que sube desde abajo y renglón de menú |
 | `src/components/Icono.jsx` | Íconos de las pantallas nuevas |
