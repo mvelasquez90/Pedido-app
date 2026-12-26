@@ -257,7 +257,10 @@ a.principal {
 
 .barraCarrito .principal {
   box-sizing: border-box;
-  margin-top: 8px;
+}
+
+.barraCarrito .texto {
+  margin-top: 10px;
 }
 
 .elegir {
@@ -551,6 +554,22 @@ select.campo {
 }
 
 /* Compra web o presencial */
+.compraElegida {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 2px 14px;
+  border-radius: 14px;
+  background: var(--suave);
+  color: var(--verde);
+  font-size: 15px;
+}
+
+.compraElegida svg {
+  flex: none;
+}
+
 .opcionesCompra {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

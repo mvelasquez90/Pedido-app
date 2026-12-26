@@ -121,8 +121,9 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
   const perdidos = [...presenciales, ...deWeb].filter(i => !catalogo.porEan.has(i.ean));
 
   const comoCompra = c => ({ total: c.total, enOferta: Boolean(c.promo), deBanco: Boolean(c.deBanco), producto: c.producto });
+  // ✅ en el carrito web también cuenta lo que devuelven después: ahí se muestran los dos montos
   const descontar = (cadena, compras, local) =>
-    estimarCompra(promosDe(cadena, fecha, local).filter(p => !p.despues), compras.map(comoCompra));
+    estimarCompra(promosDe(cadena, fecha, local).filter(p => !local || !p.despues), compras.map(comoCompra));
 
   const marcados = valenIr(productos);
   const valeIr = ean => carritos.presencial[ean]?.solo ?? marcados.has(ean);
@@ -163,9 +164,17 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
     const subtotal = conPrecio.reduce((t, c) => t + c.total, 0);
     const promo = descontar(cadena, conPrecio, false);
     const { armado, envio } = gastosWeb(opciones, cadena);
-    return [{ cadena, compras, conPrecio, subtotal, promo, armado, envio, total: (promo ? promo.total : subtotal) + armado + envio }];
+    // ✅ la web muestra la oferta de Carrefour Banco recién al elegir esa tarjeta
+    const enSuWeb = conPrecio.reduce((t, c) => t + (c.deBanco ? c.sinBanco : c.total), 0);
+    const gastos = armado + envio;
+    return [{
+      cadena, compras, conPrecio, subtotal, promo, armado, envio, enSuWeb,
+      sinPromo: enSuWeb + gastos, total: (promo ? promo.total : subtotal) + gastos
+    }];
   });
   const totalWeb = webPorCadena.reduce((t, l) => t + l.total, 0);
+  const totalSinPromo = webPorCadena.reduce((t, l) => t + l.sinPromo, 0);
+  const conDescuento = Math.round(totalSinPromo) > Math.round(totalWeb);
   const totalPresencial = elegido?.total || 0;
   const hayWeb = webPorCadena.length > 0;
 
@@ -317,9 +326,22 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
               : null;
             return (
               <div key={l.cadena} className={`${estilos.linea} ${estilos.separado}`}>
-                <div className={estilos.extremos}><b>{SUPERMERCADOS[l.cadena]}</b><b>{pesos(l.total)}</b></div>
+                <div className={estilos.extremos}><b>{SUPERMERCADOS[l.cadena]}</b><b>{pesos(l.sinPromo)}</b></div>
+                {describirGastos(l) && <div className={estilos.texto}>{pesos(l.enSuWeb)} de productos, más {describirGastos(l)}</div>}
+                {Math.round(l.enSuWeb) > Math.round(l.subtotal) && <div className={estilos.oferta}>−{pesos(l.enSuWeb - l.subtotal)}: ofertas pagando con Carrefour Banco</div>}
                 {l.promo && <div className={estilos.oferta}>{describirPromo(l.promo)}</div>}
-                {describirGastos(l) && <div className={estilos.texto}>Incluye {describirGastos(l)}</div>}
+                {Math.round(l.sinPromo) > Math.round(l.total) && (
+                  <>
+                    <div className={estilos.extremos}><b>Vas a pagar</b><b>{pesos(l.total)}</b></div>
+                    {l.promo && (
+                      <div className={estilos.texto}>
+                        {l.promo.despues
+                          ? `Es un reintegro: en la web pagás ${pesos(l.total + l.promo.ahorro)} y después te devuelven ${pesos(l.promo.ahorro)}.`
+                          : `El carrito de la web no muestra este descuento. Si es un reintegro, pagás ${pesos(l.total + l.promo.ahorro)} y después te devuelven ${pesos(l.promo.ahorro)}.`}
+                      </div>
+                    )}
+                  </>
+                )}
                 {faltaEnvio(opciones, l.cadena) && <div className={estilos.error}>No incluye el envío: completá cuánto te cobra en Más &gt; Opciones</div>}
                 {minimo > l.subtotal && <div className={estilos.error}>No llega a la compra mínima de su web, {pesos(minimo)}: faltan {pesos(minimo - l.subtotal)}</div>}
                 {l.compras.map(c => (
@@ -354,7 +376,8 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
       )}
 
       <section className={estilos.total}>
-        {presenciales.length > 0 && hayWeb ? "Presencial más web" : hayWeb ? "Total del carrito web" : "Total estimado"}
+        {hayWeb && conDescuento && <div>Total carrito web: {pesos(totalSinPromo)}</div>}
+        {presenciales.length > 0 && hayWeb ? "Vas a pagar, presencial más web" : !hayWeb ? "Total estimado" : conDescuento ? "Vas a pagar" : "Total carrito web"}
         <b>{pesos(totalPresencial + totalWeb)}</b>
         {presenciales.length > 0 && elegido && <div>{hayWeb && `Presencial ${pesos(totalPresencial)}, `}{hayWeb ? "en " : "En "}{juntar(elegido.lugares.map(l => EN_LOCAL[l.cadena]))}</div>}
         {hayWeb && presenciales.length > 0 && <div>Web {pesos(totalWeb)}, en {juntar(webPorCadena.map(l => SUPERMERCADOS[l.cadena]))}</div>}

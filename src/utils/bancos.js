@@ -310,7 +310,7 @@ export function estimarCompra(propias, compras) {
     const { tope, sinTope } = leerTope(texto);
     if (descuento > 0) {
       (grupos[p.con] ||= []).push({
-        porcentaje: p.porcentaje, cuenta: p.cuenta, tope, sinTope, compraMinima,
+        porcentaje: p.porcentaje, cuenta: p.cuenta, tope, sinTope, compraMinima, despues: p.despues,
         ahorro: Math.min(descuento, tope || Infinity),
         llegaAlTope: Boolean(tope) && descuento >= tope,
         afuera: compras.length - entran.length

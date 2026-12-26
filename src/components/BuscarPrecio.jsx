@@ -369,6 +369,9 @@ function BarraCarrito({ producto, precio: { cadena }, pieza, cantidad, web, cata
 
   return (
     <div className={`${estilos.flotante} ${estilos.barraCarrito}`} role="status">
+      <button className={estilos.principal} onClick={sumar}>
+        {enCarritoWeb ? "✓ En mi carrito web · Actualizar" : "Guardar en mi carrito web y seguir buscando"}
+      </button>
       <div className={estilos.texto}>
         {enlace
           ? `${CON_CARRITO[cadena] ? "" : `${nombre} no permite cargar el carrito desde acá: se abre el producto y agregás ${cuanto}. `}Iniciá sesión en su web y revisá tu sucursal.`
@@ -377,13 +380,10 @@ function BarraCarrito({ producto, precio: { cadena }, pieza, cantidad, web, cata
       </div>
       {enlace && (
         // ✅ siempre la misma pestaña, para no abrir una por producto
-        <a href={enlace} target={`super-${cadena}`} referrerPolicy="no-referrer" className={estilos.principal}>
+        <a href={enlace} target={`super-${cadena}`} referrerPolicy="no-referrer" className={`${estilos.boton} ${estilos.ancho}`}>
           {CON_CARRITO[cadena] ? `Agregar al carrito de ${nombre} · ${cuanto}` : `Abrir en ${nombre} · ${cuanto}`}
         </a>
       )}
-      <button className={`${estilos.boton} ${estilos.ancho}`} onClick={sumar}>
-        {enCarritoWeb ? "✓ En mi carrito web · Actualizar" : "Guardar en mi carrito web y seguir buscando"}
-      </button>
     </div>
   );
 }
@@ -450,13 +450,27 @@ const COMPRAS = [
   { id: "presencial", icono: "local", nombre: "Compra presencial" }
 ];
 
+// Una vez elegida se muestra solo esa, para no cambiarla sin querer.
 function ElegirCompra({ compra, elegir }) {
+  const [cambiando, setCambiando] = useState(false);
+  const elegida = COMPRAS.find(c => c.id === compra);
+
+  if (elegida && !cambiando) {
+    return (
+      <section aria-label="Cómo comprás" className={estilos.compraElegida}>
+        <Icono nombre={elegida.icono} />
+        <b className={estilos.crece}>{elegida.nombre}</b>
+        <button className={estilos.enlace} aria-label="Cambiar cómo comprás" onClick={() => setCambiando(true)}>Cambiar</button>
+      </section>
+    );
+  }
+
   return (
     <section aria-label="Cómo preferís comprar" style={{ marginBottom: 14 }}>
       <h2 className={estilos.subtitulo} style={{ marginBottom: 8 }}>¿Cómo preferís comprar?</h2>
       <div className={estilos.opcionesCompra}>
         {COMPRAS.map(c => (
-          <button key={c.id} aria-pressed={compra === c.id} onClick={() => elegir(c.id)}>
+          <button key={c.id} aria-pressed={compra === c.id} onClick={() => { elegir(c.id); setCambiando(false); }}>
             <Icono nombre={c.icono} />{c.nombre}
           </button>
         ))}
