@@ -1,7 +1,8 @@
+import { describirCon } from "./bancos";
 import { calcularCantidades } from "./buscador";
 import { preciosPorSupermercado } from "./comparador";
 import { describirOpcion } from "./marcas";
-import { pesos } from "./formato";
+import { fechaCorta, pesos } from "./formato";
 import { EN_LOCAL, SUPERMERCADOS } from "./opciones";
 import { sumarPlus } from "./plus";
 import { buscarIgual } from "./similares";
@@ -159,8 +160,21 @@ export function nombreEnHogar(producto, productos, hogar) {
   return (comprado && buscarIgual(comprado, productos)?.nombre) || nombreDe(producto);
 }
 
-// Lista para el historial. `modo`: "presencial" o "web". El detalle va como comentario: así sirve igual para el PDF.
-export function listaDelCarrito({ lugares, faltan, total }, modo, nombrar) {
+// Cuánto y cómo se paga en un supermercado, para guardarlo y mandarlo. Firestore no acepta `undefined`.
+function pagoDe({ cadena, compras, promo, total }) {
+  const con = promo?.con || (compras.some(c => c.deBanco) ? "Carrefour Banco" : "");
+  return {
+    cadena,
+    total: Math.round(total),
+    con,
+    ahorro: Math.round(promo?.ahorro || 0),
+    despues: Boolean(promo?.despues),
+    porCuenta: Boolean(promo?.porCuenta)
+  };
+}
+
+// Lista para el historial. `fecha`: el día de las promos, "2026-12-26". `modo`: "presencial" o "web". El detalle va como comentario: así sirve igual para el PDF.
+export function listaDelCarrito({ lugares, faltan, total }, modo, nombrar, fecha) {
   const item = ({ producto, cantidad }, extra) => ({
     producto: nombrar(producto),
     cantidad,
@@ -172,6 +186,8 @@ export function listaDelCarrito({ lugares, faltan, total }, modo, nombrar) {
     modo,
     total: Math.round(total),
     supermercados: lugares.map(l => l.cadena),
+    pagos: lugares.map(pagoDe),
+    fechaPromos: fecha,
     items: [
       ...lugares.flatMap(l => l.compras.map(c => item(c, { cadena: l.cadena, precio: Math.round(c.total) }))),
       ...faltan.map(r => item(r))
@@ -181,13 +197,22 @@ export function listaDelCarrito({ lugares, faltan, total }, modo, nombrar) {
 
 export const MODOS_COMPRA = { presencial: "Compra presencial", web: "Compra web" };
 
-// Para WhatsApp: qué comprar en cada supermercado.
-export function textoDelCarrito({ modo, items, total }) {
+export function describirPago({ cadena, total, con, ahorro, despues, porCuenta }, tiendas) {
+  const como = !con ? "sin promo" : despues
+    ? `${describirCon(con)}: pagás ${pesos(total + ahorro)} y después te devuelven ${pesos(ahorro)}`
+    : `${describirCon(con)}${ahorro ? `, ${pesos(ahorro)} menos` : ""}`;
+  return `- ${tiendas[cadena]}: ${pesos(total)}, ${como}${porCuenta ? " (depende de tu cuenta: confirmalo)" : ""}`;
+}
+
+// Para WhatsApp: qué comprar en cada supermercado, cuánto se paga y con qué. Las guardadas antes no tienen `pagos`.
+export function textoDelCarrito({ modo, items, total, pagos = [], fechaPromos }) {
+  const tiendas = modo === "presencial" ? EN_LOCAL : SUPERMERCADOS;
   const linea = i => `- ${i.comentario || i.producto} x${i.cantidad}${i.precio ? ` · ${pesos(i.precio)}` : ""}`;
   const cadenas = [...new Set(items.map(i => i.cadena || ""))];
   return [
     MODOS_COMPRA[modo],
-    ...cadenas.map(c => `${c ? (modo === "presencial" ? EN_LOCAL : SUPERMERCADOS)[c] : "Sin precio"}:\n${items.filter(i => (i.cadena || "") === c).map(linea).join("\n")}`),
-    `Total estimado: ${pesos(total)}`
+    ...cadenas.map(c => `${c ? tiendas[c] : "Sin precio"}:\n${items.filter(i => (i.cadena || "") === c).map(linea).join("\n")}`),
+    ...(pagos.length ? [`Cómo pagar${pagos.some(p => p.con) ? `, con las promos del ${fechaCorta(fechaPromos)}` : ""}:\n${pagos.map(p => describirPago(p, tiendas)).join("\n")}`] : []),
+    `Total a pagar, estimado: ${pesos(total)}`
   ].join("\n\n");
 }

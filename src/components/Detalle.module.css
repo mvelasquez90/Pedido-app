@@ -414,8 +414,19 @@ select.campo {
   border-radius: 18px;
   background: var(--verde);
   color: var(--sobre-verde);
-  font-size: 14px;
+  font-size: 17px;
   line-height: 1.45;
+}
+
+/* En los carritos y sus totales, la letra va más grande */
+.carrito .texto,
+.carrito .oferta,
+.carrito .error {
+  font-size: 16px;
+}
+
+.carrito .extremos {
+  font-size: 17px;
 }
 
 .total b {
@@ -504,14 +515,17 @@ select.campo {
   scrollbar-width: none;
 }
 
-/* Con el mouse no se puede deslizar: pasan al renglón de abajo */
+/* Con el mouse se desliza con la barra */
 @media (min-width: 481px), (hover: hover) and (pointer: fine) {
   .filtros {
-    flex-wrap: wrap;
+    padding-bottom: 10px;
+    scrollbar-color: var(--gris) transparent;
+    scrollbar-width: thin;
   }
 }
 
 .filtros .boton {
+  flex: none;
   border-radius: 22px;
 }
 

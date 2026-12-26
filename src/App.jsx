@@ -26,7 +26,7 @@ import {
   formatearItem,
   normalizarItem
 } from "./utils/items";
-import { escribirCategorias, escribirTexto } from "./utils/pdf";
+import { escribirCategorias, escribirCompra } from "./utils/pdf";
 import { categoriaDe } from "./utils/lista";
 import { textoDelCarrito } from "./utils/carrito";
 import { proponerMarcas } from "./utils/marcas";
@@ -660,7 +660,7 @@ function generarTexto() {
 
   function generarPDF() {
     const doc = new jsPDF();
-    escribirTexto(doc, generarTexto());
+    escribirLista(doc, generarLista());
     doc.save("lista.pdf");
   }
 
@@ -685,17 +685,21 @@ const texto = generarTextoLista(itemsNormalizados);
 
 
 
-function generarPDFLista(lista) {
-  const doc = new jsPDF();
-
-  const { alimentos, limpieza, otros } = agruparItemsPDF(lista.items);
+// ✅ en dos columnas
+function escribirLista(doc, items) {
+  const { alimentos, limpieza, otros } = agruparItemsPDF(items);
 
   escribirCategorias(doc, [
     { titulo: "Alimentos:", items: alimentos },
     { titulo: "Limpieza:", items: limpieza },
     { titulo: "Otros:", items: otros }
   ]);
+}
 
+function generarPDFLista(lista) {
+  const doc = new jsPDF();
+  if (lista.modo) escribirCompra(doc, lista);
+  else escribirLista(doc, lista.items);
   doc.save(`lista-${lista.mes}-${lista.anio}.pdf`);
 }
 
@@ -771,7 +775,8 @@ function usarDeNuevo(lista) {
 }
 
 // ✅ vuelve a armar un carrito guardado
-function usarCarrito({ modo: cual, items }) {
+// `cual`: una compra presencial también se puede usar en el carrito web.
+function usarCarrito({ modo, items }, cual = modo) {
   const anterior = carritos[cual];
   carritos.reemplazar(cual, Object.fromEntries(items.filter(i => i.ean && (cual === "presencial" || i.cadena)).map(i => [
     i.ean, { cantidad: i.cantidad, ...(i.cadena && { cadena: i.cadena }) }
@@ -779,7 +784,22 @@ function usarCarrito({ modo: cual, items }) {
   ir("buscar");
   setCompra(cual);
   setEnCarrito(true);
-  avisarConDeshacer("Carrito cargado", () => carritos.reemplazar(cual, anterior));
+  const sinPrecio = cual === "web" ? items.filter(i => !i.cadena).length : 0;
+  avisarConDeshacer(sinPrecio ? `Carrito cargado, sin ${sinPrecio} que no ${sinPrecio === 1 ? "tenía" : "tenían"} precio` : "Carrito cargado", () => carritos.reemplazar(cual, anterior));
+}
+
+function vaciarCarrito(cual) {
+  const { [cual]: anterior, lugar } = carritos;
+  carritos.reemplazar(cual, {});
+  if (cual === "presencial") carritos.reemplazar("lugar", null);
+  avisarConDeshacer("Carrito vacío", () => {
+    carritos.reemplazar(cual, anterior);
+    carritos.reemplazar("lugar", lugar);
+  });
+}
+
+function enviarCarritos(listas) {
+  window.open(`https://wa.me/?text=${encodeURIComponent(listas.map(textoDelCarrito).join("\n\n"))}`);
 }
 
 // ✅ se arrepintió de ir: `web` es el carrito web con todo, y `quedan`, lo que la web no tiene
@@ -977,6 +997,8 @@ const faltantes = sugeridos.filter(
     compra={compra}
     setCompra={setCompra}
     pasarAWeb={pasarAWeb}
+    vaciarCarritos={vaciarCarrito}
+    enviarCarritos={enviarCarritos}
     carritos={carritos}
     enCarrito={enCarrito}
     verCarrito={ver => {
@@ -1037,6 +1059,7 @@ const faltantes = sugeridos.filter(
     facil={facil}
     verPrecios={() => ir("precios")}
     reutilizar={usarDeNuevo}
+    usarEnWeb={l => usarCarrito(l, "web")}
     enviar={enviarLista}
     descargar={generarPDFLista}
     borrar={eliminarLista}

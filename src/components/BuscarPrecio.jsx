@@ -3,7 +3,7 @@ import usePlus from "../hooks/usePlus";
 import usePreciosWeb from "../hooks/usePreciosWeb";
 import { usePromosPorLugar } from "../hooks/usePromos";
 import { cargarCatalogo, cargarNombresWeb } from "../services/hogar";
-import { describirCuenta, estimarPorCantidad, estimarPrecio, LUGARES, quedaExcluido, sinSumarse } from "../utils/bancos";
+import { describirCon, describirCuenta, estimarPorCantidad, estimarPrecio, LUGARES, quedaExcluido, sinSumarse } from "../utils/bancos";
 import { buscarPrecios, calcularCantidades, compararLugares, elegirMejor, ofertaPorCantidad, ordenarPara, sePuedeBuscar, sumarNombresWeb } from "../utils/buscador";
 import { proximosDias } from "../utils/fecha";
 import { describirGastos, describirSucursal, fechaCorta, pesos, POR_MEDIDA, porMedida } from "../utils/formato";
@@ -39,12 +39,6 @@ function describirMinimos(supermercados) {
     .sort(([a], [b]) => b - a)
     .map(([monto, nombres]) => `${pesos(Number(monto))} en ${new Intl.ListFormat("es").format(nombres)}`)
     .join("; ");
-}
-
-// "con Naranja X", "por ser jubilado"
-function describirCon(con) {
-  if (con.startsWith("Jubilados")) return con.replace("Jubilados", "por ser jubilado");
-  return `con ${con === "Cualquier medio de pago" ? "cualquier medio de pago" : con}`;
 }
 
 const describirTope = ({ tope, mensual }) => `${pesos(tope)}${mensual ? " por mes" : ""}`;
@@ -399,7 +393,7 @@ function BarraCarrito({ producto, precio: { cadena }, pieza, cantidad, web, cata
 // Busca un producto cualquiera y muestra dónde está más barato, también con las promociones
 // de los bancos marcados en Opciones. No cambia la lista ni la comparación.
 // `compra`: "web", "presencial" o null si todavía no eligió. `facil`: solo presencial, sin preguntar.
-export default function BuscarPrecio({ opciones, texto, setTexto, facil, compra: elegida, setCompra, carritos, enCarrito, verCarrito, productos, hogar, guardarCarritos, pasarAWeb }) {
+export default function BuscarPrecio({ opciones, texto, setTexto, facil, compra: elegida, setCompra, carritos, enCarrito, verCarrito, productos, hogar, guardarCarritos, pasarAWeb, vaciarCarritos, enviarCarritos }) {
   const compra = facil ? "presencial" : elegida;
   const [catalogo, setCatalogo] = useState(null);
   const [fallo, setFallo] = useState(false);
@@ -431,6 +425,8 @@ export default function BuscarPrecio({ opciones, texto, setTexto, facil, compra:
           hogar={hogar}
           guardar={guardarCarritos}
           pasarAWeb={pasarAWeb}
+          vaciar={vaciarCarritos}
+          enviar={enviarCarritos}
         />
       ) : compra && (
         <Buscador

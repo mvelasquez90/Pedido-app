@@ -234,6 +234,12 @@ function leerCompraMinima(texto) {
   return leerMonto(texto, /(?:m[ií]nimo de compra|iguales o superiores a)[^$\d]{0,10}\$ ?(\d[\d.]{3,})/i);
 }
 
+// "con Naranja X", "por ser jubilado"
+export function describirCon(con) {
+  if (con.startsWith("Jubilados")) return con.replace("Jubilados", "por ser jubilado");
+  return `con ${con === "Cualquier medio de pago" ? "cualquier medio de pago" : con}`;
+}
+
 // Si hay más de un porcentaje porque no se sabe qué cuenta de Banco Patagonia tiene.
 const dependeDeLaCuenta = promos => promos.some(p => p.cuenta) && new Set(promos.map(p => p.porcentaje)).size > 1;
 

@@ -24,7 +24,7 @@ const esDe = (l, filtro) => (filtro === "todas" || (filtro === "lista" ? !l.modo
 // Listas guardadas, de la más nueva a la más vieja. Las de un carrito dicen si fue compra web o presencial.
 // `nombres`: los de las personas del hogar, por correo; las listas de antes no dicen quién las hizo.
 // `facil`: solo los carritos presenciales.
-export default function Historial({ listas: todas, nombres, facil, verPrecios, reutilizar, enviar, descargar, borrar, formatearFecha }) {
+export default function Historial({ listas: todas, nombres, facil, verPrecios, reutilizar, usarEnWeb, enviar, descargar, borrar, formatearFecha }) {
   const [abierta, setAbierta] = useState(null);
   const [filtro, setFiltro] = useState("todas");
   const [completando, setCompletando] = useState(null); // listas a las que se les elige quién las hizo y cómo
@@ -94,7 +94,8 @@ export default function Historial({ listas: todas, nombres, facil, verPrecios, r
         <Hoja titulo={titulo(abierta)} cerrar={() => setAbierta(null)}>
           <p className={estilos.nota}>{(abierta.items || []).map(i => (abierta.modo && i.comentario) || i.producto).join(", ")}</p>
           <Fila icono="historial" texto="Usar de nuevo" detalle={abierta.modo ? "Vuelve a armar ese carrito, con los precios de hoy" : "Reemplaza lo que tengas elegido"} alTocar={elegir(reutilizar)} />
-          <Fila icono="enviar" texto="Enviar por WhatsApp" alTocar={elegir(enviar)} />
+          {abierta.modo === "presencial" && !facil && <Fila icono="web" texto="Usar en compra web" detalle="Pasa estos productos al carrito web, con los precios de hoy" alTocar={elegir(usarEnWeb)} />}
+          <Fila icono="enviar" texto="Enviar por WhatsApp" detalle={abierta.modo ? "Con el total a pagar y con qué conviene pagar" : undefined} alTocar={elegir(enviar)} />
           <Fila icono="pdf" texto="Descargar PDF" alTocar={elegir(descargar)} />
           {puedeElegir && <Fila icono="lapiz" texto={abierta.modo ? "Quién la hizo" : "Quién la hizo y cómo se compró"} detalle={abierta.por ? nombrePersona(nombres, abierta.por) : "No está anotado"} alTocar={elegir(l => setCompletando([l]))} />}
           <Fila icono="borrar" texto="Borrar esta lista" peligro alTocar={elegir(l => borrar(l.id))} />

@@ -70,10 +70,12 @@
   scrollbar-width: none;
 }
 
-/* Con el mouse no se puede deslizar: pasan al renglón de abajo */
+/* Con el mouse se desliza con la barra */
 @media (min-width: 481px), (hover: hover) and (pointer: fine) {
   .filtros {
-    flex-wrap: wrap;
+    padding-bottom: 10px;
+    scrollbar-color: var(--gris) transparent;
+    scrollbar-width: thin;
   }
 }
 

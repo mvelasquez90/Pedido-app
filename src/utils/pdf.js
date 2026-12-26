@@ -1,4 +1,7 @@
+import { fechaCorta, pesos } from "./formato";
 import { compararPorProducto, formatearItem } from "./items";
+import { EN_LOCAL, SUPERMERCADOS } from "./opciones";
+import { describirPago, MODOS_COMPRA } from "./carrito";
 
 const MARGEN = 10;
 const ALTO_LINEA = 6;
@@ -7,23 +10,6 @@ const SEPARACION = 4;
 
 function limiteInferior(doc) {
   return doc.internal.pageSize.getHeight() - MARGEN;
-}
-
-// Texto corrido: agrega páginas y corta los renglones que no entran a lo ancho.
-export function escribirTexto(doc, texto) {
-  const ancho = doc.internal.pageSize.getWidth() - MARGEN * 2;
-  let y = MARGEN;
-
-  texto.split("\n").forEach(renglon => {
-    doc.splitTextToSize(renglon, ancho).forEach(linea => {
-      if (y > limiteInferior(doc)) {
-        doc.addPage();
-        y = MARGEN;
-      }
-      doc.text(linea, MARGEN, y);
-      y += ALTO_LINEA;
-    });
-  });
 }
 
 // Cada categoría va en dos columnas y sigue en otra página si no entra.
@@ -92,4 +78,63 @@ export function escribirCategorias(doc, categorias) {
 
     y += ALTO_LINEA * 2;
   });
+}
+
+// La compra de un carrito, en columnas: producto, cantidad y precio, por supermercado, y cómo pagar.
+export function escribirCompra(doc, { modo, items, total, pagos = [], fechaPromos }) {
+  const tiendas = modo === "presencial" ? EN_LOCAL : SUPERMERCADOS;
+  const derecha = doc.internal.pageSize.getWidth() - MARGEN;
+  const ancho = derecha - MARGEN;
+  const cantidadX = derecha - 35;
+  let y = MARGEN;
+
+  const lugarPara = lineas => {
+    if (y + (lineas - 1) * ALTO_LINEA <= limiteInferior(doc)) return;
+    doc.addPage();
+    y = MARGEN;
+  };
+  const letra = estilo => doc.setFont("helvetica", estilo);
+  const escribir = (texto, estilo = "normal") => {
+    letra(estilo);
+    doc.splitTextToSize(texto, ancho).forEach(linea => {
+      lugarPara(1);
+      doc.text(linea, MARGEN, y);
+      y += ALTO_LINEA;
+    });
+  };
+
+  doc.setFontSize(12);
+  escribir(MODOS_COMPRA[modo], "bold");
+  y += SEPARACION;
+
+  [...new Set(items.map(i => i.cadena || ""))].forEach(cadena => {
+    // ✅ el título no queda solo al final de una página
+    lugarPara(3);
+    letra("bold");
+    doc.text(cadena ? tiendas[cadena] : "Sin precio", MARGEN, y);
+    doc.text("Cant.", cantidadX, y, { align: "right" });
+    doc.text("Precio", derecha, y, { align: "right" });
+    doc.line(MARGEN, y + 1.5, derecha, y + 1.5);
+    y += ALTO_LINEA + 1;
+    letra("normal");
+    items.filter(i => (i.cadena || "") === cadena).forEach(i => {
+      const lineas = doc.splitTextToSize(i.comentario || i.producto, cantidadX - MARGEN - 15);
+      lugarPara(lineas.length);
+      doc.text(String(i.cantidad), cantidadX, y, { align: "right" });
+      if (i.precio) doc.text(pesos(i.precio), derecha, y, { align: "right" });
+      lineas.forEach(linea => {
+        doc.text(linea, MARGEN, y);
+        y += ALTO_LINEA;
+      });
+    });
+    y += SEPARACION;
+  });
+
+  if (pagos.length) {
+    lugarPara(2);
+    escribir(`Cómo pagar${pagos.some(p => p.con) ? `, con las promos del ${fechaCorta(fechaPromos)}` : ""}`, "bold");
+    pagos.forEach(p => escribir(describirPago(p, tiendas)));
+    y += SEPARACION;
+  }
+  escribir(`Total a pagar, estimado: ${pesos(total)}`, "bold");
 }

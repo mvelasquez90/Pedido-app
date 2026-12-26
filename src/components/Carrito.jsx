@@ -3,7 +3,7 @@ import toast from "react-hot-toast";
 import usePlus from "../hooks/usePlus";
 import usePreciosWeb from "../hooks/usePreciosWeb";
 import { usePromosPorLugar } from "../hooks/usePromos";
-import { estimarCompra, estimarPrecio } from "../utils/bancos";
+import { describirCon, estimarCompra, estimarPrecio } from "../utils/bancos";
 import { armarElegido, armarPlanes, cotizar, listaDelCarrito, nombreDe, nombreEnHogar, valenIr } from "../utils/carrito";
 import { proximosDias } from "../utils/fecha";
 import { describirGastos, pesos } from "../utils/formato";
@@ -24,12 +24,11 @@ const aItems = carrito => Object.entries(carrito).map(([ean, { cantidad }]) => (
 function describirPromo({ con, porcentajes: [menor, mayor], ahorro, llegaAlTope, tope, sinTope, mensual, porCuenta }) {
   const porMes = mensual ? " por mes" : "";
   const limite = llegaAlTope ? `, llega al tope de ${pesos(tope)}${porMes}` : tope ? `, tope ${pesos(tope)}${porMes}` : sinTope ? ", sin tope" : "";
-  const como = con.startsWith("Jubilados") ? con.replace("Jubilados", "por ser jubilado") : `con ${con === "Cualquier medio de pago" ? "cualquier medio de pago" : con}`;
-  return `−${pesos(ahorro)}: ${menor === mayor ? menor : `${menor} a ${mayor}`}% ${como}${limite}${porCuenta ? ". Depende de tu cuenta: confirmá cuál aplica" : ""}`;
+  return `−${pesos(ahorro)}: ${menor === mayor ? menor : `${menor} a ${mayor}`}% ${describirCon(con)}${limite}${porCuenta ? ". Depende de tu cuenta: confirmá cuál aplica" : ""}`;
 }
 
 // `lugares`: dónde se puede comprar, [{ cadena, total }]. `donde`: el supermercado de este producto.
-function Producto({ producto, cantidad, pieza, detalle, precio, cambiar, lugares = [], donde, mudar }) {
+function Producto({ producto, cantidad, pieza, detalle, precio, cambiar, lugares = [], donde, mudar, tiendas = EN_LOCAL }) {
   const nombre = nombreDe(producto);
   return (
     <div className={estilos.renglon}>
@@ -39,7 +38,7 @@ function Producto({ producto, cantidad, pieza, detalle, precio, cambiar, lugares
         {precio && <div className={estilos.texto}>{precio}</div>}
         {lugares.length > 0 && (
           <select value={donde} onChange={e => mudar(e.target.value)} aria-label={`Dónde comprar ${nombre}`} className={estilos.campo} style={{ height: 44, marginTop: 6, fontSize: 15 }}>
-            {lugares.map(l => <option key={l.cadena} value={l.cadena}>{EN_LOCAL[l.cadena]} · {pesos(l.total)}</option>)}
+            {lugares.map(l => <option key={l.cadena} value={l.cadena}>{tiendas[l.cadena]} · {l.total ? pesos(l.total) : "no disponible"}</option>)}
           </select>
         )}
       </div>
@@ -98,7 +97,7 @@ function Plan({ plan, elegido, elegir, etiqueta, ahorro, pocos = [] }) {
 }
 
 // Los dos carritos, con lo que cuesta cada uno y dónde conviene ir. No cambia la lista del mes.
-export default function Carrito({ catalogo: oficial, opciones, carritos, facil, productos, hogar, guardar, pasarAWeb }) {
+export default function Carrito({ catalogo: oficial, opciones, carritos, facil, productos, hogar, guardar, pasarAWeb, vaciar, enviar }) {
   const [clave, setClave] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [dias] = useState(proximosDias);
@@ -155,6 +154,8 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
     Object.entries({ ...lugarDe, [ean]: cadena }).forEach(([e, c]) => carritos.poner("presencial", e, { cadena: c }));
     setClave("propio");
   };
+  // ✅ otro solo lugar que tiene todo, o lo mismo, y sale menos que lo que se está viendo
+  const [mejorLugar] = elegido ? uno.filter(p => p !== elegido && p.faltan.length <= elegido.faltan.length && Math.round(p.total) < Math.round(elegido.total)) : [];
   const pocos = armado.lugares.length > 1
     ? armado.lugares.filter(l => l.compras.length < opciones.minimoProductos && !l.compras.some(c => valeIr(c.ean))).map(l => l.cadena)
     : [];
@@ -165,7 +166,7 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
   // El carrito web: cada producto donde dice `cadenaDe(ean)`.
   const armarWeb = (cotizados, cadenaDe) => Object.keys(SUPERMERCADOS).flatMap(cadena => {
     const compras = cotizados.filter(r => cadenaDe(r.producto.ean) === cadena).map(r => ({
-      ...r.precios.find(p => p.cadena === cadena), ean: r.producto.ean, producto: r.producto, cantidad: r.cantidad, pieza: r.pieza
+      ...r.precios.find(p => p.cadena === cadena), ean: r.producto.ean, producto: r.producto, cantidad: r.cantidad, pieza: r.pieza, precios: r.precios
     }));
     if (!compras.length) return [];
     const conPrecio = compras.filter(c => c.total);
@@ -205,19 +206,23 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
 
   const nombrar = producto => nombreEnHogar(producto, productos, hogar);
 
-  async function terminar() {
-    setGuardando(true);
+  function armarListas() {
     const listas = [];
-    if (presenciales.length && elegido) listas.push(listaDelCarrito(elegido, "presencial", nombrar));
+    if (presenciales.length && elegido) listas.push(listaDelCarrito(elegido, "presencial", nombrar, fecha));
     if (hayWeb) {
       listas.push(listaDelCarrito({
-        lugares: webPorCadena.map(l => ({ cadena: l.cadena, compras: l.conPrecio })),
+        lugares: webPorCadena.map(l => ({ ...l, compras: l.conPrecio })),
         faltan: webPorCadena.flatMap(l => l.compras.filter(c => !c.total)),
         total: totalWeb
-      }, "web", nombrar));
+      }, "web", nombrar, fecha));
     }
+    return listas;
+  }
+
+  async function terminar() {
+    setGuardando(true);
     try {
-      await guardar(listas);
+      await guardar(armarListas());
     } catch (error) {
       console.error(error);
       toast.error("No se pudo guardar. Revisá la conexión: tus productos siguen acá.");
@@ -230,7 +235,7 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
   }
 
   return (
-    <div>
+    <div className={estilos.carrito}>
       {usaPromos && (
         <label className={estilos.renglon}>
           Compro
@@ -246,6 +251,13 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
           {cuantos(perdidos.length)} ya no figura{perdidos.length > 1 && "n"} en los precios de hoy.{" "}
           <button className={estilos.enlace} onClick={() => perdidos.forEach(i => ["presencial", "web"].forEach(cual => carritos.poner(cual, i.ean, { cantidad: 0 })))}>Sacar</button>
         </p>
+      )}
+
+      {listo && mejorLugar && (
+        <section className={estilos.cartel} role="status">
+          <b>En {EN_LOCAL[mejorLugar.lugares[0].cadena]} sale {pesos(elegido.total - mejorLugar.total)} menos:</b> {mejorLugar.faltan.length ? "tiene los mismos productos" : "tiene todos los productos"} y pagarías {pesos(mejorLugar.total)}.
+          <button className={`${estilos.boton} ${estilos.ancho}`} onClick={() => setClave(claveDe(mejorLugar))}>Comprar todo en {EN_LOCAL[mejorLugar.lugares[0].cadena]}</button>
+        </section>
       )}
 
       {presenciales.length > 0 && (
@@ -266,6 +278,22 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
               />
             ))}
           </section>
+
+          {!facil && (
+            <section className={estilos.tarjeta}>
+              <h2>¿Preferís comprar por la web?</h2>
+              <p className={estilos.texto}>
+                {!listo ? "Buscando precios..." : !pasan.length ? "Ninguno de estos productos está en la web." : (<>
+                Pagarías {pesos(webSiPasa.reduce((t, l) => t + l.total, 0))}
+                {webSiPasa.some(l => describirGastos(l)) && `, con ${juntar(webSiPasa.filter(l => describirGastos(l)).map(l => `${describirGastos(l)} en ${SUPERMERCADOS[l.cadena]}`))}`}
+                , en {juntar(webSiPasa.map(l => SUPERMERCADOS[l.cadena]))}{hayWeb && ", contando lo que ya tenés en el carrito web"}.
+                {" "}El precio final puede variar.
+                {sinWeb > 0 && ` ${cuantos(sinWeb)} no ${sinWeb === 1 ? "está" : "están"} en la web: ${sinWeb === 1 ? "queda" : "quedan"} en el carrito presencial.`}
+                </>)}
+              </p>
+              <button className={`${estilos.boton} ${estilos.ancho}`} disabled={guardando || !listo || !pasan.length} onClick={pasar}>Pasar a compra web</button>
+            </section>
+          )}
 
           {uno.length > 0 && (
             <section className={estilos.tarjeta}>
@@ -375,7 +403,11 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
                     producto={c.producto}
                     cantidad={c.cantidad}
                     pieza={c.pieza}
-                    precio={c.total ? pesos(c.total) : listo ? "No está disponible en esa cantidad" : "Buscando..."}
+                    precio={c.total ? pesos(c.total) : !listo ? "Buscando..." : c.precios.length ? `No está disponible en ${SUPERMERCADOS[l.cadena]}. Elegí dónde comprarlo:` : "No está disponible en esa cantidad"}
+                    tiendas={SUPERMERCADOS}
+                    lugares={c.total || !listo || !c.precios.length ? [] : [{ cadena: l.cadena }, ...c.precios]}
+                    donde={l.cadena}
+                    mudar={cadena => carritos.poner("web", c.ean, { cadena })}
                     cambiar={cantidad => carritos.poner("web", c.ean, { cantidad })}
                   />
                 ))}
@@ -410,22 +442,18 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
       <p className={`${estilos.texto} ${estilos.separado}`}>
         Es un estimado: las promos pueden excluir productos, y en la góndola el precio puede ser otro. La Anónima no permite consultar sus promos bancarias.
       </p>
-      {listo && pasan.length > 0 && (
-        <section className={estilos.tarjeta} style={{ marginTop: 12 }}>
-          <h2>¿Preferís comprar por la web?</h2>
-          <p className={estilos.texto}>
-            Pagarías {pesos(webSiPasa.reduce((t, l) => t + l.total, 0))}
-            {webSiPasa.some(l => describirGastos(l)) && `, con ${juntar(webSiPasa.filter(l => describirGastos(l)).map(l => `${describirGastos(l)} en ${SUPERMERCADOS[l.cadena]}`))}`}
-            , en {juntar(webSiPasa.map(l => SUPERMERCADOS[l.cadena]))}{hayWeb && ", contando lo que ya tenés en el carrito web"}.
-            {" "}El precio final puede variar.
-            {sinWeb > 0 && ` ${cuantos(sinWeb)} no ${sinWeb === 1 ? "está" : "están"} en la web: ${sinWeb === 1 ? "queda" : "quedan"} en el carrito presencial.`}
-          </p>
-          <button className={`${estilos.boton} ${estilos.ancho}`} disabled={guardando} onClick={pasar}>Pasar a compra web</button>
-        </section>
-      )}
       <button className={`${estilos.principal} ${estilos.separado}`} disabled={guardando || !listo} onClick={terminar}>
         {guardando ? "Guardando..." : "Guardar en el historial y vaciar"}
       </button>
+      <button className={`${estilos.boton} ${estilos.ancho}`} disabled={!listo} onClick={() => enviar(armarListas())}>Enviar por WhatsApp</button>
+      {presenciales.length > 0 && hayWeb ? (
+        <div className={estilos.grupo}>
+          <button className={`${estilos.boton} ${estilos.crece}`} disabled={guardando} onClick={() => vaciar("presencial")}>Vaciar el presencial</button>
+          <button className={`${estilos.boton} ${estilos.crece}`} disabled={guardando} onClick={() => vaciar("web")}>Vaciar el web</button>
+        </div>
+      ) : (
+        <button className={`${estilos.boton} ${estilos.ancho}`} disabled={guardando} onClick={() => vaciar(presenciales.length ? "presencial" : "web")}>Vaciar sin guardar</button>
+      )}
     </div>
   );
 }
