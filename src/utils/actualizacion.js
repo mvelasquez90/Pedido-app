@@ -1,6 +1,8 @@
 // Desde esta hora se buscan los precios del día (scripts/precios/horario.js), en Argentina.
 const HORA_PREVISTA = "12:30";
 const HORAS_DE_ESPERA = 3;
+// A quiénes afecta el atraso: los demás traen el precio de su web, y La Anónima, el de la captura diaria en lo que ya tiene código de barras.
+const AFECTADOS = "(solo en Cooperativa Obrera y parte de La Anónima)";
 const ZONA = "America/Argentina/Buenos_Aires";
 
 const dia = momento => new Date(momento).toLocaleDateString("sv", { timeZone: ZONA });
@@ -28,7 +30,7 @@ export function estadoPrecios({ fecha, generado }, ahora = Date.now()) {
     return { nivel: "verde", texto: `Precios actualizados ${generado ? cuando(generado, ahora) : `el ${diaYMes(fecha)}`}` };
   }
   if (ahora - siguiente <= HORAS_DE_ESPERA * 3600000) {
-    return { nivel: "amarillo", texto: `Actualización pendiente: precios del ${diaYMes(fecha)}` };
+    return { nivel: "amarillo", texto: `Actualización pendiente: precios del ${diaYMes(fecha)} ${AFECTADOS}` };
   }
-  return { nivel: "rojo", texto: `Sin actualizar: precios del ${diaYMes(fecha)}` };
+  return { nivel: "rojo", texto: `Sin actualizar: precios del ${diaYMes(fecha)} ${AFECTADOS}` };
 }
