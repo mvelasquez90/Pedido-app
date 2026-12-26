@@ -7,6 +7,7 @@ import { leerPreciosWeb, pedirPreciosWeb } from "../services/web";
 import { estimarCompra } from "../utils/bancos";
 import { armarRenglones, comparar, juntarCantidades } from "../utils/comparador";
 import { FAVORITO_JUMBO } from "../utils/favorito";
+import { atrasados } from "../utils/actualizacion";
 import { describirGastos, describirSucursal, fechaCorta, pesos, POR_MEDIDA, porMedida } from "../utils/formato";
 import { normalizarItem } from "../utils/items";
 import { describirCompra, describirOpcion } from "../utils/marcas";
@@ -36,7 +37,7 @@ function enumerar(cadenas) {
   return new Intl.ListFormat("es").format(cadenas.map(c => SUPERMERCADOS[c]));
 }
 
-function armarTexto({ supermercados, soloAfuera, sinPrecio, agotados, total }, sinMarcas, fecha) {
+function armarTexto({ supermercados, soloAfuera, sinPrecio, agotados, total }, sinMarcas, fecha, deOtroDia) {
   const partes = supermercados.map(s => [
     `*${SUPERMERCADOS[s.cadena]}* - ${describirSucursal(s.sucursal)}`,
     ...s.compras.map(c => {
@@ -53,7 +54,7 @@ function armarTexto({ supermercados, soloAfuera, sinPrecio, agotados, total }, s
   ];
   if (pendientes.length) partes.push(["*Para resolver*", ...pendientes].join("\n"));
 
-  partes.push(`Total estimado: ${pesos(total)}\nLos precios pueden cambiar. Oficiales del ${fechaCorta(fecha)}`);
+  partes.push(`Total estimado: ${pesos(total)}\nLos precios pueden cambiar.${deOtroDia.length ? ` Algunos de ${enumerar(deOtroDia)} son del ${fechaCorta(fecha)}.` : ""}`);
   return partes.join("\n\n");
 }
 
@@ -625,9 +626,8 @@ export default function Comparador({
   }
 
   const sacados = [...renglones, ...sinOpciones].filter(r => r.cantidad > 0 && cantidades[r.clave] === 0);
-  const conWeb = CON_WEB.filter(c =>
-    Object.entries(consulta.web).some(([clave, dato]) => dato.disponible && clave.startsWith(`${c}|`))
-  );
+  // ✅ si una web falló, ahí también se usan los oficiales
+  const deOtroDia = [...new Set([...(catalogo && opciones ? atrasados(catalogo, opciones) : []), ...consulta.fallaron])];
   const omitidos = Object.keys(forzados).filter(c => forzados[c] === false);
 
   const visitados = resultado?.supermercados.map(s => s.cadena) || [];
@@ -683,13 +683,19 @@ export default function Comparador({
           <div className={estilos.total}>
             Total estimado
             <b>{pesos(resultado.total)}</b>
-            Precios oficiales del {fechaCorta(catalogo.fecha)}
-            {conWeb.length > 0 && `, y de la web en ${enumerar(conWeb)}`}.
-            {consulta.buscando && " Buscando precios web..."}
-            {describirGastos(resultado) && ` Incluye ${describirGastos(resultado)}.`}
+            {consulta.buscando ? "Buscando precios web..." : (
+              <>
+                Precios actualizados
+                {deOtroDia.length > 0 && `, salvo algunos de ${enumerar(deOtroDia)}, que son del ${fechaCorta(catalogo.fecha)}`}.
+              </>
+            )}
+            {resultado.supermercados.filter(describirGastos).map(s => (
+              <div key={s.cadena}>En {SUPERMERCADOS[s.cadena]} incluye {describirGastos(s)}.</div>
+            ))}
+            {resultado.envio > 0 && <div>El envío es si en la web del supermercado elegís que te lo lleven.</div>}
             {ahorroPromos > 0 && (
               <>
-                <br />
+                {!resultado.armado && !resultado.envio && <br />}
                 Con tus promos del {diaPromos.replace("hoy, ", "")}, <strong>{pesos(resultado.total - ahorroPromos)}</strong>.
               </>
             )}
@@ -943,7 +949,7 @@ export default function Comparador({
 
           <button
             onClick={() => window.open(
-              `https://wa.me/?text=${encodeURIComponent(armarTexto(resultado, sinMarcas, catalogo.fecha))}`
+              `https://wa.me/?text=${encodeURIComponent(armarTexto(resultado, sinMarcas, catalogo.fecha, deOtroDia))}`
             )}
             className={estilos.principal}
             style={{ marginTop: 16 }}

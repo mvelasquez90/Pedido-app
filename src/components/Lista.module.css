@@ -70,6 +70,13 @@
   scrollbar-width: none;
 }
 
+/* Con el mouse no se puede deslizar: pasan al renglón de abajo */
+@media (min-width: 481px), (hover: hover) and (pointer: fine) {
+  .filtros {
+    flex-wrap: wrap;
+  }
+}
+
 .lista .filtro {
   flex: none;
   height: 44px;

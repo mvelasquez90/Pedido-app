@@ -3,6 +3,7 @@ const HORA_PREVISTA = "12:30";
 const HORAS_DE_ESPERA = 3;
 // A quiénes afecta el atraso: los demás traen el precio de su web, y La Anónima, el de la captura diaria en lo que ya tiene código de barras.
 const AFECTADOS = "(solo en Cooperativa Obrera y parte de La Anónima)";
+const CADENAS_AFECTADAS = ["cooperativa", "anonima"];
 const ZONA = "America/Argentina/Buenos_Aires";
 
 const dia = momento => new Date(momento).toLocaleDateString("sv", { timeZone: ZONA });
@@ -33,4 +34,10 @@ export function estadoPrecios({ fecha, generado }, ahora = Date.now()) {
     return { nivel: "amarillo", texto: `Actualización pendiente: precios del ${diaYMes(fecha)} ${AFECTADOS}` };
   }
   return { nivel: "rojo", texto: `Sin actualizar: precios del ${diaYMes(fecha)} ${AFECTADOS}` };
+}
+
+// Los supermercados en uso que pueden tener precios de otro día. Vacío si los oficiales están al día.
+export function atrasados(catalogo, opciones) {
+  if (estadoPrecios(catalogo).nivel === "verde") return [];
+  return CADENAS_AFECTADAS.filter(c => opciones.supermercados[c].uso !== "no");
 }
