@@ -448,8 +448,8 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
       <button className={`${estilos.boton} ${estilos.ancho}`} disabled={!listo} onClick={() => enviar(armarListas())}>Enviar por WhatsApp</button>
       {presenciales.length > 0 && hayWeb ? (
         <div className={estilos.grupo}>
-          <button className={`${estilos.boton} ${estilos.crece}`} disabled={guardando} onClick={() => vaciar("presencial")}>Vaciar el presencial</button>
-          <button className={`${estilos.boton} ${estilos.crece}`} disabled={guardando} onClick={() => vaciar("web")}>Vaciar el web</button>
+          <button className={estilos.boton} style={{ flex: "1 1 0" }} disabled={guardando} onClick={() => vaciar("presencial")}>Vaciar el presencial</button>
+          <button className={estilos.boton} style={{ flex: "1 1 0" }} disabled={guardando} onClick={() => vaciar("web")}>Vaciar el web</button>
         </div>
       ) : (
         <button className={`${estilos.boton} ${estilos.ancho}`} disabled={guardando} onClick={() => vaciar(presenciales.length ? "presencial" : "web")}>Vaciar sin guardar</button>
