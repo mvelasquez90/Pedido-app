@@ -7,10 +7,12 @@ import { mostrarCodigo } from "../utils/correos";
 import estilos from "./Detalle.module.css";
 import pantalla from "./Pantalla.module.css";
 
-function enviarPorWhatsApp(codigo) {
-  const texto = `¡Hola! Te sumo a mi hogar en la app de compras. Entrá a ${window.location.origin} con tu cuenta de Google y escribí este código: ${mostrarCodigo(codigo)}. Sirve una sola vez y vence en 24 horas.`;
+function enviarPorWhatsApp(texto) {
   window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`);
 }
+
+// WhatsApp abre un mensaje por vez: el código va en otro, solo, para poder copiarlo.
+const invitacion = () => `¡Hola! Te sumo a mi hogar en la app de compras. Entrá a ${window.location.origin} con tu cuenta de Google y escribí el código que te mando aparte. Sirve una sola vez y vence en 24 horas.`;
 
 const cuando = fecha => fecha.toLocaleString("es-AR", { weekday: "long", hour: "2-digit", minute: "2-digit", hour12: false });
 
@@ -68,9 +70,10 @@ export default function MiHogar({ correoPropio }) {
             {codigo ? (
               <>
                 <p style={{ margin: "12px 0 4px", fontSize: 28, fontWeight: 700, letterSpacing: 2, textAlign: "center" }}>{mostrarCodigo(codigo.codigo)}</p>
-                <p className={`${estilos.texto} ${estilos.centrado}`}>Sirve para una sola persona. Vence el {cuando(codigo.vence)}.</p>
+                <p className={`${estilos.texto} ${estilos.centrado}`}>Sirve para una sola persona. Vence el {cuando(codigo.vence)}. Se manda por WhatsApp en dos mensajes, para que sea fácil copiar el código.</p>
                 <div className={estilos.grupo}>
-                  <button className={estilos.principal} onClick={() => enviarPorWhatsApp(codigo.codigo)}>Enviar por WhatsApp</button>
+                  <button className={estilos.principal} onClick={() => enviarPorWhatsApp(invitacion())}>1. Enviar invitación</button>
+                  <button className={estilos.principal} onClick={() => enviarPorWhatsApp(mostrarCodigo(codigo.codigo))}>2. Enviar código</button>
                   <button className={estilos.boton} disabled={ocupado} onClick={() => hacer(() => anularCodigo(codigo.codigo), "No se pudo anular")}>Anular</button>
                 </div>
               </>
