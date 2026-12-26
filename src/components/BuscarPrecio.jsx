@@ -243,10 +243,19 @@ function Resultado({
           ? (pieza ? `Se vende por peso: en la web, de a ${enKilos(pieza)}` : "Se vende por peso")
           : menor?.precioPorMedida && `Desde ${porMedida(menor.precioPorMedida)}${convienePromo ? ", sin promo" : ""}`}
       </div>
-      <div className={estilos.renglon}>
-        <span className={estilos.crece}>{producto.pack ? `Packs de ${producto.pack} que llevo` : "Cuánto llevo"}</span>
-        <Contador cantidad={cantidad} minimo={1} maximo={MAXIMO} nombre={nombre} texto={kilos ? enKilos(kilos) : cantidad} cambiar={cambiarCantidad} />
-      </div>
+      {/* ✅ el contador, solo en el producto elegido: en todos, llena la pantalla */}
+      {elegido ? (
+        <div className={estilos.renglon}>
+          <span className={estilos.crece}>{producto.pack ? `Packs de ${producto.pack} que llevo` : "Cuánto llevo"}</span>
+          <Contador cantidad={cantidad} minimo={1} maximo={MAXIMO} nombre={nombre} texto={kilos ? enKilos(kilos) : cantidad} cambiar={cambiarCantidad} />
+        </div>
+      ) : (producto.pack || cantidad > 1) && (
+        <div className={estilos.texto} style={{ marginBottom: 8 }}>
+          Llevando {producto.pack
+            ? `${cantidad} ${cantidad > 1 ? "packs" : "pack"} de ${producto.pack}`
+            : kilos ? enKilos(kilos) : `${cantidad} unidades`}
+        </div>
+      )}
       {buscando && cantidad > 1 && <div className={estilos.texto}>Buscando el precio web por {kilos ? enKilos(kilos) : cantidad}...</div>}
       {lugares && <Cartel lugares={lugares} />}
       {precios.map(p => (
@@ -496,7 +505,7 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto }) {
             <input
               type="checkbox"
               checked={presencial}
-              onChange={e => { setPresencial(e.target.checked); setElegido(null); }}
+              onChange={e => { setPresencial(e.target.checked); setElegido(null); setCantidades({}); }}
             />
             Compra presencial
           </label>
@@ -511,7 +520,7 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto }) {
                 <Contador cantidad={llevo} minimo={1} maximo={MAXIMO} nombre="unidades" cambiar={cambiarUnidades} />
               </div>
               <p className={estilos.texto}>
-                En bebidas, un pack cuenta por lo que trae: 6 unidades son 1 pack de 6. Después podés cambiar la cantidad en cada producto.
+                En bebidas, un pack cuenta por lo que trae: 6 unidades son 1 pack de 6. {!presencial && " Después podés cambiar la cantidad en el producto que elijas."}
               </p>
             </>
           )}
