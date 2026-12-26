@@ -142,7 +142,7 @@ En `localStorage` se guardan `darkMode` y `autoSel`.
 ## Acceso
 
 - `main.jsx` envuelve `App` con `Acceso`, que le pasa el `usuario` de Firebase Authentication.
-- Quién puede leer o escribir lo deciden las reglas de Firestore, que se editan en la consola de Firebase y no están en el repo. Los correos autorizados van solo ahí: no escribirlos en el código.
+- Quién puede leer o escribir lo deciden las reglas de Firestore, que se cargan a mano en la consola de Firebase. `firestore.rules` es la copia del repo, con `correo1`, `correo2` y `correo3` en lugar de los reales: los correos autorizados van solo en la consola, nunca en el repo. Al cambiarlas, probarlas antes en el simulador de Firestore.
 - Si las reglas rechazan la cuenta (`permission-denied`), la app muestra "Cuenta sin acceso".
 - Publicar una versión compatible **antes** de endurecer las reglas: si no, la app en producción deja de cargar datos.
 - Cada dominio desde el que se ingresa, incluidos los de Preview, tiene que estar en Authentication > Dominios autorizados.

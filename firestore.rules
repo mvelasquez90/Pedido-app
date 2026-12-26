@@ -1,0 +1,85 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ---------- Datos de siempre ----------
+    // Se borra este bloque cuando todos usen su hogar. Los correos van solo en la consola de Firebase.
+    function autorizado() {
+      return conSesion()
+        && request.auth.token.email in ['correo1', 'correo2', 'correo3'];
+    }
+    match /productos/{id} { allow read, write: if autorizado(); }
+    match /listas/{id} { allow read, write: if autorizado(); }
+    match /hogar/{id} { allow read, write: if autorizado(); }
+
+    // ---------- Hogares ----------
+    function conSesion() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function correo() {
+      return request.auth.token.email.lower();
+    }
+    function rutaAcceso() {
+      return /databases/$(database)/documents/accesos/$(correo());
+    }
+    // Si la cuenta no está invitada, get() falla y se rechaza.
+    function acceso() {
+      return get(rutaAcceso()).data;
+    }
+    function invitado() {
+      return conSesion() && acceso().keys().hasAll(['hogar']);
+    }
+    function esAdmin() {
+      return conSesion() && acceso().get('admin', false) == true;
+    }
+    function esDelHogar(id) {
+      return conSesion() && acceso().hogar == id;
+    }
+
+    // Los precios PLUS son los mismos para todos los hogares. Los sube la computadora del administrador.
+    match /hogar/plus {
+      allow read: if invitado();
+      allow write: if esAdmin();
+    }
+
+    match /accesos/{cuenta} {
+      allow get: if conSesion() && (cuenta == correo() || esAdmin());
+      allow list: if esAdmin();
+      // El administrador invita: a armar un hogar nuevo o al suyo. No puede sumar a nadie a otro.
+      allow create: if esAdmin()
+        && cuenta == cuenta.lower()
+        && request.resource.data.keys().hasOnly(['hogar', 'admin'])
+        && request.resource.data.get('admin', false) == false
+        && (request.resource.data.hogar == null || request.resource.data.hogar == acceso().hogar);
+      allow delete: if esAdmin() && cuenta != correo();
+      // La cuenta invitada solo puede anotar el hogar que crea en ese mismo momento.
+      allow update: if conSesion() && cuenta == correo()
+        && resource.data.hogar == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hogar'])
+        && request.resource.data.hogar is string
+        && !exists(/databases/$(database)/documents/hogares/$(request.resource.data.hogar))
+        && getAfter(/databases/$(database)/documents/hogares/$(request.resource.data.hogar)).data.creador == correo();
+    }
+
+    match /hogares/{id} {
+      allow get: if esDelHogar(id);
+      allow create: if conSesion()
+        && request.resource.data.keys().hasOnly(['nombre', 'creado', 'creador', 'sembrado'])
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 40
+        && request.resource.data.creador == correo()
+        && request.resource.data.sembrado == false
+        && acceso().hogar == null
+        && getAfter(rutaAcceso()).data.hogar == id;
+      allow update: if esDelHogar(id)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nombre', 'sembrado']);
+
+      match /productos/{producto} { allow read, write: if esDelHogar(id); }
+      match /listas/{lista} { allow read, write: if esDelHogar(id); }
+      match /hogar/{dato} {
+        allow read: if esDelHogar(id);
+        // El código de administrador lo define solo quien creó el hogar.
+        allow write: if esDelHogar(id)
+          && (dato != 'admin' || get(/databases/$(database)/documents/hogares/$(id)).data.creador == correo());
+      }
+    }
+  }
+}
