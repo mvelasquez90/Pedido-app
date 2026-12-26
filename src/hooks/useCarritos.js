@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-const VACIOS = { presencial: {}, web: {} };
+const VACIOS = { presencial: {}, web: {}, lugar: null };
 
 function leer(clave) {
   try {
@@ -13,7 +13,8 @@ function leer(clave) {
 const sinUno = (carrito, ean) => Object.fromEntries(Object.entries(carrito).filter(([e]) => e !== ean));
 
 // Los dos carritos de esta persona, en este celular, hasta que los guarda en el historial.
-// `presencial`: { [ean]: { cantidad, solo } }, con `solo` si vale la pena ir por ese producto.
+// `presencial`: { [ean]: { cantidad, cadena, solo } }, con `solo` si vale la pena ir por ese producto.
+// `lugar`: en qué supermercado se está comprando; "" si se eligió ver todos, y null si no se eligió.
 // `web`: { [ean]: { cantidad, cadena } }: en la web se elige dónde al agregarlo.
 export default function useCarritos(clave) {
   const [carritos, setCarritos] = useState(() => leer(clave));
@@ -30,6 +31,10 @@ export default function useCarritos(clave) {
         ...c,
         [cual]: cambios.cantidad === 0 ? sinUno(c[cual], ean) : { ...c[cual], [ean]: { cantidad: 1, ...c[cual][ean], ...cambios } }
       }));
+    },
+    // ✅ el primero que se agrega dice dónde se está comprando
+    agregarEn(cadena, ean, cantidad) {
+      setCarritos(c => ({ ...c, lugar: c.lugar ?? cadena, presencial: { ...c.presencial, [ean]: { ...c.presencial[ean], cantidad, cadena } } }));
     },
     reemplazar(cual, carrito) {
       setCarritos(c => ({ ...c, [cual]: carrito }));

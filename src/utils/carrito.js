@@ -138,6 +138,14 @@ export function armarPlanes(cotizados, { minimo, unitario, descontar }) {
   return { uno, varios };
 }
 
+// El carrito como lo armó la persona. Lo que no está donde lo eligió, va donde salga menos.
+export function armarElegido(cotizados, cadenaDe, descontar) {
+  const renglones = cotizados.map(r => ({ ...r, enCadena: Object.fromEntries(r.precios.map(p => [p.cadena, p])) }));
+  const donde = r => (r.enCadena[cadenaDe(r.producto.ean)] ? cadenaDe(r.producto.ean) : r.precios[0]?.cadena);
+  const cadenas = [...new Set(renglones.map(donde).filter(Boolean))];
+  return armarPlan(renglones, cadenas.map(cadena => ({ cadena, renglones: renglones.filter(r => donde(r) === cadena) })), descontar);
+}
+
 // Los que en Marcas dicen que vale la pena ir solo por ellos.
 export function valenIr(productos) {
   return new Set(productos.flatMap(p => (p.marcas || []).filter(m => m.valeIr).flatMap(m => (m.opciones || []).map(o => o.ean))).filter(Boolean));

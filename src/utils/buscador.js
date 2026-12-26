@@ -64,6 +64,15 @@ export function ordenarPorPrecio(resultados) {
   );
 }
 
+// Primero lo que tiene ese supermercado, de lo más barato ahí a lo más caro, y después el resto.
+export function ordenarPara(resultados, cadena) {
+  if (!cadena) return ordenarPorPrecio(resultados);
+  const ahi = r => r.precios.find(p => p.cadena === cadena);
+  const original = new Map(resultados.map(r => [r.producto.ean, r]));
+  const propios = ordenarPorPrecio(resultados.filter(ahi).map(r => ({ ...r, precios: [ahi(r)] })));
+  return [...propios.map(r => original.get(r.producto.ean)), ...ordenarPorPrecio(resultados.filter(r => !ahi(r)))];
+}
+
 // Si sale menos en la sucursal o en la web. `enLocal` y `enWeb`: [{ cadena, costo }].
 export function compararLugares(enLocal, enWeb) {
   const menor = lista => lista.reduce((a, b) => (!a || b.costo < a.costo ? b : a), null);

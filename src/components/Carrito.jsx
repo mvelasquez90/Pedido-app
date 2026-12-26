@@ -4,10 +4,10 @@ import usePlus from "../hooks/usePlus";
 import usePreciosWeb from "../hooks/usePreciosWeb";
 import { usePromosPorLugar } from "../hooks/usePromos";
 import { estimarCompra, estimarPrecio } from "../utils/bancos";
-import { armarPlanes, cotizar, listaDelCarrito, nombreDe, nombreEnHogar, valenIr } from "../utils/carrito";
+import { armarElegido, armarPlanes, cotizar, listaDelCarrito, nombreDe, nombreEnHogar, valenIr } from "../utils/carrito";
 import { proximosDias } from "../utils/fecha";
-import { pesos } from "../utils/formato";
-import { MINIMO_WEB, SUPERMERCADOS } from "../utils/opciones";
+import { describirGastos, pesos } from "../utils/formato";
+import { gastosWeb, MINIMO_WEB, SUPERMERCADOS } from "../utils/opciones";
 import { catalogoConOfertas, usaPlus, usaSucursalPlus } from "../utils/plus";
 import { armarCarrito, CON_CARRITO, enlaceBusqueda } from "../utils/web";
 import Contador from "./Contador";
@@ -27,7 +27,8 @@ function describirPromo({ con, porcentajes: [menor, mayor], ahorro, llegaAlTope,
   return `−${pesos(ahorro)}: ${menor === mayor ? menor : `${menor} a ${mayor}`}% ${como}${limite}`;
 }
 
-function Producto({ producto, cantidad, pieza, detalle, precio, cambiar }) {
+// `lugares`: dónde se puede comprar, [{ cadena, total }]. `donde`: el supermercado de este producto.
+function Producto({ producto, cantidad, pieza, detalle, precio, cambiar, lugares = [], donde, mudar }) {
   const nombre = nombreDe(producto);
   return (
     <div className={estilos.renglon}>
@@ -35,6 +36,11 @@ function Producto({ producto, cantidad, pieza, detalle, precio, cambiar }) {
         <b>{nombre}</b>
         {detalle && <div className={estilos.texto}>{detalle}</div>}
         {precio && <div className={estilos.texto}>{precio}</div>}
+        {lugares.length > 0 && (
+          <select value={donde} onChange={e => mudar(e.target.value)} aria-label={`Dónde comprar ${nombre}`} className={estilos.campo} style={{ height: 44, marginTop: 6, fontSize: 15 }}>
+            {lugares.map(l => <option key={l.cadena} value={l.cadena}>{SUPERMERCADOS[l.cadena]} · {pesos(l.total)}</option>)}
+          </select>
+        )}
       </div>
       <Contador
         cantidad={cantidad}
@@ -48,7 +54,7 @@ function Producto({ producto, cantidad, pieza, detalle, precio, cambiar }) {
 }
 
 // Una forma de comprar todo: en qué supermercados, cuánto sale y qué falta.
-function Plan({ plan, elegido, elegir, etiqueta, ahorro }) {
+function Plan({ plan, elegido, elegir, etiqueta, ahorro, pocos = [] }) {
   const { lugares, total, faltan } = plan;
   return (
     <div className={elegido ? `${estilos.linea} ${estilos.conviene}` : estilos.linea}>
@@ -58,6 +64,7 @@ function Plan({ plan, elegido, elegir, etiqueta, ahorro }) {
         <span>{pesos(total)}</span>
       </label>
       {etiqueta && <div className={estilos.oferta}>★ {etiqueta}</div>}
+      {pocos.length > 0 && <div className={estilos.texto}>A {juntar(pocos.map(c => SUPERMERCADOS[c]))} irías por muy pocos productos</div>}
       {ahorro > 0 && <div className={estilos.oferta}>Ahorrás {pesos(ahorro)} más, con una parada más</div>}
       {faltan.length > 0 && <div className={estilos.error} style={{ marginTop: 0 }}>Le {faltan.length === 1 ? "falta 1 producto: el total no lo incluye" : `faltan ${faltan.length} productos: el total no los incluye`}</div>}
       {lugares.map(l => (lugares.length > 1 || l.promo) && (
@@ -119,16 +126,31 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
 
   const marcados = valenIr(productos);
   const valeIr = ean => carritos.presencial[ean]?.solo ?? marcados.has(ean);
+  const descontarLocal = (cadena, compras) => descontar(cadena, compras, true);
   const { uno, varios } = armarPlanes(enLocal.map(r => ({ ...r, valeIr: valeIr(r.producto.ean) })), {
     minimo: opciones.minimoProductos,
     unitario: (cadena, precio, producto) =>
       estimarPrecio(promosDe(cadena, fecha, true).filter(p => !p.despues), precio, producto)?.total ?? precio.total,
-    descontar: (cadena, compras) => descontar(cadena, compras, true)
+    descontar: descontarLocal
   });
-  const planes = [...uno, ...varios];
-  const claveDe = p => p.lugares.map(l => l.cadena).join();
-  const elegido = planes.find(p => claveDe(p) === clave) || uno[0];
-  const completos = planes.filter(p => p.faltan.length === uno[0].faltan.length);
+  // Como lo armó: si es todo en un lugar, ya está entre los de una sola parada.
+  const armado = armarElegido(enLocal, ean => carritos.presencial[ean]?.cadena, descontarLocal);
+  const enUno = armado.lugares.length === 1 && uno.find(p => p.lugares[0].cadena === armado.lugares[0].cadena && p.faltan.length === armado.faltan.length);
+  const propio = enUno || armado;
+  const planes = [...(enUno ? [] : [armado]), ...uno, ...varios];
+  const claveDe = p => (p === armado ? "propio" : p.lugares.map(l => l.cadena).join());
+  const elegido = uno.length ? planes.find(p => claveDe(p) === clave) || propio : null;
+  const lugarDe = Object.fromEntries((elegido?.lugares || []).flatMap(l => l.compras.map(c => [c.ean, l.cadena])));
+  // ✅ se cambia sobre lo que se está viendo: el resto queda como en ese plan
+  const mudar = (ean, cadena) => {
+    Object.entries({ ...lugarDe, [ean]: cadena }).forEach(([e, c]) => carritos.poner("presencial", e, { cadena: c }));
+    setClave("propio");
+  };
+  const pocos = armado.lugares.length > 1
+    ? armado.lugares.filter(l => l.compras.length < opciones.minimoProductos && !l.compras.some(c => valeIr(c.ean))).map(l => l.cadena)
+    : [];
+  const faltanMenos = Math.min(...planes.map(p => p.faltan.length));
+  const completos = planes.filter(p => p.faltan.length === faltanMenos);
   const masBarato = completos.length > 1 && completos.reduce((a, b) => (b.total < a.total ? b : a));
 
   // El carrito web: cada producto donde se eligió.
@@ -140,8 +162,8 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
     const conPrecio = compras.filter(c => c.total);
     const subtotal = conPrecio.reduce((t, c) => t + c.total, 0);
     const promo = descontar(cadena, conPrecio, false);
-    const { armado } = opciones.supermercados[cadena];
-    return [{ cadena, compras, conPrecio, subtotal, promo, armado, total: (promo ? promo.total : subtotal) + armado }];
+    const { armado, envio } = gastosWeb(opciones, cadena);
+    return [{ cadena, compras, conPrecio, subtotal, promo, armado, envio, total: (promo ? promo.total : subtotal) + armado + envio }];
   });
   const totalWeb = webPorCadena.reduce((t, l) => t + l.total, 0);
   const totalPresencial = elegido?.total || 0;
@@ -204,6 +226,9 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
                 pieza={r.pieza}
                 detalle={r.precios.length ? null : "Ningún supermercado informa el precio en el local"}
                 cambiar={cantidad => carritos.poner("presencial", r.producto.ean, { cantidad })}
+                lugares={r.precios}
+                donde={lugarDe[r.producto.ean] || r.precios[0]?.cadena}
+                mudar={cadena => mudar(r.producto.ean, cadena)}
               />
             ))}
           </section>
@@ -215,6 +240,18 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
                 <b>No todos los productos van a ser los más baratos:</b> te recomendamos el total más bajo de todo el
                 carrito, con tus promos y programas. Elegí a cuántos lugares querés ir.
               </p>
+              {!enUno && (
+                <>
+                  <h3 style={{ margin: "14px 0 6px" }}>Como lo armaste</h3>
+                  <Plan
+                    plan={armado}
+                    elegido={armado === elegido}
+                    elegir={() => setClave("propio")}
+                    etiqueta={armado === masBarato && "El total más bajo"}
+                    pocos={pocos}
+                  />
+                </>
+              )}
               <h3 style={{ margin: "14px 0 6px" }}>Todo en {PARADAS[1]}</h3>
               {uno.map((p, i) => (
                 <Plan
@@ -222,7 +259,10 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
                   plan={p}
                   elegido={p === elegido}
                   elegir={() => setClave(claveDe(p))}
-                  etiqueta={uno.length > 1 && i === 0 && (p === masBarato || !masBarato ? "El más conveniente" : "El más conveniente en un solo lugar")}
+                  etiqueta={[
+                    p === enUno && "Como lo armaste",
+                    uno.length > 1 && i === 0 && (p === masBarato || !masBarato ? "el más conveniente" : "el más conveniente en un solo lugar")
+                  ].filter(Boolean).join(", ").replace(/^./, l => l.toUpperCase())}
                 />
               ))}
               {varios.map((p, i) => {
@@ -279,7 +319,7 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
               <div key={l.cadena} className={`${estilos.linea} ${estilos.separado}`}>
                 <div className={estilos.extremos}><b>{SUPERMERCADOS[l.cadena]}</b><b>{pesos(l.total)}</b></div>
                 {l.promo && <div className={estilos.oferta}>{describirPromo(l.promo)}</div>}
-                {l.armado > 0 && <div className={estilos.texto}>Incluye {pesos(l.armado)} de armado del pedido</div>}
+                {describirGastos(l) && <div className={estilos.texto}>Incluye {describirGastos(l)}</div>}
                 {minimo > l.subtotal && <div className={estilos.error}>No llega a la compra mínima de su web, {pesos(minimo)}: faltan {pesos(minimo - l.subtotal)}</div>}
                 {l.compras.map(c => (
                   <Producto

@@ -7,10 +7,10 @@ import { leerPreciosWeb, pedirPreciosWeb } from "../services/web";
 import { estimarCompra } from "../utils/bancos";
 import { armarRenglones, comparar, juntarCantidades } from "../utils/comparador";
 import { FAVORITO_JUMBO } from "../utils/favorito";
-import { describirSucursal, fechaCorta, pesos, POR_MEDIDA, porMedida } from "../utils/formato";
+import { describirGastos, describirSucursal, fechaCorta, pesos, POR_MEDIDA, porMedida } from "../utils/formato";
 import { normalizarItem } from "../utils/items";
 import { describirCompra, describirOpcion } from "../utils/marcas";
-import { MINIMO_WEB, SUPERMERCADOS } from "../utils/opciones";
+import { gastosWeb, MINIMO_WEB, SUPERMERCADOS } from "../utils/opciones";
 import { catalogoConOfertas, catalogoConPlus, faltaPlus, usaPlus, usaSucursalPlus } from "../utils/plus";
 import Contador from "./Contador";
 import estilos from "./Detalle.module.css";
@@ -44,7 +44,7 @@ function armarTexto({ supermercados, soloAfuera, sinPrecio, agotados, total }, s
       return `- ${c.cantidad} x ${describirCompra(c)}${comentario}: ${pesos(c.total)}${c.promo?.plus ? " con PLUS" : ""}${c.deBanco ? " con Carrefour Banco" : ""}`;
     }),
     `Total: ${pesos(s.total)}`,
-    ...(s.armado ? [`Más el armado del pedido: ${pesos(s.armado)}`] : [])
+    ...(describirGastos(s) ? [`Más ${describirGastos(s)}`] : [])
   ].join("\n"));
 
   const pendientes = [
@@ -418,7 +418,7 @@ function CompraGuiada({ cadena, compras, catalogo, agregados, tildar }) {
 }
 
 // Solo informativo: la compra recomendada es la repartida.
-function CompraCompleta({ completas, total, conArmado }) {
+function CompraCompleta({ completas, total, conGastos }) {
   const { cadenas, comunes, repartida } = completas;
 
   return (
@@ -426,7 +426,7 @@ function CompraCompleta({ completas, total, conArmado }) {
       <p className={estilos.texto} style={{ marginBottom: 8 }}>
         Es solo informativo: no cambia la compra de arriba.
         {comunes > 0 && ` "En común" suma ${comunes === 1 ? "el producto" : `los ${comunes} productos`} que tienen todos, a igual tamaño.`}
-        {conArmado && " Los totales incluyen el costo de armado."}
+        {conGastos && " Los totales incluyen los costos de armado y envío."}
       </p>
 
       <div className={estilos.linea}>
@@ -686,7 +686,7 @@ export default function Comparador({
             Precios oficiales del {fechaCorta(catalogo.fecha)}
             {conWeb.length > 0 && `, y de la web en ${enumerar(conWeb)}`}.
             {consulta.buscando && " Buscando precios web..."}
-            {resultado.armado > 0 && ` Incluye ${pesos(resultado.armado)} de armado de pedidos.`}
+            {describirGastos(resultado) && ` Incluye ${describirGastos(resultado)}.`}
             {ahorroPromos > 0 && (
               <>
                 <br />
@@ -738,7 +738,7 @@ export default function Comparador({
                     {describirSucursal(s.sucursal)}
                     <br />
                     {s.compras.length} {s.compras.length === 1 ? "producto" : "productos"}
-                    {s.armado > 0 && ` · más ${pesos(s.armado)} de armado del pedido`}
+                    {describirGastos(s) && ` · más ${describirGastos(s)}`}
                   </span>
                 </span>
                 {s.compras.some(porRevisar) && (
@@ -834,8 +834,8 @@ export default function Comparador({
                     <b>{SUPERMERCADOS[d.cadena]}:</b>{" "}
                     {d.cantidad
                       ? `${d.cantidad} ${d.cantidad === 1 ? "producto" : "productos"}, ahorrarías ${pesos(d.ahorro)}`
-                      : d.porArmado
-                        ? "lo que ahorrarías no cubre el costo de armado"
+                      : d.porGastos
+                        ? "lo que ahorrarías no cubre lo que cobra por el pedido"
                         : "no tiene nada más barato"}
                   </span>
                   {d.cantidad > 0 && (
@@ -954,7 +954,7 @@ export default function Comparador({
             <CompraCompleta
               completas={resultado.completas}
               total={resultado.total}
-              conArmado={Object.values(opciones.supermercados).some(s => s.uso !== "no" && s.armado > 0)}
+              conGastos={Object.entries(opciones.supermercados).some(([c, s]) => s.uso !== "no" && describirGastos(gastosWeb(opciones, c)))}
             />
           )}
 

@@ -1,3 +1,5 @@
+import { useState } from "react";
+import Hoja from "./Hoja";
 import Icono from "./Icono";
 import estilos from "./Detalle.module.css";
 
@@ -16,6 +18,7 @@ const MODOS = {
 
 // Cómo usa la app cada persona. `actual`: el que tiene, si ya eligió.
 export default function ElegirModo({ actual, elegir }) {
+  const [avisar, setAvisar] = useState(false);
   return (
     <div className={estilos.pantalla}>
       <p className={estilos.texto}>
@@ -32,12 +35,21 @@ export default function ElegirModo({ actual, elegir }) {
             ))}
           </ul>
           {actual !== id && (
-            <button className={estilos.principal} onClick={() => elegir(id)}>
+            <button className={estilos.principal} onClick={() => (id === "completo" ? setAvisar(true) : elegir(id))}>
               Usar {nombre.toLowerCase()}
             </button>
           )}
         </section>
       ))}
+      {avisar && (
+        <Hoja titulo="Antes de comprar por la web" cerrar={() => setAvisar(false)}>
+          <p>
+            Recordá <b>iniciar sesión con tu cuenta en la página del supermercado</b> y elegir la opción correcta:
+            tu sucursal y si retirás o te lo envían. Si no, los precios y las ofertas pueden ser otros.
+          </p>
+          <button className={estilos.principal} onClick={() => elegir("completo")}>Entendido, usar modo completo</button>
+        </Hoja>
+      )}
     </div>
   );
 }

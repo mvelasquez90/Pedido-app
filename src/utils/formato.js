@@ -6,6 +6,11 @@ export function pesos(valor) {
   return `$${Math.round(valor).toLocaleString("es-AR")}`;
 }
 
+// "$1.500 de armado y $3.000 de envío", o nada si no cobra.
+export function describirGastos({ armado, envio }) {
+  return [armado > 0 && `${pesos(armado)} de armado`, envio > 0 && `${pesos(envio)} de envío`].filter(Boolean).join(" y ");
+}
+
 export function fechaCorta(iso) {
   const [anio, mes, dia] = iso.split("-");
   return `${dia}/${mes}/${anio}`;

@@ -753,7 +753,7 @@ function usarDeNuevo(lista) {
 function usarCarrito({ modo: cual, items }) {
   const anterior = carritos[cual];
   carritos.reemplazar(cual, Object.fromEntries(items.filter(i => i.ean && (cual === "presencial" || i.cadena)).map(i => [
-    i.ean, { cantidad: i.cantidad, ...(cual === "web" && { cadena: i.cadena }) }
+    i.ean, { cantidad: i.cantidad, ...(i.cadena && { cadena: i.cadena }) }
   ])));
   ir("buscar");
   setCompra(cual);
@@ -765,6 +765,7 @@ async function guardarCarritos(nuevas) {
   for (const lista of nuevas) {
     await addDoc(coleccion("listas"), { mes, anio, fecha: new Date(), ...lista });
     carritos.reemplazar(lista.modo, {});
+    if (lista.modo === "presencial") carritos.reemplazar("lugar", null);
   }
   toast.success("Guardado en el historial");
   ir("listas");
@@ -976,6 +977,7 @@ const faltantes = sugeridos.filter(
 
 ) : seccion === "opciones" ? (
   <Opciones
+    facil={facil}
     opciones={opciones}
     borrador={opcionesSinGuardar}
     setBorrador={setOpcionesSinGuardar}

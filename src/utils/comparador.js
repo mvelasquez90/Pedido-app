@@ -5,6 +5,7 @@ import { medidaComparable } from "./medidas";
 import { buscarIgual, normalizarNombre } from "./similares";
 import { buscarTipo, opcionesDeTipo } from "./tipos";
 import { claveWeb } from "./web";
+import { gastosWeb } from "./opciones";
 
 // Comprar algo que solo está en otro supermercado vale un poco más que ahorrar.
 const RECARGO_FALTANTE = 1.15;
@@ -365,8 +366,10 @@ function buscarWebsDudosas(web, informa) {
 
 // ---------- Reparto entre supermercados ----------
 
-function costoArmado(opciones, cadena) {
-  return opciones.supermercados[cadena].armado || 0;
+// Lo que se paga por pedir ahí, además de los productos: armado y envío.
+function costoPedido(opciones, cadena) {
+  const { armado, envio } = gastosWeb(opciones, cadena);
+  return armado + envio;
 }
 
 function combinar(grupos) {
@@ -385,7 +388,7 @@ function igualarTamano(ofertas) {
 }
 
 // Cuánto saldría comprar todo en un solo supermercado. Es informativo: no cambia el reparto.
-function compararCompletas({ renglones, libres, cadenas, repartidas, armado, opciones }) {
+function compararCompletas({ renglones, libres, cadenas, repartidas, gastos, opciones }) {
   const conPrecio = renglones.flatMap((_, i) => (Object.keys(libres[i]).length ? [i] : []));
 
   const completas = cadenas.map(({ cadena, sucursales }) => sucursales
@@ -395,7 +398,7 @@ function compararCompletas({ renglones, libres, cadenas, repartidas, armado, opc
         cadena,
         sucursal: id,
         cantidad: propias.length,
-        total: propias.reduce((t, i) => t + libres[i][id].total, costoArmado(opciones, cadena)),
+        total: propias.reduce((t, i) => t + libres[i][id].total, costoPedido(opciones, cadena)),
         faltan: conPrecio.filter(i => !libres[i][id]).map(i => renglones[i])
       };
     })
@@ -404,8 +407,8 @@ function compararCompletas({ renglones, libres, cadenas, repartidas, armado, opc
 
   // ✅ a cada uno le faltan productos distintos: solo es justo comparar los que tienen todos
   const comunes = conPrecio.filter(i => repartidas[i] && completas.every(c => libres[i][c.sucursal]));
-  const totales = completas.map(c => costoArmado(opciones, c.cadena));
-  let repartida = armado;
+  const totales = completas.map(c => costoPedido(opciones, c.cadena));
+  let repartida = gastos;
   comunes.forEach(i => {
     const costos = igualarTamano([repartidas[i], ...completas.map(c => libres[i][c.sucursal])]);
     repartida += costos[0];
@@ -473,11 +476,11 @@ function buscarMejorReparto({ renglones, ofertas, costos, minimos, cadenas, opci
     const agregados = visitas.filter(v =>
       !forzados[v.cadena] && opciones.supermercados[v.cadena].uso === "siConviene"
     ).length;
-    const armado = visitas.reduce((t, v) => t + costoArmado(opciones, v.cadena), 0);
+    const gastos = visitas.reduce((t, v) => t + costoPedido(opciones, v.cadena), 0);
     // ✅ a igual gasto, menos supermercados
-    const puntaje = gasto + armado + agregados * opciones.ahorroExtra + visitas.length * 0.01;
+    const puntaje = gasto + gastos + agregados * opciones.ahorroExtra + visitas.length * 0.01;
 
-    if (!mejor || puntaje < mejor.puntaje) mejor = { puntaje, visitas, asignadas, armado };
+    if (!mejor || puntaje < mejor.puntaje) mejor = { puntaje, visitas, asignadas, gastos };
   });
 
   return mejor;
@@ -782,7 +785,7 @@ export function comparar({ renglones: todos, catalogo: oficial, web = {}, opcion
       sucursal: v.id,
       compras,
       total,
-      armado: costoArmado(opciones, v.cadena),
+      ...gastosWeb(opciones, v.cadena),
       forzado: Boolean(pedidos[v.cadena]),
       bajoMinimo: visitas.length > 1 && total < opciones.minimoPedido && compras.some(c => c.fijada)
     };
@@ -799,10 +802,10 @@ export function comparar({ renglones: todos, catalogo: oficial, web = {}, opcion
         t + (asignadas[i] && con?.asignadas[i]
           ? costos[i][asignadas[i].id] - costos[i][con.asignadas[i].id]
           : 0), 0);
-      const neto = ahorro - ((con?.armado || 0) - (mejor?.armado || 0));
+      const neto = ahorro - ((con?.gastos || 0) - (mejor?.gastos || 0));
       // ✅ a igual precio no hay motivo para ofrecerlo
       return neto < 1
-        ? { cadena, cantidad: 0, ahorro: 0, porArmado: ahorro >= 1 }
+        ? { cadena, cantidad: 0, ahorro: 0, porGastos: ahorro >= 1 }
         : { cadena, cantidad: suyas.length, ahorro: neto };
     });
 
@@ -827,7 +830,7 @@ export function comparar({ renglones: todos, catalogo: oficial, web = {}, opcion
   }));
 
   const sinOferta = pendientes.filter(p => !p.cadenas.length);
-  const armado = mejor?.armado || 0;
+  const gastos = mejor?.gastos || 0;
 
   return {
     supermercados,
@@ -840,11 +843,12 @@ export function comparar({ renglones: todos, catalogo: oficial, web = {}, opcion
       renglones,
       libres,
       cadenas: enUso,
-      armado,
+      gastos,
       opciones,
       repartidas: renglones.map((_, i) => asignadas[i] && ofertas[i][asignadas[i].id])
     }),
-    armado,
-    total: supermercados.reduce((t, s) => t + s.total, armado)
+    armado: supermercados.reduce((t, s) => t + s.armado, 0),
+    envio: supermercados.reduce((t, s) => t + s.envio, 0),
+    total: supermercados.reduce((t, s) => t + s.total, gastos)
   };
 }

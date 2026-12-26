@@ -2,7 +2,7 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import ciudades from "../data/ciudades.json";
 import { guardarOpciones } from "../services/hogar";
-import { SUPERMERCADOS, USOS, revisarCodigoPostal, revisarOpciones } from "../utils/opciones";
+import { CON_ARMADO, CON_ENVIO, SUPERMERCADOS, USOS, revisarCodigoPostal, revisarOpciones } from "../utils/opciones";
 import { Medios, Programa, Seccion, Sucursales } from "./CamposOpciones";
 import estilos from "./Detalle.module.css";
 import pantalla from "./Pantalla.module.css";
@@ -25,7 +25,8 @@ function Numero({ texto, signo, valor, cambiar }) {
 }
 
 // `borrador` guarda los cambios sin guardar, para no perderlos al cambiar de pestaña.
-export default function Opciones({ opciones, borrador, setBorrador }) {
+// `facil`: solo compra presencial, sin costos de pedidos web.
+export default function Opciones({ facil, opciones, borrador, setBorrador }) {
   const [guardando, setGuardando] = useState(false);
 
   if (!opciones) {
@@ -121,7 +122,7 @@ export default function Opciones({ opciones, borrador, setBorrador }) {
         ayuda={"\"Solo si conviene\": se suma cuando ahorra lo que indiques más abajo."}
       >
         {Object.entries(SUPERMERCADOS).map(([cadena, nombre]) => {
-          const { uso, sucursales, armado, socio } = actual.supermercados[cadena];
+          const { uso, sucursales, armado, conEnvio, envio, socio } = actual.supermercados[cadena];
           const disponibles = ciudad.sucursales.filter(s => s.cadena === cadena);
           if (!disponibles.length) return null;
 
@@ -155,13 +156,34 @@ export default function Opciones({ opciones, borrador, setBorrador }) {
               {uso !== "no" && (
                 <Programa cadena={cadena} socio={socio} cambiar={valor => cambiarSupermercado(cadena, { socio: valor })} />
               )}
-              {uso !== "no" && (
+              {uso !== "no" && !facil && CON_ARMADO.includes(cadena) && (
                 <Numero
                   texto="Costo de armado del pedido"
                   signo="$"
                   valor={armado}
                   cambiar={valor => cambiarSupermercado(cadena, { armado: valor })}
                 />
+              )}
+              {uso !== "no" && !facil && CON_ENVIO.includes(cadena) && (
+                <>
+                  <label className={`${estilos.casilla} ${estilos.renglon}`}>
+                    <input type="checkbox" checked={conEnvio} onChange={e => cambiarSupermercado(cadena, { conEnvio: e.target.checked })} />
+                    Habilitar costo de envío
+                  </label>
+                  {conEnvio && (
+                    <>
+                      <Numero
+                        texto="Costo de envío a tu domicilio"
+                        signo="$"
+                        valor={envio || ""}
+                        cambiar={valor => cambiarSupermercado(cadena, { envio: valor })}
+                      />
+                      <div className={envio > 0 ? estilos.texto : estilos.error}>
+                        Completá lo que te cobra {nombre} hasta tu domicilio: se suma al total de cada compra web. Si cambia, actualizalo acá.
+                      </div>
+                    </>
+                  )}
+                </>
               )}
             </div>
           );
