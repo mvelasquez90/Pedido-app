@@ -3,7 +3,7 @@ import usePlus from "../hooks/usePlus";
 import usePreciosWeb from "../hooks/usePreciosWeb";
 import { usePromosPorLugar } from "../hooks/usePromos";
 import { cargarCatalogo, cargarNombresWeb } from "../services/hogar";
-import { estimarPorCantidad, estimarPrecio, LUGARES, quedaExcluido } from "../utils/bancos";
+import { describirCuenta, estimarPorCantidad, estimarPrecio, LUGARES, quedaExcluido } from "../utils/bancos";
 import { buscarPrecios, calcularCantidades, compararLugares, elegirMejor, ofertaPorCantidad, ordenarPara, sePuedeBuscar, sumarNombresWeb } from "../utils/buscador";
 import { proximosDias } from "../utils/fecha";
 import { describirGastos, describirSucursal, fechaCorta, pesos, POR_MEDIDA, porMedida } from "../utils/formato";
@@ -56,21 +56,30 @@ function describirCondiciones({ sinTope, tope, compraMinima, lugar }) {
 }
 
 // Cómo se llega al precio con la promo: "$ 22.400 − 15% con Mercado Pago". `base`: el precio sin ella.
-function ConPromo({ base, estimado: { con, total, minimo, promos, sinBanco } }) {
+function ConPromo({ base, estimado: { con, total, minimo, promos, sinBanco, porCuenta } }) {
   const [menor, mayor] = [promos[0].porcentaje, promos.at(-1).porcentaje];
   const alTope = promos[0].llegaAlTope && promos[0].tope;
   return (
     <>
       <div className={estilos.oferta}>
         {pesos(base)} − {alTope ? pesos(alTope) : `${menor}%`} {describirCon(con)}{alTope && " (llega al tope)"}
-        {Math.round(total) !== Math.round(minimo) && `. Según tu tarjeta o plan, hasta ${mayor}%: ${pesos(minimo)}`}
+        {!porCuenta && Math.round(total) !== Math.round(minimo) && `. Según tu tarjeta o plan, hasta ${mayor}%: ${pesos(minimo)}`}
         {sinBanco && ", sin la oferta de Carrefour Banco"}
       </div>
+      {porCuenta && (
+        <div className={estilos.texto}>
+          <b>Depende de tu cuenta:</b>
+          {promos.map(p => (
+            <div key={p.id}>{p.cuenta ? describirCuenta(p.cuenta) : "Otras"}: {p.porcentaje}%, {pesos(p.total)}</div>
+          ))}
+          Confirmá cuál aplica para la tuya y elegila en Más &gt; Opciones.
+        </div>
+      )}
       <details className={`${estilos.plegable} ${estilos.texto}`}>
         <summary>{promos.length === 1 ? describirCondiciones(promos[0]) : "Ver condiciones"}</summary>
         {promos.map(p => (
           <p key={p.id} className={`${estilos.texto} ${estilos.separado}`}>
-            <b>{p.porcentaje}% · {describirCondiciones(p)}.</b> {p.titulo}. {p.detalle}
+            <b>{p.porcentaje}%{p.cuenta && `, ${describirCuenta(p.cuenta)}`} · {describirCondiciones(p)}.</b> {p.titulo}. {p.detalle}
             {p.excluye && <><br /><b>No incluye:</b> {p.excluye}</>}
           </p>
         ))}

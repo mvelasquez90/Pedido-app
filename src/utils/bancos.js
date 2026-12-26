@@ -45,6 +45,29 @@ export const MEDIOS = {
   }
 };
 
+// Con qué cuenta de Banco Patagonia se compra: cambia el descuento. "": no lo sabe, y se muestran todos.
+export const CUENTAS_PATAGONIA = {
+  "": "No lo sé",
+  "clasica-sueldo": "Clásica, cobro mi sueldo ahí",
+  "clasica-general": "Clásica, sin cobrar el sueldo ahí",
+  "plus-sueldo": "Plus, cobro mi sueldo ahí",
+  "plus-general": "Plus, sin cobrar el sueldo ahí",
+  "singular-sueldo": "Singular, cobro mi sueldo ahí",
+  "singular-general": "Singular, sin cobrar el sueldo ahí"
+};
+const TIPOS_CUENTA = { clasica: "Clásica", plus: "Plus", singular: "Singular" };
+
+// "Plus con plan sueldo".
+export const describirCuenta = ({ tipo, sueldo }) => (
+  `${TIPOS_CUENTA[tipo]}${sueldo === null ? "" : sueldo ? " con plan sueldo" : " sin plan sueldo"}`
+);
+
+function esDeSuCuenta({ cuenta }, elegida) {
+  if (!cuenta || !elegida) return true;
+  const [tipo, sueldo] = elegida.split("-");
+  return cuenta.tipo === tipo && (cuenta.sueldo === null || cuenta.sueldo === (sueldo === "sueldo"));
+}
+
 const EMISORES = [...MEDIOS.bancos.medios, ...MEDIOS.tarjetas.medios];
 const BILLETERAS = MEDIOS.billeteras.medios;
 
@@ -98,6 +121,7 @@ export function promosPara(promos, { fecha, opciones, locales }) {
 
   return promos.flatMap(p => {
     if (!p.dias.includes(dia) || p.desde > fecha || p.hasta < fecha) return [];
+    if (!esDeSuCuenta(p, opciones.cuentaPatagonia)) return [];
     if (p.locales && !p.locales.some(l => locales.includes(l))) return [];
     const texto = normalizarNombre(p.medio);
     if (SOLO_ALGUNOS.test(texto) || REGIONAL.test(texto)) return [];
@@ -209,6 +233,9 @@ function leerCompraMinima(texto) {
   return leerMonto(texto, /(?:m[ií]nimo de compra|iguales o superiores a)[^$\d]{0,10}\$ ?(\d[\d.]{3,})/i);
 }
 
+// Si hay más de un porcentaje porque no se sabe qué cuenta de Banco Patagonia tiene.
+const dependeDeLaCuenta = promos => promos.some(p => p.cuenta) && new Set(promos.map(p => p.porcentaje)).size > 1;
+
 // Cuánto costaría un producto con una de esas promociones. Es una estimación: no se sabe
 // qué productos excluyen, y el tope vale para toda la compra.
 // Un mismo banco puede tener varios porcentajes, según la tarjeta o el plan: `total` usa
@@ -235,7 +262,7 @@ export function estimarConPromo(propias, { total, enOferta, producto }) {
     // ✅ los precios son los de la web: lo del local, solo si no hay otra
     const deWeb = todas.filter(p => p.lugar !== "local");
     const promos = (deWeb.length ? deWeb : todas).sort((a, b) => b.total - a.total);
-    return { con: promos[0].con, total: promos[0].total, minimo: promos.at(-1).total, promos };
+    return { con: promos[0].con, total: promos[0].total, minimo: promos.at(-1).total, promos, porCuenta: dependeDeLaCuenta(promos) };
   // ✅ primero las que sirven aunque se lleve poco
   }).sort((a, b) =>
     Boolean(a.promos[0].compraMinima) - Boolean(b.promos[0].compraMinima) || a.total - b.total || a.minimo - b.minimo
@@ -283,7 +310,7 @@ export function estimarCompra(propias, compras) {
     const { tope, sinTope } = leerTope(texto);
     if (descuento > 0) {
       (grupos[p.con] ||= []).push({
-        porcentaje: p.porcentaje, tope, sinTope, compraMinima,
+        porcentaje: p.porcentaje, cuenta: p.cuenta, tope, sinTope, compraMinima,
         ahorro: Math.min(descuento, tope || Infinity),
         llegaAlTope: Boolean(tope) && descuento >= tope,
         afuera: compras.length - entran.length
@@ -295,7 +322,7 @@ export function estimarCompra(propias, compras) {
     .map(([con, todas]) => {
       const orden = todas.sort((a, b) => a.ahorro - b.ahorro);
       const porcentajes = orden.map(p => p.porcentaje);
-      return { ...orden[0], con, porcentajes: [Math.min(...porcentajes), Math.max(...porcentajes)] };
+      return { ...orden[0], con, porCuenta: dependeDeLaCuenta(orden), porcentajes: [Math.min(...porcentajes), Math.max(...porcentajes)] };
     })
     .sort((a, b) => b.ahorro - a.ahorro)[0];
   return mejor ? { ...mejor, total: total - mejor.ahorro } : null;

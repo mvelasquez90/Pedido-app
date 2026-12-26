@@ -175,6 +175,7 @@ function ConPromo({ estimada: e, dia, despues }) {
       {llegaAlTope ? `, hasta el tope de ${pesos(tope)}` : tope ? `, con tope de ${pesos(tope)}` : sinTope ? ", sin tope" : ", no informa el tope"}
       {compraMinima && `, comprando ${pesos(compraMinima)} o más`}{despues ? ". No se descuenta al pagar." : `: ahorrás ${pesos(e.ahorro)}.`}
       {e.afuera > 0 && ` No cuenta ${e.afuera === 1 ? "1 producto" : `${e.afuera} productos`} que no entrarían.`}
+      {e.porCuenta && " Depende de tu cuenta: confirmá cuál aplica y elegila en Más > Opciones."}
     </p>
   );
 }

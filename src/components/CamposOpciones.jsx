@@ -1,4 +1,4 @@
-import { MEDIOS } from "../utils/bancos";
+import { CUENTAS_PATAGONIA, MEDIOS } from "../utils/bancos";
 import estilos from "./Detalle.module.css";
 
 // Campos que comparten Opciones y la pantalla de la primera vez.
@@ -62,7 +62,7 @@ export function Programa({ cadena, socio, cambiar }) {
 }
 
 // Bancos, tarjetas, billeteras y si se es jubilado: `opciones`, { medios, jubilado }.
-export function Medios({ opciones: { medios: elegidos, jubilado }, cambiar }) {
+export function Medios({ opciones: { medios: elegidos, jubilado, cuentaPatagonia }, cambiar }) {
   return (
     <>
       {Object.values(MEDIOS).map(({ titulo, medios }) => (
@@ -82,6 +82,17 @@ export function Medios({ opciones: { medios: elegidos, jubilado }, cambiar }) {
               </label>
             ))}
           </div>
+          {medios.some(m => m.id === "patagonia") && elegidos.includes("patagonia") && (
+            <label className={`${estilos.texto} ${estilos.separado}`} style={{ display: "block" }}>
+              Tu cuenta de Banco Patagonia
+              <select value={cuentaPatagonia} onChange={e => cambiar({ cuentaPatagonia: e.target.value })} className={estilos.campo}>
+                {Object.entries(CUENTAS_PATAGONIA).map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
+              </select>
+              {cuentaPatagonia
+                ? "Se muestran solo las promos de esa cuenta."
+                : "El descuento cambia según la cuenta: te mostramos todos, y tenés que confirmar cuál aplica para la tuya."}
+            </label>
+          )}
         </div>
       ))}
       <div className={estilos.separado}>

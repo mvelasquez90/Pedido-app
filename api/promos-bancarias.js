@@ -9,6 +9,7 @@
 //   `medio`: texto donde se busca el banco o la billetera (src/utils/bancos.js)
 //   `dias`: de 1 (lunes) a 7. `lugar`: "web", "local", o null si no lo aclara.
 //   `presencial`: si vale comprando en la sucursal.
+//   `cuenta`: en las de Banco Patagonia, para qué cuenta es: { tipo, sueldo }.
 //   `programa`: "MasClub", si es para sus socios. `excluye`: lo que queda afuera, en texto.
 //   `locales`: solo en la Coope, los números de sucursal donde vale.
 const DIAS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
@@ -27,13 +28,34 @@ function limpiar(texto) {
     .trim();
 }
 
+// Banco Patagonia da un descuento distinto por cuenta: "clasica", "plus" o "singular". `sueldo`: si es
+// para quien cobra ahí (true), para quien no (false) o para los dos (null). Las condiciones lo dicen con
+// todas las letras, pero a veces juntan varias promos: ahí vale el título. Si no está claro, no se informa.
+export function leerCuentaPatagonia({ title, sub_title: sub, img_card: imagen, legal }) {
+  const plano = texto => String(texto ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ");
+  if (!/patagonia/.test(plano(imagen))) return null;
+  const tipoDe = palabra => (palabra.startsWith("clasic") ? "clasica" : palabra);
+
+  const enLegal = [...plano(legal).matchAll(/exclusivo para clientes con (plan sueldo )?cartera (?:general )?patagonia (clasic[oa]|plus|singular)/g)];
+  const nombradas = [...plano(legal).matchAll(/exclusivo para clientes con plan sueldo\./g)].length + enLegal.length;
+  if (nombradas === 1 && enLegal.length) return { tipo: tipoDe(enLegal[0][2]), sueldo: Boolean(enLegal[0][1]) };
+
+  const texto = plano(`${title} ${sub}`);
+  const conSueldo = texto.match(/plan sueldo( plus| singular)?/);
+  if (conSueldo) return { tipo: conSueldo[1]?.trim() || "clasica", sueldo: true };
+  const [, tipo] = texto.match(/con (clasica|plus|singular) credito/) || [];
+  return tipo ? { tipo, sueldo: null } : null;
+}
+
 // Carrefour y MasOnline usan los mismos campos; Carrefour los manda todos como texto.
 function leerComun(x) {
   const si = campo => x[campo] === true || x[campo] === "true";
   const numero = campo => Number(x[campo]) || null;
   const texto = campo => (x[campo] === "null" ? "" : limpiar(x[campo]));
+  const cuenta = leerCuentaPatagonia(x);
   return {
     id: x.id,
+    ...(cuenta && { cuenta }),
     porcentaje: numero("discount_percentage"),
     cuotas: numero("discount_percentage") ? null : numero("discounts_amount_installments"),
     titulo: texto("title"),

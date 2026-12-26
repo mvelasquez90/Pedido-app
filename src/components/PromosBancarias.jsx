@@ -1,4 +1,4 @@
-import { CON_PROMOS, LUGARES, PAGINAS } from "../utils/bancos";
+import { describirCuenta, CON_PROMOS, LUGARES, PAGINAS } from "../utils/bancos";
 import { SUPERMERCADOS } from "../utils/opciones";
 import estilos from "./Detalle.module.css";
 
@@ -11,7 +11,7 @@ function Promo({ promo }) {
   const largo = promo.detalle.length > 160;
   return (
     <div className={estilos.linea}>
-      <b>{beneficio(promo)}</b> · {promo.con}
+      <b>{beneficio(promo)}</b> · {promo.con}{promo.cuenta && `, ${describirCuenta(promo.cuenta)}`}
       <div className={estilos.texto}>
         {promo.titulo}
         {!largo && promo.detalle && ` · ${promo.detalle}`}

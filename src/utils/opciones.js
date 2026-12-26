@@ -43,6 +43,7 @@ export const USOS = {
 // `envio`: lo que cobra por llevarlo al domicilio; cuenta solo con `conEnvio`.
 // `socio`: si se tiene Mi Carrefour, que su web permite distinguir, PLUS de La Anónima (utils/plus.js) o MasClub.
 // `medios`: bancos, tarjetas y billeteras que se tienen (utils/bancos.js).
+// `cuentaPatagonia`: con Banco Patagonia marcado, qué cuenta es; "" si no se sabe.
 // `minimoProductos`: cuántos van, como mínimo, a cada supermercado al repartir el carrito presencial.
 // `jubilado`: suma las promociones para jubilados y beneficiarios de Anses.
 const OPCIONES_INICIALES = {
@@ -54,6 +55,7 @@ const OPCIONES_INICIALES = {
   diferenciaExcepcion: 15,
   minimoProductos: 3,
   medios: [],
+  cuentaPatagonia: "",
   jubilado: false,
   supermercados: {
     anonima: { uso: "siempre", sucursales: [], armado: 0, socio: false },
