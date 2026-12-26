@@ -18,6 +18,7 @@ const TRAZOS = {
   opciones: "M4 8h10M18 8h2M4 16h2M10 16h10M16 6v4M8 14v4",
   luna: "M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10Z",
   llave: "M14 10a4 4 0 1 0-4 4l1-1 9 9M17 19l2-2",
+  info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5M12 8h.01",
   salir: "M14 4H5v16h9M10 12h11M17 8l4 4-4 4"
 };
 

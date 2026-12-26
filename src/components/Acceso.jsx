@@ -61,7 +61,8 @@ export default function Acceso({ children }) {
       background: oscuro ? "#121212" : "#ffffff",
       color: oscuro ? "#ffffff" : "#000000"
     }}>
-      <h2 style={{ margin: 0, color: "inherit" }}>🛒 Compras</h2>
+      <img src="/favicon.svg" alt="" width={96} height={96} />
+      <h2 style={{ margin: 0, color: "inherit" }}>Pedido App</h2>
 
       {usuario === undefined ? (
         <p>Cargando...</p>

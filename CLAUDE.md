@@ -31,6 +31,7 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 | `src/components/ElegirHogar.jsx` | Antes de mostrar la app, averigua qué hogar usa la cuenta; si está invitada y no tiene, lo crea |
 | `src/components/PrimerosPasos.jsx` | La primera vez: programas, sucursales, medios de pago y jubilado |
 | `src/components/Personas.jsx` | Solo para el administrador de la app: invitar cuentas de Gmail y quitar el acceso |
+| `src/components/AcercaDe.jsx` | Quién hizo la app y cómo avisar un problema, desde Más |
 | `src/components/MiHogar.jsx` | Solo para quien creó el hogar: sumar a alguien con un código, ver quiénes lo comparten y quitarlos |
 | `src/components/UnirseConCodigo.jsx` | En "Cuenta sin acceso", sumarse a un hogar con un código |
 | `src/services/mudanza.js` | Copia los datos de siempre al hogar del administrador y los compara; no borra nada |
@@ -177,7 +178,8 @@ Las seis variables `VITE_FIREBASE_*` de `.env.example` van en `.env.local` y en 
 ## Sin integrar
 
 - **Precios de Carrefour:** la app no llama a `/api/search`. `src/data/prices.json` es una copia sin uso de `carrefour_full.json`.
-- **PWA:** `vite-plugin-pwa` está instalado, pero no configurado en `vite.config.js`.
+- **PWA:** la app se instala con `public/manifest.webmanifest`, sin service worker: no funciona sin conexión ni guarda versiones viejas. `vite-plugin-pwa` está instalado, pero no se usa. `display` es `minimal-ui` y `display_override`, `standalone`: en iPhone se busca que el ingreso con Google no se haga en una ventana aislada.
+- **Logo:** `public/favicon.svg`. Los PNG (`icono-*.png` y `apple-touch-icon.png`) salen del mismo dibujo: si cambia, hay que rehacerlos.
 
 ## Problemas conocidos
 

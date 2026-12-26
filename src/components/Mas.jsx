@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { esAdministrador, esCreador, hogarActual } from "../services/rutas";
+import AcercaDe from "./AcercaDe";
 import CodigoAdmin from "./CodigoAdmin";
 import Fila from "./Fila";
 import estilos from "./Pantalla.module.css";
@@ -15,6 +16,7 @@ export default function Mas({
   correo,
   cerrarSesion
 }) {
+  const [acerca, setAcerca] = useState(false);
   const [pidiendo, setPidiendo] = useState(null); // "entrar" o "cambiar"
 
   return (
@@ -45,8 +47,10 @@ export default function Mas({
       {esCreador() && <Fila icono="llave" texto="Código de administrador" detalle="Elegí el que se pide en tu hogar para editar y borrar" alTocar={() => setPidiendo("cambiar")} />}
       {esCreador() && hogarActual() && <Fila icono="mas" texto="Mi hogar" detalle="Sumá a alguien con un código" alTocar={() => ir("hogar")} />}
       {esAdministrador() && <Fila icono="enviar" texto="Invitar personas" detalle="Quién puede entrar a la app" alTocar={() => ir("personas")} />}
+      <Fila icono="info" texto="Acerca de" detalle="Versión BETA: dudas y sugerencias" alTocar={() => setAcerca(true)} />
       <Fila icono="salir" texto="Cerrar sesión" detalle={correo} alTocar={cerrarSesion} />
 
+      {acerca && <AcercaDe cerrar={() => setAcerca(false)} />}
       {pidiendo && (
         <CodigoAdmin
           cambiar={pidiendo === "cambiar"}
