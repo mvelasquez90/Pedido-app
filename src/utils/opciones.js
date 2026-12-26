@@ -21,6 +21,12 @@ export function gastosWeb(opciones, cadena) {
   return { armado: armado || 0, envio: (CON_ENVIO.includes(cadena) && conEnvio && envio) || 0 };
 }
 
+// Si se habilitó el envío y falta el monto: el total no es el real.
+export function faltaEnvio(opciones, cadena) {
+  const { uso, conEnvio } = opciones.supermercados[cadena];
+  return uso !== "no" && CON_ENVIO.includes(cadena) && Boolean(conEnvio) && !gastosWeb(opciones, cadena).envio;
+}
+
 export const USOS = {
   siempre: "Siempre",
   siConviene: "Solo si conviene",
@@ -82,8 +88,7 @@ export function revisarOpciones(opciones, ciudad) {
   if (!(minimoProductos >= 1 && minimoProductos <= 20)) return "Los productos por supermercado tienen que ser de 1 a 20";
   const armados = Object.values(supermercados).map(s => s.armado);
   if ([minimoPedido, ahorroExtra, ...armados].some(n => typeof n !== "number" || n < 0)) return "Revisá los montos en pesos";
-  const sinEnvio = CON_ENVIO.find(c => supermercados[c].uso !== "no" && supermercados[c].conEnvio && !(supermercados[c].envio > 0));
-  if (sinEnvio) return `Completá el costo de envío de ${SUPERMERCADOS[sinEnvio]}`;
+  if (CON_ENVIO.some(c => supermercados[c].envio < 0)) return "Revisá los montos en pesos";
   if (Object.values(supermercados).every(s => s.uso === "no")) return "Elegí al menos un supermercado";
   return null;
 }

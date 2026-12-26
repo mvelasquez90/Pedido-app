@@ -11,7 +11,7 @@ const SECCIONES = [
   { id: "listas", nombre: "Historial", icono: "historial" },
   { id: "mas", nombre: "Más", icono: "menu" }
 ];
-const DENTRO_DE_MAS = ["stats", "marcas", "opciones", "personas", "hogar", "modo"];
+const DENTRO_DE_MAS = ["stats", "marcas", "opciones", "personas", "hogar", "cambios", "modo"];
 const EN_FACIL = ["buscar", "listas", "mas"];
 
 // `facil`: solo Buscar, Historial y Más.

@@ -2,7 +2,7 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import ciudades from "../data/ciudades.json";
 import { guardarOpciones } from "../services/hogar";
-import { CON_ARMADO, CON_ENVIO, SUPERMERCADOS, USOS, revisarCodigoPostal, revisarOpciones } from "../utils/opciones";
+import { CON_ARMADO, CON_ENVIO, SUPERMERCADOS, USOS, faltaEnvio, revisarCodigoPostal, revisarOpciones } from "../utils/opciones";
 import { Medios, Programa, Seccion, Sucursales } from "./CamposOpciones";
 import estilos from "./Detalle.module.css";
 import pantalla from "./Pantalla.module.css";
@@ -70,7 +70,9 @@ export default function Opciones({ facil, opciones, borrador, setBorrador }) {
     try {
       await guardarOpciones(actual);
       setBorrador(null);
-      toast.success("Opciones guardadas");
+      const sinMonto = CON_ENVIO.filter(c => faltaEnvio(actual, c)).map(c => SUPERMERCADOS[c]);
+      if (sinMonto.length) toast(`Opciones guardadas. Falta el costo de envío de ${new Intl.ListFormat("es").format(sinMonto)}: sin eso, el total no es el real.`, { duration: 7000 });
+      else toast.success("Opciones guardadas");
     } catch (error) {
       console.error(error);
       toast.error(error.code === "permission-denied"
@@ -179,7 +181,9 @@ export default function Opciones({ facil, opciones, borrador, setBorrador }) {
                         cambiar={valor => cambiarSupermercado(cadena, { envio: valor })}
                       />
                       <div className={envio > 0 ? estilos.texto : estilos.error}>
-                        Completá lo que te cobra {nombre} hasta tu domicilio: se suma al total de cada compra web. Si cambia, actualizalo acá.
+                        {envio > 0
+                          ? `Se suma al total de cada compra web. Si ${nombre} lo cambia, actualizalo acá para ver el precio real.`
+                          : `Completá y mantené actualizado lo que te cobra ${nombre} hasta tu domicilio: si no, el total no va a ser el real.`}
                       </div>
                     </>
                   )}

@@ -15,6 +15,7 @@ export default function Mas({
   devMode,
   setDevMode,
   correo,
+  nombre,
   cerrarSesion
 }) {
   const [acerca, setAcerca] = useState(false);
@@ -37,6 +38,7 @@ export default function Mas({
       />}
 
       <h2 className={estilos.subtitulo}>App</h2>
+      {!facil && hogarActual() && <Fila icono="historial" texto="Quién hizo cambios" detalle="Productos y listas agregados, editados o borrados" alTocar={() => ir("cambios")} />}
       <Fila icono="local" texto="Modo de uso" detalle={facil ? "Fácil: solo compra presencial" : "Completo: compra web y presencial"} alTocar={() => ir("modo")} />
       <Fila icono="luna" texto="Modo oscuro" activo={darkMode} alTocar={() => setDarkMode(!darkMode)} />
       {!facil && <Fila
@@ -47,10 +49,10 @@ export default function Mas({
         alTocar={() => (devMode ? setDevMode(false) : setPidiendo("entrar"))}
       />}
       {!facil && esCreador() && <Fila icono="llave" texto="Código de administrador" detalle="Elegí el que se pide en tu hogar para editar y borrar" alTocar={() => setPidiendo("cambiar")} />}
-      {esCreador() && hogarActual() && <Fila icono="mas" texto="Mi hogar" detalle="Sumá a alguien con un código" alTocar={() => ir("hogar")} />}
+      {esCreador() && hogarActual() && <Fila icono="mas" texto="Mi hogar" detalle="Sumá a alguien con un código y poné los nombres" alTocar={() => ir("hogar")} />}
       {esAdministrador() && <Fila icono="enviar" texto="Invitar personas" detalle="Quién puede entrar a la app" alTocar={() => ir("personas")} />}
       <Fila icono="info" texto="Acerca de" detalle="Versión BETA: dudas y sugerencias" alTocar={() => setAcerca(true)} />
-      <Fila icono="salir" texto="Cerrar sesión" detalle={correo} alTocar={cerrarSesion} />
+      <Fila icono="salir" texto="Cerrar sesión" detalle={nombre ? `${nombre} · ${correo}` : correo} alTocar={cerrarSesion} />
 
       {acerca && <AcercaDe cerrar={() => setAcerca(false)} />}
       {pidiendo && (

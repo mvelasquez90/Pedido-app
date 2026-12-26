@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { escucharInvitados, invitar, quitarAcceso } from "../services/hogares";
+import { guardarNombre } from "../services/personas";
 import { esMiHogar } from "../services/rutas";
 import { revisarGmail } from "../utils/correos";
 import estilos from "./Detalle.module.css";
@@ -19,7 +20,8 @@ function avisarPorWhatsApp(correo) {
 
 // Solo para el administrador de la app: quién puede entrar. Las reglas de Firestore son las
 // que lo hacen cumplir; esta pantalla no muestra datos de otros hogares.
-export default function Personas({ correoPropio }) {
+export default function Personas({ correoPropio, nombres }) {
+  const [nombre, setNombre] = useState("");
   const [personas, setPersonas] = useState(null);
   const [fallo, setFallo] = useState(false);
   const [correo, setCorreo] = useState("");
@@ -43,6 +45,9 @@ export default function Personas({ correoPropio }) {
     setGuardando(true);
     try {
       await invitar(limpio, destino === "mio");
+      // ✅ si falla, puede entrar igual: se le pregunta a la persona
+      if (destino === "mio") await guardarNombre(limpio, nombre.trim()).catch(error => console.error(error));
+      setNombre("");
       setCorreo("");
       setDestino("nuevo");
       toast.success("Listo, ya puede entrar. Avisale por WhatsApp");
@@ -99,8 +104,16 @@ export default function Personas({ correoPropio }) {
               <input type="radio" name="destino" checked={destino === "mio"} onChange={() => setDestino("mio")} />
               <span>Se suma a mi hogar<small>Comparte y puede cambiar tu lista, tus marcas y tu historial.</small></span>
             </label>
+            {destino === "mio" ? (
+              <label className={estilos.texto}>
+                Nombre de la persona
+                <input value={nombre} onChange={e => setNombre(e.target.value)} maxLength={30} className={estilos.campo} />
+              </label>
+            ) : (
+              <p className={estilos.texto}>Su nombre lo escribe la persona, cuando arma su hogar.</p>
+            )}
             <div className={estilos.grupo}>
-              <button className={estilos.principal} disabled={!correo.trim() || guardando}>
+              <button className={estilos.principal} disabled={!correo.trim() || (destino === "mio" && !nombre.trim()) || guardando}>
                 {guardando ? "Invitando..." : "Invitar"}
               </button>
             </div>
@@ -110,7 +123,7 @@ export default function Personas({ correoPropio }) {
             <h2>Con acceso ({personas.length})</h2>
             {personas.map(p => (
               <div key={p.correo} className={`${estilos.linea} ${estilos.separado}`}>
-                <b style={{ overflowWrap: "anywhere" }}>{p.correo}</b>
+                <b style={{ overflowWrap: "anywhere" }}>{nombres[p.correo] ? `${nombres[p.correo]} · ` : ""}{p.correo}</b>
                 <div className={estilos.texto}>{estadoDe(p)}</div>
                 {p.correo !== correoPropio.toLowerCase() && (
                   <div className={estilos.grupo}>

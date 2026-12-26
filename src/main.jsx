@@ -10,7 +10,7 @@ createRoot(document.getElementById('root')).render(
     <Acceso>
       {(usuario) => (
         <ElegirHogar key={usuario.uid} usuario={usuario}>
-          {() => <App usuario={usuario} />}
+          {({ codigo }) => <App usuario={usuario} codigo={codigo} />}
         </ElegirHogar>
       )}
     </Acceso>

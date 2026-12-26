@@ -12,7 +12,7 @@ const refAcceso = correo => doc(db, "accesos", correo.toLowerCase());
 // Qué datos usa esta cuenta:
 //   { tipo: "anterior" }        sin invitación: los de siempre, si las reglas la dejan
 //   { tipo: "nuevo", admin }    invitada, todavía sin hogar. El administrador pasa al suyo los datos de siempre
-//   { tipo: "listo", id, admin, creador, sinOpciones }   sinOpciones: falta la pantalla de la primera vez
+//   { tipo: "listo", id, admin, creador, sinOpciones, codigo }   codigo: con el que se sumó. sinOpciones: falta la pantalla de la primera vez
 // ✅ se pregunta al servidor: si falla la conexión da error, y nunca se guarda en el lugar equivocado
 export async function buscarHogar({ email }) {
   let acceso;
@@ -25,7 +25,7 @@ export async function buscarHogar({ email }) {
   }
   if (!acceso.exists()) return { tipo: "anterior" };
 
-  const { hogar, admin = false } = acceso.data();
+  const { hogar, admin = false, codigo } = acceso.data();
   if (!hogar) return { tipo: "nuevo", admin };
 
   const guardado = await getDocFromServer(doc(db, "hogares", hogar));
@@ -37,7 +37,7 @@ export async function buscarHogar({ email }) {
     else await sembrar(hogar);
   }
   const opciones = await getDocFromServer(doc(db, "hogares", hogar, "hogar", "opciones"));
-  return { tipo: "listo", id: hogar, admin, creador: guardado.data().creador === email.toLowerCase(), sinOpciones: !opciones.exists(), copiado };
+  return { tipo: "listo", id: hogar, codigo, admin, creador: guardado.data().creador === email.toLowerCase(), sinOpciones: !opciones.exists(), copiado };
 }
 
 // El mismo producto tiene siempre el mismo ID: repetir la carga no lo duplica.

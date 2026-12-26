@@ -10,7 +10,7 @@ import { FAVORITO_JUMBO } from "../utils/favorito";
 import { describirGastos, describirSucursal, fechaCorta, pesos, POR_MEDIDA, porMedida } from "../utils/formato";
 import { normalizarItem } from "../utils/items";
 import { describirCompra, describirOpcion } from "../utils/marcas";
-import { gastosWeb, MINIMO_WEB, SUPERMERCADOS } from "../utils/opciones";
+import { faltaEnvio, gastosWeb, MINIMO_WEB, SUPERMERCADOS } from "../utils/opciones";
 import { catalogoConOfertas, catalogoConPlus, faltaPlus, usaPlus, usaSucursalPlus } from "../utils/plus";
 import Contador from "./Contador";
 import estilos from "./Detalle.module.css";
@@ -739,6 +739,7 @@ export default function Comparador({
                     <br />
                     {s.compras.length} {s.compras.length === 1 ? "producto" : "productos"}
                     {describirGastos(s) && ` · más ${describirGastos(s)}`}
+                    {faltaEnvio(opciones, s.cadena) && " · falta el costo de envío, en Opciones"}
                   </span>
                 </span>
                 {s.compras.some(porRevisar) && (

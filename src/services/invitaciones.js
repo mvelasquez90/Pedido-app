@@ -23,12 +23,14 @@ export function escucharCodigo(email, alCambiar, alFallar) {
 export async function crearCodigo(email) {
   const hogar = hogarActual();
   const { nombre } = (await getDocFromServer(doc(db, "hogares", hogar))).data();
-  await setDoc(refInvitacion(generarCodigo()), {
+  const codigo = generarCodigo();
+  await setDoc(refInvitacion(codigo), {
     hogar,
     nombre,
     creador: email.toLowerCase(),
     vence: new Date(Date.now() + HORAS * 3600000)
   });
+  return codigo;
 }
 
 export function anularCodigo(codigo) {

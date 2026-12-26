@@ -1,21 +1,24 @@
 import jsPDF from "jspdf";
 import { useEffect, useState } from "react";
-import { addDoc, onSnapshot, deleteDoc } from "firebase/firestore";
+import { onSnapshot } from "firebase/firestore";
 import { signOut } from "firebase/auth";
 import { auth } from "./services/firebase";
-import { coleccion, documento } from "./services/rutas";
+import { coleccion } from "./services/rutas";
 import { Toaster } from "react-hot-toast";
 import toast from "react-hot-toast";
 import {
+  borrarLista,
   guardarCantidades,
+  guardarLista as subirLista,
   guardarProducto,
 } from "./services/db";
 import { aplicarCantidades } from "./utils/comparador";
 import { cargarHogar, escucharOpciones, subirHogar } from "./services/hogar";
 import { registrarPrecios } from "./services/registro";
-import { hogarActual } from "./services/rutas";
+import { esCreador, hogarActual } from "./services/rutas";
 import { escucharModo, guardarModo } from "./services/usuario";
 import useCarritos from "./hooks/useCarritos";
+import usePersonas from "./hooks/usePersonas";
 import { nombreMes, obtenerPeriodoLista } from "./utils/fecha";
 import {
   compararMasRecientes,
@@ -47,8 +50,11 @@ import BuscarPrecio from "./components/BuscarPrecio";
 import Comparador from "./components/Comparador";
 import ElegirModo from "./components/ElegirModo";
 import Variacion from "./components/Variacion";
+import Cambios from "./components/Cambios";
+import NombrePersona from "./components/NombrePersona";
 
-export default function App({ usuario }) {
+// `codigo`: con el que se sumó al hogar, si usó uno.
+export default function App({ usuario, codigo }) {
 
   // 🔥 Fecha
   const { mes, anio } = obtenerPeriodoLista();
@@ -75,6 +81,10 @@ export default function App({ usuario }) {
   const [compra, setCompra] = useState(null);
   const [enCarrito, setEnCarrito] = useState(false);
   const carritos = useCarritos(`carritos|${hogarActual() || ""}|${usuario.email}`);
+
+  const { nombres, falta: faltaNombre } = usePersonas(usuario.email, codigo);
+  const [preguntado, setPreguntado] = useState(false);
+  const miNombre = nombres[usuario.email.toLowerCase()];
 
   // ✅ cada persona del hogar tiene el suyo
   useEffect(() => escucharModo(usuario.email, setModo), [usuario.email]);
@@ -537,7 +547,7 @@ async function guardarLista() {
     items: generarLista()
   };
 
-  await addDoc(coleccion("listas"), lista);
+  await subirLista(lista);
 
   setOtros([]);
   toast.success("✅ Guardado");
@@ -590,7 +600,7 @@ async function eliminarLista(id) {
 
       <button
         onClick={async () => {
-          await deleteDoc(documento("listas", id));
+          await borrarLista(listas.find(l => l.id === id));
           toast.dismiss(t.id);
           toast.success("🗑️ Lista eliminada");
         }}
@@ -763,7 +773,7 @@ function usarCarrito({ modo: cual, items }) {
 
 async function guardarCarritos(nuevas) {
   for (const lista of nuevas) {
-    await addDoc(coleccion("listas"), { mes, anio, fecha: new Date(), ...lista });
+    await subirLista({ mes, anio, fecha: new Date(), ...lista });
     carritos.reemplazar(lista.modo, {});
     if (lista.modo === "presencial") carritos.reemplazar("lugar", null);
   }
@@ -901,7 +911,7 @@ const faltantes = sugeridos.filter(
     <Icono nombre="volver" /> Historial
   </button>
 )}
-{["stats", "marcas", "opciones", "personas", "hogar", "modo"].includes(seccion) && !marcasPorRevisar && (
+{["stats", "marcas", "opciones", "personas", "hogar", "cambios", "modo"].includes(seccion) && !marcasPorRevisar && (
   <button className={estilos.volver} onClick={() => ir("mas")}>
     <Icono nombre="volver" /> Más
   </button>
@@ -984,14 +994,18 @@ const faltantes = sugeridos.filter(
   />
 
 ) : seccion === "personas" ? (
-  <Personas correoPropio={usuario.email} />
+  <Personas correoPropio={usuario.email} nombres={nombres} />
 
 ) : seccion === "hogar" ? (
-  <MiHogar correoPropio={usuario.email} />
+  <MiHogar correoPropio={usuario.email} nombres={nombres} />
+
+) : seccion === "cambios" ? (
+  <Cambios nombres={nombres} />
 
 ) : seccion === "listas" ? (
   <Historial
     listas={listas}
+    nombres={nombres}
     facil={facil}
     verPrecios={() => ir("precios")}
     reutilizar={usarDeNuevo}
@@ -1012,6 +1026,7 @@ const faltantes = sugeridos.filter(
     devMode={devMode}
     setDevMode={setDevMode}
     correo={usuario.email}
+    nombre={miNombre}
     cerrarSesion={cerrarSesion}
   />
 
@@ -1044,6 +1059,15 @@ const faltantes = sugeridos.filter(
   descargar={generarPDF}
   vaciar={borrarSeleccion}
 />
+{/* ✅ los nombres los pone quien creó el hogar: a los demás no se les pregunta */}
+{faltaNombre && esCreador() && !preguntado && (
+  <NombrePersona
+    propio
+    correo={usuario.email}
+    inicial={(usuario.displayName || "").split(" ")[0]}
+    cerrar={() => setPreguntado(true)}
+  />
+)}
 <Toaster position="top-center" />
     </div>
 

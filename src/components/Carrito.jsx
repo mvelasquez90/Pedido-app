@@ -7,7 +7,7 @@ import { estimarCompra, estimarPrecio } from "../utils/bancos";
 import { armarElegido, armarPlanes, cotizar, listaDelCarrito, nombreDe, nombreEnHogar, valenIr } from "../utils/carrito";
 import { proximosDias } from "../utils/fecha";
 import { describirGastos, pesos } from "../utils/formato";
-import { gastosWeb, MINIMO_WEB, SUPERMERCADOS } from "../utils/opciones";
+import { faltaEnvio, gastosWeb, MINIMO_WEB, SUPERMERCADOS } from "../utils/opciones";
 import { catalogoConOfertas, usaPlus, usaSucursalPlus } from "../utils/plus";
 import { armarCarrito, CON_CARRITO, enlaceBusqueda } from "../utils/web";
 import Contador from "./Contador";
@@ -320,6 +320,7 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
                 <div className={estilos.extremos}><b>{SUPERMERCADOS[l.cadena]}</b><b>{pesos(l.total)}</b></div>
                 {l.promo && <div className={estilos.oferta}>{describirPromo(l.promo)}</div>}
                 {describirGastos(l) && <div className={estilos.texto}>Incluye {describirGastos(l)}</div>}
+                {faltaEnvio(opciones, l.cadena) && <div className={estilos.error}>No incluye el envío: completá cuánto te cobra en Más &gt; Opciones</div>}
                 {minimo > l.subtotal && <div className={estilos.error}>No llega a la compra mínima de su web, {pesos(minimo)}: faltan {pesos(minimo - l.subtotal)}</div>}
                 {l.compras.map(c => (
                   <Producto

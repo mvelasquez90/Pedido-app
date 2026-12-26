@@ -292,7 +292,7 @@ export default function Marcas({
   async function guardar(elegidas) {
     setGuardando(true);
     try {
-      await guardarMarcas(elegidas.map(f => ({ id: f.id, marcas: limpiarMarcas(f.marcas) })));
+      await guardarMarcas(elegidas.map(f => ({ id: f.id, nombre: f.nombre, marcas: limpiarMarcas(f.marcas) })));
       descartar(elegidas.map(f => f.id));
       toast.success(elegidas.length === 1
         ? `Marcas de ${elegidas[0].nombre} guardadas`

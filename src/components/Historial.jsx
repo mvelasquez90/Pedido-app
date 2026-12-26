@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { MODOS_COMPRA } from "../utils/carrito";
+import { nombrePersona } from "../utils/cambios";
 import { nombreMes } from "../utils/fecha";
 import { pesos } from "../utils/formato";
 import { SUPERMERCADOS } from "../utils/opciones";
@@ -18,8 +19,9 @@ const FILTROS = { todas: "Todas", presencial: "Presencial", web: "Web", lista: "
 const tipoDe = l => l.modo || "lista";
 
 // Listas guardadas, de la más nueva a la más vieja. Las de un carrito dicen si fue compra web o presencial.
+// `nombres`: los de las personas del hogar, por correo; las listas de antes no dicen quién las hizo.
 // `facil`: solo los carritos presenciales.
-export default function Historial({ listas: todas, facil, verPrecios, reutilizar, enviar, descargar, borrar, formatearFecha }) {
+export default function Historial({ listas: todas, nombres, facil, verPrecios, reutilizar, enviar, descargar, borrar, formatearFecha }) {
   const [abierta, setAbierta] = useState(null);
   const [filtro, setFiltro] = useState("todas");
   const visibles = facil ? todas.filter(l => l.modo === "presencial") : todas;
@@ -57,6 +59,12 @@ export default function Historial({ listas: todas, facil, verPrecios, reutilizar
               <div className={estilos.nota}>
                 {items.length} {items.length === 1 ? "producto" : "productos"} · {formatearFecha(l.fecha).split(" - ")[0]}
               </div>
+              {l.por && (
+                <div className={estilos.nota}>
+                  Hecha por {nombrePersona(nombres, l.por)}{l.editadaPor && ` · cantidades cambiadas por ${nombrePersona(nombres, l.editadaPor)}`}
+                </div>
+              )}
+              {!l.por && l.editadaPor && <div className={estilos.nota}>Cantidades cambiadas por {nombrePersona(nombres, l.editadaPor)}</div>}
             </div>
             <button className={estilos.contorno} onClick={() => reutilizar(l)}>Usar</button>
             <button className={estilos.cuadrado} onClick={() => setAbierta(l)} aria-label={`Más acciones de ${titulo(l)}`}>
