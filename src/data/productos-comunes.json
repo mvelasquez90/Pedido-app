@@ -1,0 +1,18 @@
+{
+  "alimentos": [
+    "Aceite", "Aceite de oliva", "Agua mineral", "Agua saborizada", "Arroz", "Arroz integral", "Arvejas", "Atún", "Avena",
+    "Azúcar", "Azúcar light", "Cacao en polvo", "Café", "Caldo", "Carne picada", "Cerveza", "Choclo en grano", "Condimentos",
+    "Crema de maní", "Discos de arroz", "Dulce de leche", "Edulcorante", "Fideos", "Galletitas dulces", "Galletitas saladas",
+    "Gaseosa cola", "Harina", "Harina integral", "Huevos", "Jugo en polvo", "Ketchup", "Leche descremada", "Leche entera",
+    "Magdalenas", "Manteca", "Margarina", "Mayonesa", "Mermelada", "Milanesas de soja", "Mostaza", "Pan", "Pan rallado", "Papas congeladas", "Patitas de pollo",
+    "Puré de tomate", "Queso rallado", "Queso untable", "Rebozador", "Rocío vegetal", "Sal", "Salchichas", "Té",
+    "Verduras congeladas", "Yerba", "Yogur"
+  ],
+  "limpieza": [
+    "Acondicionador", "Antigrasa", "Antitranspirante", "Aromatizador de ropa", "Bolsas de basura", "Bolsas de consorcio", "Desinfectante en aerosol",
+    "Desodorante de ambientes", "Detergente", "Difusor", "Enjuague bucal", "Esponja", "Espuma de afeitar", "Jabón de tocador",
+    "Jabón líquido de manos", "Jabón para la ropa", "Lavandina", "Limpiador de inodoro", "Limpiador en crema", "Limpiapisos",
+    "Limpiavidrios", "Lustramuebles", "Máquinas de afeitar", "Papel higiénico", "Pasta de dientes", "Rejilla",
+    "Rollo de cocina", "Sahumerios", "Shampoo", "Suavizante", "Toallitas femeninas", "Trapo de piso"
+  ]
+}

@@ -1,45 +1,8 @@
 import { useState } from "react";
-import toast from "react-hot-toast";
+import { esCreador } from "../services/rutas";
+import CodigoAdmin from "./CodigoAdmin";
 import Fila from "./Fila";
-import Hoja from "./Hoja";
 import estilos from "./Pantalla.module.css";
-
-const CODIGO = "4321"; // 🔑 cambiá tu código
-
-function Ingreso({ entrar, cerrar }) {
-  const [codigo, setCodigo] = useState("");
-
-  function confirmar(e) {
-    e.preventDefault();
-    if (codigo !== CODIGO) {
-      setCodigo("");
-      toast.error("Código incorrecto");
-      cerrar();
-      return;
-    }
-    entrar();
-  }
-
-  return (
-    <Hoja titulo="Modo administrador" cerrar={cerrar}>
-      <form onSubmit={confirmar}>
-        <input
-          className={estilos.campo}
-          type="password"
-          inputMode="numeric"
-          autoComplete="off"
-          placeholder="Código"
-          aria-label="Código"
-          value={codigo}
-          onChange={e => setCodigo(e.target.value)}
-        />
-        <div style={{ display: "flex" }}>
-          <button className={estilos.lleno} disabled={!codigo}>Ingresar</button>
-        </div>
-      </form>
-    </Hoja>
-  );
-}
 
 export default function Mas({
   ir,
@@ -52,7 +15,7 @@ export default function Mas({
   correo,
   cerrarSesion
 }) {
-  const [ingresando, setIngresando] = useState(false);
+  const [pidiendo, setPidiendo] = useState(null); // "entrar" o "cambiar"
 
   return (
     <div>
@@ -77,17 +40,19 @@ export default function Mas({
         texto="Modo administrador"
         detalle={devMode ? "En la Lista podés editar y borrar productos" : null}
         activo={devMode}
-        alTocar={() => (devMode ? setDevMode(false) : setIngresando(true))}
+        alTocar={() => (devMode ? setDevMode(false) : setPidiendo("entrar"))}
       />
+      {esCreador() && <Fila icono="llave" texto="Código de administrador" detalle="Elegí el que se pide en tu hogar para editar y borrar" alTocar={() => setPidiendo("cambiar")} />}
       <Fila icono="salir" texto="Cerrar sesión" detalle={correo} alTocar={cerrarSesion} />
 
-      {ingresando && (
-        <Ingreso
+      {pidiendo && (
+        <CodigoAdmin
+          cambiar={pidiendo === "cambiar"}
           entrar={() => {
             setDevMode(true);
-            setIngresando(false);
+            setPidiendo(null);
           }}
-          cerrar={() => setIngresando(false)}
+          cerrar={() => setPidiendo(null)}
         />
       )}
     </div>

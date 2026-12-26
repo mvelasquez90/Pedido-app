@@ -1,14 +1,14 @@
-import { collection, deleteDoc, doc, getDocs } from "firebase/firestore";
+import { deleteDoc, getDocs } from "firebase/firestore";
 import toast from "react-hot-toast";
-import { db } from "../services/firebase";
+import { coleccion, documento } from "../services/rutas";
 
 // Solo en modo administrador: borra todas las listas guardadas.
 export default function BorrarHistorial() {
   async function borrar() {
     try {
-      const { docs } = await getDocs(collection(db, "listas"));
+      const { docs } = await getDocs(coleccion("listas"));
       if (!confirm(`¿Resetear estadísticas? Se borran las ${docs.length} listas guardadas y no se pueden recuperar.`)) return;
-      await Promise.all(docs.map(d => deleteDoc(doc(db, "listas", d.id))));
+      await Promise.all(docs.map(d => deleteDoc(documento("listas", d.id))));
       toast.success("Historial eliminado");
     } catch (error) {
       console.error(error);

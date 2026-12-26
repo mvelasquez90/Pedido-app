@@ -1,5 +1,6 @@
-import { doc, getDoc, onSnapshot, setDoc } from "firebase/firestore";
+import { doc, getDoc, getDocFromServer, onSnapshot, setDoc } from "firebase/firestore";
 import { db } from "./firebase";
+import { documento as documentoDelHogar, esHogarPropio } from "./rutas";
 import { estadoPrecios } from "../utils/actualizacion";
 import { diasDesde } from "../utils/fecha";
 import { SUPERMERCADOS } from "../utils/opciones";
@@ -16,7 +17,7 @@ async function leerPrivado(archivo) {
   return respuesta.json();
 }
 
-const refHogar = () => doc(db, "hogar", "datos");
+const refHogar = () => documentoDelHogar("hogar", "datos");
 
 async function leerRemoto() {
   try {
@@ -34,7 +35,8 @@ async function leerRemoto() {
 export async function cargarHogar() {
   const [remoto, local] = await Promise.all([
     leerRemoto(),
-    leerPrivado("hogar.json").catch(() => null)
+    // ✅ son las compras de la casa de esta computadora: no van a otro hogar
+    esHogarPropio() ? leerPrivado("hogar.json").catch(() => null) : null
   ]);
 
   const porSubir = local && local.generado !== remoto?.generado ? local : null;
@@ -45,7 +47,7 @@ export function subirHogar(datos) {
   return setDoc(refHogar(), datos);
 }
 
-const refOpciones = () => doc(db, "hogar", "opciones");
+const refOpciones = () => documentoDelHogar("hogar", "opciones");
 
 // Llama a `alCambiar` con lo guardado, o con undefined si todavía no hay nada.
 export function escucharOpciones(alCambiar) {
@@ -63,7 +65,17 @@ export function guardarOpciones(opciones) {
   return setDoc(refOpciones(), opciones);
 }
 
-// Precios PLUS que sube la computadora (utils/plus.js). Sin el documento o el permiso, sigue sin ellos.
+// Código del modo administrador, uno por hogar; null si todavía no se eligió.
+export async function leerCodigoAdmin() {
+  const guardado = await getDocFromServer(documentoDelHogar("hogar", "admin"));
+  return guardado.data()?.codigo || null;
+}
+
+export function guardarCodigoAdmin(codigo) {
+  return setDoc(documentoDelHogar("hogar", "admin"), { codigo });
+}
+
+// Precios PLUS que sube la computadora (utils/plus.js), los mismos para todos los hogares. Sin el documento o el permiso, sigue sin ellos.
 export function escucharPlus(alCambiar) {
   return onSnapshot(doc(db, "hogar", "plus"), documento => alCambiar(documento.data()), error => {
     console.error(error);

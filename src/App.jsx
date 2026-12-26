@@ -1,8 +1,9 @@
 import jsPDF from "jspdf";
 import { useEffect, useState } from "react";
-import { collection, addDoc, onSnapshot, deleteDoc, doc} from "firebase/firestore";
+import { addDoc, onSnapshot, deleteDoc } from "firebase/firestore";
 import { signOut } from "firebase/auth";
-import { auth, db } from "./services/firebase";
+import { auth } from "./services/firebase";
+import { coleccion, documento } from "./services/rutas";
 import { Toaster } from "react-hot-toast";
 import toast from "react-hot-toast";
 import {
@@ -125,7 +126,7 @@ useEffect(() => {
   // ✅ PRODUCTOS (tiempo real)
 
 useEffect(() => {
-  const unsubscribe = onSnapshot(collection(db, "productos"), (snapshot) => {
+  const unsubscribe = onSnapshot(coleccion("productos"), (snapshot) => {
 
     console.log("🟢 snapshot recibido");
     console.log("📦 docs:", snapshot.docs.length);
@@ -149,7 +150,7 @@ useEffect(() => {
 
 // ✅ LISTAS (tiempo real)
 useEffect(() => {
-  const unsubscribe = onSnapshot(collection(db, "listas"), (snapshot) => {
+  const unsubscribe = onSnapshot(coleccion("listas"), (snapshot) => {
     const data = snapshot.docs.map(doc => {
       const lista = doc.data();
       return {
@@ -508,7 +509,7 @@ async function guardarLista() {
     items: generarLista()
   };
 
-  await addDoc(collection(db, "listas"), lista);
+  await addDoc(coleccion("listas"), lista);
 
   setOtros([]);
   toast.success("✅ Guardado");
@@ -561,7 +562,7 @@ async function eliminarLista(id) {
 
       <button
         onClick={async () => {
-          await deleteDoc(doc(db, "listas", id));
+          await deleteDoc(documento("listas", id));
           toast.dismiss(t.id);
           toast.success("🗑️ Lista eliminada");
         }}

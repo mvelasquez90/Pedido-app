@@ -1,0 +1,70 @@
+.pantalla {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 100vh;
+  padding: 20px;
+  box-sizing: border-box;
+  background: var(--fondo);
+  color: var(--tinta);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.pantalla p {
+  margin: 0;
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 360px;
+}
+
+.formulario label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.formulario input {
+  min-height: 48px;
+  padding: 0 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--linea);
+  border-radius: 12px;
+  background: var(--suave);
+  color: var(--tinta);
+  font: inherit;
+  font-weight: 400;
+}
+
+.salir {
+  min-height: 44px;
+  border: none;
+  background: none;
+  color: var(--verde);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.primeros {
+  max-width: 600px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 20px 16px 32px;
+  box-sizing: border-box;
+  background: var(--fondo);
+  color: var(--tinta);
+  font-family: var(--sans);
+  text-align: left;
+}

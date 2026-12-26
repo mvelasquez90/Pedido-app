@@ -2,55 +2,10 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import ciudades from "../data/ciudades.json";
 import { guardarOpciones } from "../services/hogar";
-import { MEDIOS } from "../utils/bancos";
 import { SUPERMERCADOS, USOS, revisarCodigoPostal, revisarOpciones } from "../utils/opciones";
+import { Medios, Programa, Seccion, Sucursales } from "./CamposOpciones";
 import estilos from "./Detalle.module.css";
 import pantalla from "./Pantalla.module.css";
-
-// Programas de socios que se pueden tener en cuenta.
-const PROGRAMAS = {
-  anonima: { texto: "Tengo PLUS", ayuda: "Se usa en Buscar y Comparar, con los precios de la sucursal 13 de Diciembre 150." },
-  masonline: { texto: "Tengo MasClub", ayuda: "Suma sus descuentos por día a las promociones. No se restan del total de Comparar." },
-  carrefour: { texto: "Tengo Mi Carrefour", ayuda: "Se aplican sus descuentos." }
-};
-
-function Seccion({ titulo, ayuda, children }) {
-  return (
-    <section className={estilos.tarjeta}>
-      <h2>{titulo}</h2>
-      {ayuda && <p className={estilos.texto}>{ayuda}</p>}
-      {children}
-    </section>
-  );
-}
-
-function Sucursales({ sucursales, elegidas, cambiar }) {
-  return (
-    <div>
-      {sucursales.map(s => (
-        <label key={s.id} className={estilos.casilla}>
-          <input
-            type="checkbox"
-            checked={elegidas.includes(s.id)}
-            onChange={e => cambiar(e.target.checked
-              ? [...elegidas, s.id]
-              : elegidas.filter(id => id !== s.id)
-            )}
-          />
-          <span>
-            {s.direccion}
-            {s.nombre && <small>{s.nombre}</small>}
-          </span>
-        </label>
-      ))}
-      <div className={estilos.texto}>
-        {elegidas.length
-          ? `Se ${elegidas.length === 1 ? "compara solo la sucursal marcada" : `comparan solo las ${elegidas.length} marcadas`}.`
-          : "Ninguna marcada: se comparan todas."}
-      </div>
-    </div>
-  );
-}
 
 function Numero({ texto, signo, valor, cambiar }) {
   return (
@@ -197,18 +152,8 @@ export default function Opciones({ opciones, borrador, setBorrador }) {
                   Única sucursal: {disponibles[0].direccion}
                 </div>
               ))}
-              {uso !== "no" && PROGRAMAS[cadena] && (
-                <label className={estilos.casilla}>
-                  <input
-                    type="checkbox"
-                    checked={socio}
-                    onChange={e => cambiarSupermercado(cadena, { socio: e.target.checked })}
-                  />
-                  <span>
-                    {PROGRAMAS[cadena].texto}
-                    <small>{PROGRAMAS[cadena].ayuda}</small>
-                  </span>
-                </label>
+              {uso !== "no" && (
+                <Programa cadena={cadena} socio={socio} cambiar={valor => cambiarSupermercado(cadena, { socio: valor })} />
               )}
               {uso !== "no" && (
                 <Numero
@@ -227,41 +172,7 @@ export default function Opciones({ opciones, borrador, setBorrador }) {
         titulo="Bancos, tarjetas y billeteras"
         ayuda="Marcá lo que tenés, para ver qué promociones podés usar al comparar. No se guarda ningún número de tarjeta."
       >
-        {Object.values(MEDIOS).map(({ titulo, medios }) => (
-          <div key={titulo} className={estilos.separado}>
-            <h3>{titulo}</h3>
-            <div className={estilos.columnas}>
-              {medios.map(m => (
-                <label key={m.id} className={estilos.casilla}>
-                  <input
-                    type="checkbox"
-                    checked={actual.medios.includes(m.id)}
-                    onChange={e => cambiar({
-                      medios: e.target.checked
-                        ? [...actual.medios, m.id]
-                        : actual.medios.filter(id => id !== m.id)
-                    })}
-                  />
-                  <span>{m.nombre}</span>
-                </label>
-              ))}
-            </div>
-          </div>
-        ))}
-        <div className={estilos.separado}>
-          <h3>Otros beneficios</h3>
-          <label className={estilos.casilla}>
-            <input
-              type="checkbox"
-              checked={actual.jubilado}
-              onChange={e => cambiar({ jubilado: e.target.checked })}
-            />
-            <span>
-              Soy jubilado/a
-              <small>Suma las promos para jubilados y beneficiarios de Anses.</small>
-            </span>
-          </label>
-        </div>
+        <Medios opciones={actual} cambiar={cambiar} />
       </Seccion>
 
       <Seccion titulo="Cuándo conviene">

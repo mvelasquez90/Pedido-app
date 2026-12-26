@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { deleteDoc, doc, updateDoc } from "firebase/firestore";
+import { deleteDoc, updateDoc } from "firebase/firestore";
 import toast from "react-hot-toast";
-import { db } from "../services/firebase";
+import { documento } from "../services/rutas";
 import { armarGrupos, CATEGORIAS } from "../utils/lista";
 import { buscarIgual } from "../utils/similares";
 import AgregarProducto from "./AgregarProducto";
@@ -12,7 +12,7 @@ import pantalla from "./Pantalla.module.css";
 
 async function guardarCambios(producto, cambios) {
   try {
-    await updateDoc(doc(db, "productos", producto.id), cambios);
+    await updateDoc(documento("productos", producto.id), cambios);
     toast.success("Producto actualizado");
   } catch (error) {
     console.error(error);
@@ -23,7 +23,7 @@ async function guardarCambios(producto, cambios) {
 async function borrarProducto(producto) {
   if (!confirm(`¿Borrar "${producto.nombre}" del catálogo?`)) return;
   try {
-    await deleteDoc(doc(db, "productos", producto.id));
+    await deleteDoc(documento("productos", producto.id));
     toast.success("Producto borrado");
   } catch (error) {
     console.error(error);

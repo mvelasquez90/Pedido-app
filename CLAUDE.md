@@ -28,6 +28,12 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 |---|---|
 | `src/App.jsx` | Estado, suscripciones, autoselección, guardar, historial, WhatsApp, PDF, tema y modo administrador |
 | `src/components/Acceso.jsx` | Inicio de sesión con Google; muestra la app solo con sesión iniciada |
+| `src/components/ElegirHogar.jsx` | Antes de mostrar la app, averigua qué hogar usa la cuenta; si está invitada y no tiene, lo crea |
+| `src/components/PrimerosPasos.jsx` | La primera vez: programas, sucursales, medios de pago y jubilado |
+| `src/components/CamposOpciones.jsx` | Campos que comparten Opciones y PrimerosPasos |
+| `src/services/rutas.js` | `coleccion()` y `documento()`: rutas de Firestore del hogar en uso |
+| `src/services/hogares.js` | Busca y crea el hogar de una cuenta |
+| `src/data/productos-comunes.json` | Productos con los que empieza un hogar nuevo, sin marcas |
 | `src/components/Lista.jsx` | Lista única: catálogo y productos escritos a mano, con buscador y filtros |
 | `src/components/FilaProducto.jsx` | Fila de producto: marcar, cantidad y comentario; en modo administrador, editar y borrar |
 | `src/components/AgregarProducto.jsx` | Ventana para agregar un producto, al catálogo o solo a esta lista |
@@ -80,6 +86,8 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 - `hogar/datos`: `{ generado, propuesta, compras }`, un solo documento con las marcas propuestas y las compras de los últimos 24 meses.
 - `hogar/plus`: `{ fecha, capturado, conPlus, conCodigo, productos, porCantidad }`, un solo documento que se reemplaza cada día. `productos` es un JSON en texto: `{ [ean]: [precio PLUS, cantidad mínima, precio sin PLUS] }`. `porCantidad`, opcional, es igual con las ofertas 3x2 y 6x5: `[precio de cada una, cuántas llevar, precio de lista]`.
 - `hogar/opciones`: `{ ciudad, codigoPostal, medios, jubilado, ahorroMinimo, minimoPedido, ahorroExtra, diferenciaExcepcion, supermercados: { [cadena]: { uso, sucursales, armado, socio } } }`, con `uso` = `siempre`, `siConviene` o `no`. `sucursales` vacío: se comparan todas. `armado`: costo de preparar el pedido; en MasOnline, $1.500 si no se cambió. `socio`: si se tiene Mi Carrefour, PLUS en La Anónima o MasClub en MasOnline. `medios`: ID de `src/utils/bancos.js`. `jubilado`: suma las promociones para jubilados y Anses.
+
+**Hogares** (en preparación: falta mudar los datos y cambiar las reglas): cada hogar tiene lo mismo de arriba en `hogares/{id}/productos`, `listas` y `hogar/{datos,opciones}`. `hogares/{id}`: `{ nombre, creado, creador, sembrado }`. `accesos/{correo}`: `{ hogar, admin }`, con `hogar: null` si la cuenta está invitada y todavía no creó el suyo. `hogar/plus` es de todos y no se muda. Sin documento en `accesos`, la app usa las rutas de siempre; si no se puede preguntar por falta de conexión, da error y no abre ninguna. Usar siempre `coleccion()` y `documento()`, nunca `collection(db, ...)` directo. Los datos de este hogar no se copian a otro: `precios/hogar.json` solo se lee en las rutas de siempre o con `admin`.
 
 `productos`, `listas` y `hogar/opciones` se leen en tiempo real con `onSnapshot`; `hogar/datos`, una vez al abrir.
 
@@ -168,4 +176,4 @@ Las seis variables `VITE_FIREBASE_*` de `.env.example` van en `.env.local` y en 
 
 ## Problemas conocidos
 
-- El modo administrador usa un código visible en el navegador: es comodidad, no seguridad.
+- El código del modo administrador (`hogar/admin`: `{ codigo }`, `CodigoAdmin.jsx`) lo define solo quien creó el hogar (`esCreador()`), que también lo puede cambiar sin saber el anterior. Lo puede leer cualquiera del hogar: es comodidad, no seguridad. Las reglas nuevas tienen que permitir escribirlo solo al `creador`.
