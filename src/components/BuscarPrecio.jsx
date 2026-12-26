@@ -4,12 +4,13 @@ import usePromos from "../hooks/usePromos";
 import { cargarCatalogo, cargarNombresWeb } from "../services/hogar";
 import { leerPreciosWeb, pedirPreciosWeb } from "../services/web";
 import { CON_PROMOS, estimarPorCantidad, estimarPrecio, localesCoope, LUGARES, promosEn, promosPara, puedeUsarPromos, quedaExcluido } from "../utils/bancos";
-import { buscarPrecios, calcularCantidades, compararLugares, ofertaPorCantidad, ordenarPorPrecio, sePuedeBuscar, sumarNombresWeb } from "../utils/buscador";
+import { buscarPrecios, calcularCantidades, compararLugares, elegirMejor, ofertaPorCantidad, ordenarPorPrecio, sePuedeBuscar, sumarNombresWeb } from "../utils/buscador";
 import { proximosDias } from "../utils/fecha";
-import { describirSucursal, fechaCorta, pesos, porMedida } from "../utils/formato";
+import { describirSucursal, fechaCorta, pesos, POR_MEDIDA, porMedida } from "../utils/formato";
 import { describirOpcion } from "../utils/marcas";
 import { MINIMO_WEB, SUPERMERCADOS } from "../utils/opciones";
-import { catalogoConOfertas, usaPlus, usaSucursalPlus } from "../utils/plus";
+import { paraUnidades } from "../utils/packs";
+import { catalogoConOfertas, faltaPlus, usaPlus, usaSucursalPlus } from "../utils/plus";
 import { armarCarrito, armarPedidos, CON_CARRITO, CON_WEB, enlaceBusqueda } from "../utils/web";
 import Contador from "./Contador";
 import estilos from "./Detalle.module.css";
@@ -21,7 +22,7 @@ import SearchBar from "./SearchBar";
 const POR_PAGINA = 8;
 const SIN_WEB = {};
 const MAXIMO = 99;
-// En los precios oficiales no figura ninguna oferta de sus sucursales.
+// En los precios oficiales no figura ninguna oferta de sus sucursales: se saben por su web.
 const SIN_OFERTAS_LOCAL = ["masonline", "jumbo"];
 
 const enKilos = kilos => `${kilos.toLocaleString("es-AR", { maximumFractionDigits: 2 })} kg`;
@@ -113,7 +114,8 @@ function Cartel({ lugares: { local, web, gana } }) {
 
 // `etiqueta`: "el más barato", si lo es. `conviene`: cuándo, si es el recomendado para el día elegido.
 // `enWeb`: al comprar en la sucursal, lo que cuesta en la web de ese supermercado.
-function Precio({ precio: p, cantidad, kilos, etiqueta, conviene, elegido, elegir, enWeb }) {
+// `unico`: ningún otro supermercado lo tiene. `sinPlus`: puede tener un PLUS que no conocemos.
+function Precio({ precio: p, cantidad, kilos, etiqueta, conviene, unico, sinPlus, elegido, elegir, enWeb }) {
   const presencial = !elegir;
   const costo = p.conPromo?.total ?? p.total;
   const minima = p.conPromo?.promos[0].compraMinima;
@@ -122,7 +124,7 @@ function Precio({ precio: p, cantidad, kilos, etiqueta, conviene, elegido, elegi
     <div className={conviene ? `${estilos.linea} ${estilos.conviene}` : estilos.linea}>
       {conviene && (
         <div className={estilos.oferta}>
-          ✓ {presencial ? `Si comprás en el local, ${conviene} conviene ${SUPERMERCADOS[p.cadena]}` : `Te conviene ${conviene}`}, llevando {kilos ? enKilos(kilos) : cantidad}
+          ✓ {unico ? `Solo lo encontramos en ${SUPERMERCADOS[p.cadena]}` : presencial ? `Si comprás en el local, ${conviene} conviene ${SUPERMERCADOS[p.cadena]}` : `Te conviene ${conviene}`}{!unico && `, llevando ${kilos ? enKilos(kilos) : cantidad}`}
           {minima && `, si tu compra llega a ${pesos(minima)}`}
         </div>
       )}
@@ -145,12 +147,14 @@ function Precio({ precio: p, cantidad, kilos, etiqueta, conviene, elegido, elegi
       {p.plus && <Plus plus={p.plus} sinPlus={p.sinPlus} />}
       {p.promo && (
         <div className={estilos.texto}>
-          En oferta{p.web && " en la web"}
+          En oferta{p.web && " en la web"}{p.segunWeb && ", según su web"}
           {p.deSocio && " con Mi Carrefour"}
           {p.promo.hasta && ` hasta el ${fechaCorta(p.promo.hasta)}`}
         </div>
       )}
       {p.soloWeb && <div className={estilos.texto}>Precio de la web: no lo informa en los oficiales</div>}
+      {sinPlus && <div className={estilos.texto}>Puede tener PLUS: revisalo en su web</div>}
+      {p.deHoy && !p.plus && <div className={estilos.texto}>Precio de hoy, visto en su web</div>}
       {p.totalSocio && <div className={estilos.texto}>Con Mi Carrefour, {pesos(p.totalSocio)}</div>}
       {[p.conMasComun, p.conMas].filter(Boolean).map(o => (
         <div key={o.precio} className={o.banco ? estilos.oferta : estilos.texto}>
@@ -178,8 +182,11 @@ function Precio({ precio: p, cantidad, kilos, etiqueta, conviene, elegido, elegi
           )}
         </div>
       )}
-      {presencial && SIN_OFERTAS_LOCAL.includes(p.cadena) && (
-        <div className={estilos.texto}>Precio sin ofertas: no informa las de sus sucursales</div>
+      {presencial && SIN_OFERTAS_LOCAL.includes(p.cadena) && !p.segunWeb && (
+        <div className={estilos.texto}>Precio sin ofertas: no está en su web y no informa las de sus sucursales</div>
+      )}
+      {p.segunWeb && p.cadena === "masonline" && (p.promo || p.conMas) && (
+        <div className={estilos.texto}>No aclara si la oferta es solo para la web: confirmala en el local</div>
       )}
       {enWeb && Math.abs(enWeb.costo - costo) > costo * 0.005 && (
         <div className={enWeb.costo < costo ? estilos.oferta : estilos.texto}>
@@ -194,7 +201,7 @@ function Precio({ precio: p, cantidad, kilos, etiqueta, conviene, elegido, elegi
 // `promosDe(cadena, fecha)`: las que se pueden usar ese día.
 function Resultado({
   resultado: { producto, precios: normales, agotados, pieza }, cantidad, cambiarCantidad, buscando,
-  elegido, elegir, dias, fecha, promosDe, ahorroMinimo, enWeb
+  elegido, elegir, dias, fecha, promosDe, ahorroMinimo, enWeb, mejor, sinPlus
 }) {
   const menor = normales[0];
   const llevando = ofertaPorCantidad(normales, ahorroMinimo, cantidad);
@@ -225,6 +232,11 @@ function Resultado({
   const nombre = describirOpcion({ ...producto, nombre: producto.nombreWeb || producto.nombre });
   return (
     <div className={estilos.tarjeta}>
+      {mejor && (
+        <div className={estilos.cartel} style={{ margin: "0 0 10px" }}>
+          <b>★ El más barato de esta búsqueda</b>, por {POR_MEDIDA[mejor.unidad]}
+        </div>
+      )}
       <h3>{nombre}</h3>
       <div className={estilos.texto} style={{ marginBottom: 8 }}>
         {producto.porPeso
@@ -232,7 +244,7 @@ function Resultado({
           : menor?.precioPorMedida && `Desde ${porMedida(menor.precioPorMedida)}${convienePromo ? ", sin promo" : ""}`}
       </div>
       <div className={estilos.renglon}>
-        <span className={estilos.crece}>Cuánto llevo</span>
+        <span className={estilos.crece}>{producto.pack ? `Packs de ${producto.pack} que llevo` : "Cuánto llevo"}</span>
         <Contador cantidad={cantidad} minimo={1} maximo={MAXIMO} nombre={nombre} texto={kilos ? enKilos(kilos) : cantidad} cambiar={cambiarCantidad} />
       </div>
       {buscando && cantidad > 1 && <div className={estilos.texto}>Buscando el precio web por {kilos ? enKilos(kilos) : cantidad}...</div>}
@@ -247,7 +259,9 @@ function Resultado({
           elegir={elegir}
           enWeb={enWeb?.find(w => w.cadena === p.cadena)}
           etiqueta={precios.length > 1 && Math.round(costo(p)) === Math.round(costo(conviene)) && "el más barato"}
-          conviene={precios.length > 1 && Math.round(costo(p)) === Math.round(costo(conviene)) && cuando}
+          conviene={Math.round(costo(p)) === Math.round(costo(conviene)) && cuando}
+          unico={precios.length === 1}
+          sinPlus={p.cadena === "anonima" && sinPlus}
         />
       ))}
       {llevando && llevando.precio < costo(conviene) / cantidad && (
@@ -347,6 +361,9 @@ export default function BuscarPrecio({ opciones, texto, setTexto }) {
 function Buscador({ catalogo: oficial, opciones, texto, setTexto }) {
   const [visibles, setVisibles] = useState(POR_PAGINA);
   const [cantidades, setCantidades] = useState({});
+  // ✅ para toda la búsqueda; null: no se eligió, y va de a uno
+  const [llevo, setLlevo] = useState(null);
+  const unidades = llevo || 1;
   const [elegido, setElegido] = useState(null);
   const [presencial, setPresencial] = useState(false);
   const [consulta, setConsulta] = useState({ web: SIN_WEB, listo: "", fallaron: [] });
@@ -356,18 +373,19 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto }) {
   const conPlus = usaPlus(opciones);
   const datos = usePlus(usaSucursalPlus(opciones));
   const plus = conPlus ? datos : null;
-  const catalogo = useMemo(() => catalogoConOfertas(oficial, datos), [oficial, datos]);
+  const catalogo = useMemo(() => catalogoConOfertas(oficial, datos, hoy), [oficial, datos, hoy]);
   const encontrados = useMemo(
-    () => buscarPrecios(texto, { catalogo, web: SIN_WEB, opciones, plus, hoy }),
-    [texto, catalogo, opciones, plus, hoy]
+    () => buscarPrecios(texto, { catalogo, web: SIN_WEB, opciones, plus, hoy, unidades }),
+    [texto, catalogo, opciones, plus, hoy, unidades]
   );
   const mostrados = useMemo(() => encontrados.slice(0, visibles), [encontrados, visibles]);
 
   const cp = opciones.codigoPostal;
   const cadenasWeb = CON_WEB.filter(c => opciones.supermercados[c]?.uso !== "no").join();
-  // ✅ siempre también el de una unidad: decide el orden, que no cambia al tocar la cantidad
-  const pedido = mostrados.flatMap(({ producto: { ean } }) => (
-    cantidades[ean] > 1 ? [`${ean}:1`, `${ean}:${cantidades[ean]}`] : [`${ean}:1`]
+  const cantidadDe = producto => cantidades[producto.ean] || paraUnidades(unidades, producto);
+  // ✅ siempre también la inicial: decide el orden, que no cambia al tocar la de un producto
+  const pedido = mostrados.flatMap(({ producto }) => (
+    [...new Set([paraUnidades(unidades, producto), cantidadDe(producto)])].map(n => `${producto.ean}:${n}`)
   )).join();
   useEffect(() => {
     if (!pedido || !cadenasWeb) return;
@@ -400,21 +418,27 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto }) {
   }, [pedido, catalogo, cp, cadenasWeb]);
 
   const porWeb = useMemo(() => {
-    const conWeb = new Map(buscarPrecios(texto, { catalogo, web: consulta.web, opciones, plus, hoy })
+    const conWeb = new Map(buscarPrecios(texto, { catalogo, web: consulta.web, opciones, plus, hoy, unidades })
       .map(r => [r.producto.ean, r]));
     return calcularCantidades(
       ordenarPorPrecio(mostrados.map(r => conWeb.get(r.producto.ean) || r)),
       cantidades,
-      { catalogo, web: consulta.web, opciones, plus, hoy }
+      { catalogo, web: consulta.web, opciones, plus, hoy, unidades }
     );
-  }, [texto, mostrados, cantidades, catalogo, consulta.web, opciones, plus, hoy]);
+  }, [texto, mostrados, cantidades, catalogo, consulta.web, opciones, plus, hoy, unidades]);
 
-  // ✅ en la sucursal vale el precio oficial, aunque la web tenga otro
-  const enSucursal = useMemo(() => presencial && calcularCantidades(
-    ordenarPorPrecio(mostrados).map(r => ({ ...r, pieza: porWeb.find(w => w.producto.ean === r.producto.ean)?.pieza })),
-    cantidades,
-    { catalogo, web: SIN_WEB, opciones, plus, hoy }
-  ), [presencial, mostrados, porWeb, cantidades, catalogo, opciones, plus, hoy]);
+  // ✅ en la sucursal vale el precio de la web, sin las ofertas que son solo de ahí
+  const enSucursal = useMemo(() => {
+    if (!presencial) return null;
+    const datosLocal = { catalogo, web: consulta.web, opciones, plus, hoy, unidades, local: true };
+    const locales = new Map(buscarPrecios(texto, datosLocal).map(r => [r.producto.ean, r]));
+    return calcularCantidades(
+      ordenarPorPrecio(mostrados.map(r => locales.get(r.producto.ean) || r))
+        .map(r => ({ ...r, pieza: porWeb.find(w => w.producto.ean === r.producto.ean)?.pieza })),
+      cantidades,
+      datosLocal
+    );
+  }, [presencial, texto, mostrados, porWeb, cantidades, catalogo, consulta.web, opciones, plus, hoy, unidades]);
   const resultados = enSucursal || porWeb;
 
   const [dias] = useState(proximosDias);
@@ -442,6 +466,15 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto }) {
   const minimos = describirMinimos(opciones.supermercados);
   const listo = !cadenasWeb || consulta.listo === pedido;
   const marcado = elegido && resultados.find(r => r.producto.ean === elegido.ean);
+  const mejor = listo && elegirMejor(resultados, (p, producto) => (
+    estimarPrecio(promosDe(p.cadena, fecha), p, producto)?.total ?? p.total
+  ));
+  const masBarato = mejor && catalogo.porEan.get(mejor.ean);
+  const cambiarUnidades = n => {
+    setLlevo(n);
+    setCantidades({});
+    setElegido(null);
+  };
   const precioMarcado = marcado?.precios.find(p => p.cadena === elegido.cadena);
 
   return (
@@ -467,10 +500,25 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto }) {
             />
             Compra presencial
           </label>
+          <label className={`${estilos.casilla} ${estilos.renglon}`}>
+            <input type="checkbox" checked={llevo !== null} onChange={e => cambiarUnidades(e.target.checked ? 1 : null)} />
+            Elegir cuántas unidades llevo
+          </label>
+          {llevo !== null && (
+            <>
+              <div className={estilos.renglon}>
+                <span className={estilos.crece}>Unidades</span>
+                <Contador cantidad={llevo} minimo={1} maximo={MAXIMO} nombre="unidades" cambiar={cambiarUnidades} />
+              </div>
+              <p className={estilos.texto}>
+                En bebidas, un pack cuenta por lo que trae: 6 unidades son 1 pack de 6. Después podés cambiar la cantidad en cada producto.
+              </p>
+            </>
+          )}
           {presencial && (
             <p className={estilos.texto}>
-              Son los precios y ofertas que cada supermercado informa para sus sucursales, y las promos que valen ahí.
-              Puede haber ofertas en la góndola que no informan, sobre todo por llevar varios (2x1, 2do al 70%).
+              Son los precios y ofertas de la web de cada supermercado, sin las que son solo online, y las promos que
+              valen en el local. En la góndola puede haber otras ofertas: confirmá el precio ahí.
             </p>
           )}
           {listo && consulta.fallaron.length > 0 && (
@@ -506,11 +554,18 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto }) {
               Marcá tus bancos y tarjetas en Más &gt; Opciones para ver el precio con sus promos.
             </p>
           )}
+          {mejor && mejor.ean !== resultados[0].producto.ean && (
+            <p className={`${estilos.oferta} ${estilos.separado}`}>
+              ★ El más barato con tus promos: {describirOpcion({ ...masBarato, nombre: masBarato.nombreWeb || masBarato.nombre })}, en {SUPERMERCADOS[mejor.cadena]}
+            </p>
+          )}
           {resultados.map(r => (
             <Resultado
               key={r.producto.ean}
               resultado={r}
-              cantidad={cantidades[r.producto.ean] || 1}
+              cantidad={cantidadDe(r.producto)}
+              mejor={mejor?.ean === r.producto.ean ? mejor : null}
+              sinPlus={faltaPlus(r.producto, plus, hoy)}
               cambiarCantidad={n => setCantidades(c => ({ ...c, [r.producto.ean]: n }))}
               buscando={!listo}
               elegido={elegido?.ean === r.producto.ean ? elegido.cadena : null}
@@ -538,7 +593,7 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto }) {
                 producto={marcado.producto}
                 precio={precioMarcado}
                 pieza={marcado.pieza}
-                cantidad={cantidades[elegido.ean] || 1}
+                cantidad={cantidadDe(marcado.producto)}
                 web={consulta.web}
                 catalogo={catalogo}
                 buscando={!listo}

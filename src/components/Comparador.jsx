@@ -11,7 +11,7 @@ import { describirSucursal, fechaCorta, pesos, POR_MEDIDA, porMedida } from "../
 import { normalizarItem } from "../utils/items";
 import { describirCompra, describirOpcion } from "../utils/marcas";
 import { MINIMO_WEB, SUPERMERCADOS } from "../utils/opciones";
-import { catalogoConOfertas, catalogoConPlus, usaPlus, usaSucursalPlus } from "../utils/plus";
+import { catalogoConOfertas, catalogoConPlus, faltaPlus, usaPlus, usaSucursalPlus } from "../utils/plus";
 import Contador from "./Contador";
 import estilos from "./Detalle.module.css";
 import EstadoPlus from "./EstadoPlus";
@@ -196,7 +196,7 @@ function MasCantidad({ mas, compra, cadena, cambiar }) {
   );
 }
 
-function Compra({ compra, cadena, original, cambiar, sugerida, abierta, abrir, children }) {
+function Compra({ compra, cadena, original, cambiar, sugerida, sinPlus, abierta, abrir, children }) {
   const { cantidad, total, promo, otros, otroTamano, conMas, sinComparar, unidad, precioPorMedida, masCantidad } = compra;
 
   return (
@@ -240,6 +240,8 @@ function Compra({ compra, cadena, original, cambiar, sugerida, abierta, abrir, c
       {compra.deBanco && (
         <div className={estilos.texto}>Con otro medio de pago, {pesos(compra.sinBanco)}</div>
       )}
+      {compra.deHoy && !promo?.plus && <div className={estilos.texto}>Precio de hoy, visto en su web</div>}
+      {sinPlus && <div className={estilos.texto}>Puede tener PLUS: revisalo en su web</div>}
       {compra.soloWeb && <div className={estilos.texto}>Precio de la web: no lo informa en los oficiales</div>}
       {masCantidad && <MasCantidad mas={masCantidad} compra={compra} cadena={cadena} cambiar={cambiar} />}
       {promo && cantidad > original && (
@@ -498,12 +500,13 @@ export default function Comparador({
     });
   }, []);
 
+  const fechaHoy = new Date().toLocaleDateString("sv");
   const conPlus = Boolean(opciones) && usaPlus(opciones);
   const plus = usePlus(Boolean(opciones) && usaSucursalPlus(opciones));
   const catalogo = useMemo(() => {
-    const conOfertas = catalogoConOfertas(oficial, plus);
+    const conOfertas = catalogoConOfertas(oficial, plus, fechaHoy);
     return conPlus ? catalogoConPlus(conOfertas, plus) : conOfertas;
-  }, [oficial, plus, conPlus]);
+  }, [oficial, plus, conPlus, fechaHoy]);
 
   const guardada = listas.find(l => l.id === elegida);
   const items = guardada ? guardada.items : listaActual;
@@ -699,7 +702,7 @@ export default function Comparador({
             </p>
           )}
 
-          {conPlus && <EstadoPlus plus={plus} hoy={new Date().toLocaleDateString("sv")} />}
+          {conPlus && <EstadoPlus plus={plus} hoy={fechaHoy} />}
 
           {catalogo.avisos.map(a => <p key={a} className={`${estilos.texto} ${estilos.separado}`}>{a}</p>)}
 
@@ -764,6 +767,7 @@ export default function Comparador({
                       original={renglones.find(r => r.clave === c.clave)?.cantidad ?? c.cantidad}
                       cambiar={cambiarCantidad}
                       sugerida={sugeridaDe(c)}
+                      sinPlus={conPlus && s.cadena === "anonima" && faltaPlus({ ...catalogo.porEan.get(c.opcion.ean), ean: c.opcion.ean }, plus, fechaHoy)}
                       compra={c}
                       abierta={abierta === c.clave}
                       abrir={() => setAbierta(abierta === c.clave ? null : c.clave)}

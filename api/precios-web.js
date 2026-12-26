@@ -18,6 +18,8 @@ const DE_SOCIO = /\bmi c(rf|arrefour)\b/i;
 // Y así, las que exigen pagar con Carrefour Banco.
 const DE_BANCO = /tarjeta carrefour|cuenta digital/i;
 const EN_UN_PAGO = /en 1 pago/i;
+// Y así, Carrefour y Jumbo, las que no valen en sus sucursales. MasOnline no lo aclara.
+const EXCLUSIVA = /exclusiv\w*\s+(on ?line|web)|\|\s*e-?commerce/i;
 const MAXIMO = 50;
 const CODIGOS_POR_PEDIDO = 25;
 
@@ -47,7 +49,7 @@ function leerOfertas(nombres) {
     const [minimo, factor] = segunda
       ? [2, 1 - segunda[1] / 200]
       : porCantidad ? [Number(porCantidad[1]), porCantidad[2] / porCantidad[1]] : [];
-    return factor > 0 && factor < 1 ? [{ minimo, factor, socio: DE_SOCIO.test(nombre) }] : [];
+    return factor > 0 && factor < 1 ? [{ minimo, factor, socio: DE_SOCIO.test(nombre), exclusiva: EXCLUSIVA.test(nombre) }] : [];
   });
 }
 
@@ -119,7 +121,7 @@ function leerPartes(simulacion, n) {
   return { partes, descuentos };
 }
 
-// Lo que cuesta pagando con Carrefour Banco, si tiene una oferta propia: { [ean]: { total, descuentoSocio } },
+// Lo que cuesta pagando con Carrefour Banco, si tiene una oferta propia: { [ean]: { total, descuentoSocio, descuentoExclusivo } },
 // y la que tendría llevando una más, si la cantidad es impar: { [ean]: oferta }.
 async function probarBanco(tienda, cp, codigos, items) {
   if (!tienda.banco) return { precios: {}, ofertas: {} };
@@ -140,7 +142,11 @@ async function probarBanco(tienda, cp, codigos, items) {
       const sumar = lista => lista.reduce((t, d) => t + d.monto, 0);
       const total = partes.reduce((t, s) => t + s.price * s.quantity, 0) / 100
         - sumar(descuentos.filter(d => !EN_UN_PAGO.test(d.nombre)));
-      return total > 0 ? [[ean, { total, descuentoSocio: sumar(descuentos.filter(d => DE_SOCIO.test(d.nombre))) }]] : [];
+      return total > 0 ? [[ean, {
+        total,
+        descuentoSocio: sumar(descuentos.filter(d => DE_SOCIO.test(d.nombre))),
+        descuentoExclusivo: sumar(descuentos.filter(d => EXCLUSIVA.test(d.nombre)))
+      }]] : [];
     }));
 
     const ofertas = Object.fromEntries(impares.flatMap(({ ean, cantidad }, n) => {
@@ -254,6 +260,10 @@ export async function consultar(cadena, cp, items) {
       .flatMap(s => s.priceTags || [])
       .filter(t => deSocio.some(id => t.name.includes(id)))
       .reduce((t, { value }) => t - value, 0) / 100;
+    // Lo que descuentan las ofertas que son solo de la web: en la sucursal se paga de más.
+    let descuentoExclusivo = leerPartes(simulacion, n).descuentos
+      .filter(d => EXCLUSIVA.test(d.nombre))
+      .reduce((t, d) => t + d.monto, 0) / (pieza || 1);
     const { sku, vendedor, ofertas: avisadas } = codigos.get(pedido.ean);
     const ofertas = [...avisadas, ...(porCantidad[pedido.ean] || []), deBanco.ofertas[pedido.ean]].filter(Boolean);
     const conBanco = deBanco.precios[pedido.ean];
@@ -264,8 +274,11 @@ export async function consultar(cadena, cp, items) {
     if (promo && (!pieza || promociones[sku].categoryType === "percentual")) {
       const sueltas = cantidad % promo.minimo;
       const conPromo = (cantidad - sueltas) * promo.precio + sueltas * unidad;
+      const exclusiva = EXCLUSIVA.test(promociones[sku].name);
+      const sinPromo = total;
       total = Math.min(total, pieza ? total * promo.precio / unidad : conPromo);
-      if (sueltas) ofertas.push({ minimo: cantidad - sueltas + promo.minimo, factor: promo.precio / unidad, socio: false });
+      if (exclusiva) descuentoExclusivo += sinPromo - total;
+      if (sueltas) ofertas.push({ minimo: cantidad - sueltas + promo.minimo, factor: promo.precio / unidad, socio: false, exclusiva });
     }
     precios[pedido.ean] = {
       disponible: true,
@@ -275,10 +288,11 @@ export async function consultar(cadena, cp, items) {
       vendedor,
       ...(pieza && { pieza }),
       ...(descuentoSocio > 0 && { descuentoSocio }),
+      ...(descuentoExclusivo > 0 && { descuentoExclusivo }),
       ...(conBanco && { conBanco }),
       ...(ofertas.length && {
-        ofertas: ofertas.map(({ minimo, factor, socio, banco }) => ({
-          minimo, precio: partes[0].price * factor / 100, socio, ...(banco && { banco })
+        ofertas: ofertas.map(({ minimo, factor, socio, banco, exclusiva }) => ({
+          minimo, precio: partes[0].price * factor / 100, socio, ...(banco && { banco }), ...(exclusiva && { exclusiva })
         }))
       })
     };

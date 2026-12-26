@@ -201,6 +201,20 @@ function aplicarWeb(calculo, dato, lista, cantidad, { socio, banco }) {
   };
 }
 
+// Comprando en la sucursal: el precio de la web sin las ofertas que son solo de ahí. Si no está
+// en la web, o el oficial informa una oferta mejor, vale el oficial.
+function aplicarLocal(oficial, dato, lista, cantidad, medios) {
+  if (!dato?.disponible) return oficial;
+  const { conBanco } = dato;
+  const enWeb = aplicarWeb(oficial, {
+    ...dato,
+    total: dato.total + (dato.descuentoExclusivo || 0),
+    conBanco: conBanco && { ...conBanco, total: conBanco.total + (conBanco.descuentoExclusivo || 0) },
+    ofertas: dato.ofertas?.filter(o => !o.exclusiva)
+  }, lista, cantidad, medios);
+  return oficial.promo && oficial.total < enWeb.total ? oficial : { ...enWeb, web: false, segunWeb: true };
+}
+
 // Lo que ofrece una sucursal para un renglón.
 function buscarOfrecidas(renglon, cantidad, sucursal, catalogo, hoy) {
   const ofrecidas = renglon.opciones.flatMap(o => {
@@ -212,9 +226,9 @@ function buscarOfrecidas(renglon, cantidad, sucursal, catalogo, hoy) {
     const enWeb = (!p.porPeso || renglon.conPeso) && catalogo.webDe?.(sucursal, o.ean, cantidad);
     // ✅ se compra por la web: si ahí no está, no sirve que lo tenga la sucursal
     // Lo que se vende por peso puede estar solo en el local: ahí vale el oficial.
-    if (enWeb && !enWeb.disponible && !p.porPeso) return [];
+    if (enWeb && !enWeb.disponible && !p.porPeso && !catalogo.local) return [];
 
-    const calculo = aplicarWeb(
+    const calculo = (catalogo.local ? aplicarLocal : aplicarWeb)(
       calcularPrecio(precio, cantidad, hoy),
       enWeb,
       precio.lista,
@@ -230,6 +244,7 @@ function buscarOfrecidas(renglon, cantidad, sucursal, catalogo, hoy) {
       porcion: porcion || null,
       dudoso: p.precioDudoso,
       soloWeb: Boolean(precio.soloWeb),
+      deHoy: Boolean(precio.deHoy),
       listaPorGramo: p.medida ? precio.lista / p.medida[0] : null,
       ...calculo
     }];
@@ -544,8 +559,8 @@ function sugerirCantidad(renglon, actual, visitas, catalogo, opciones, hoy, qued
   return null;
 }
 
-// El catálogo oficial, más lo que se sabe de la web de cada supermercado.
-function sumarWeb(oficial, web, opciones) {
+// El catálogo oficial, más lo que se sabe de la web de cada supermercado. `local`: se compra en la sucursal.
+function sumarWeb(oficial, web, opciones, local = false) {
   const cadenas = new Map(oficial.sucursales.map(s => [s.id, s.cadena]));
   const sucursales = {};
   cadenas.forEach((cadena, id) => (sucursales[cadena] ||= []).push(id));
@@ -560,7 +575,8 @@ function sumarWeb(oficial, web, opciones) {
   Object.entries(web).forEach(([clave, dato]) => {
     const [cadena, ean, cantidad] = clave.split("|");
     const producto = dato.disponible && oficial.porEan.get(ean);
-    if (!producto || producto.porPeso || informa(cadena, ean)) return;
+    // ✅ en la sucursal, lo que no informa puede no estar
+    if (local || !producto || producto.porPeso || informa(cadena, ean)) return;
     const lista = dato.lista || dato.total / cantidad;
     // ✅ un precio muy lejos de los demás puede ser un código mal cargado
     const otros = producto.precios.map(([, precio]) => precio);
@@ -569,6 +585,7 @@ function sumarWeb(oficial, web, opciones) {
 
   return {
     ...oficial,
+    local,
     precioEn(producto, sucursal) {
       const precio = oficial.precioEn(producto, sucursal);
       const lista = !precio && soloWeb.get(`${cadenas.get(sucursal)}|${producto.ean}`);
@@ -597,8 +614,8 @@ function buscarEnUso(opciones, catalogo) {
 
 // Para buscar un producto suelto: devuelve una función que da lo que cuesta llevar esa
 // cantidad en cada supermercado, del más barato al más caro, y dónde no está disponible.
-export function preciosPorSupermercado({ catalogo: oficial, web = {}, opciones, hoy }) {
-  const catalogo = sumarWeb(oficial, web, opciones);
+export function preciosPorSupermercado({ catalogo: oficial, web = {}, opciones, hoy, local }) {
+  const catalogo = sumarWeb(oficial, web, opciones, local);
   const enUso = buscarEnUso(opciones, catalogo);
 
   return (producto, cantidad = 1) => {

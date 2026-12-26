@@ -23,21 +23,34 @@ export function usaPlus(opciones) {
   return usaSucursalPlus(opciones) && opciones.supermercados.anonima.socio;
 }
 
-// Suma las ofertas 3x2 y 6x5 de esa sucursal. Se leen cada día y valen solo ese día.
-export function catalogoConOfertas(catalogo, plus) {
-  if (!catalogo || !plus?.porCantidad.size) return catalogo;
+// Pone el precio común leído hoy en la web de esa sucursal, que es el mismo que informa en los
+// oficiales (visto el 26/12/2026) pero sin atraso, y suma sus ofertas 3x2 y 6x5. Vale solo ese día.
+export function catalogoConOfertas(catalogo, plus, hoy) {
+  if (!catalogo || plus?.fecha !== hoy) return catalogo;
   return {
     ...catalogo,
     precioEn(producto, sucursal) {
       const oficial = catalogo.precioEn(producto, sucursal);
-      const dato = oficial && sucursal === SUCURSAL_PLUS && !producto.porPeso && plus.porCantidad.get(producto.ean);
-      if (!dato) return oficial;
+      if (sucursal !== SUCURSAL_PLUS || producto.porPeso) return oficial;
+      const porCantidad = plus.porCantidad.get(producto.ean);
+      const lista = (porCantidad || plus.productos.get(producto.ean))?.[2];
+      if (!lista) return oficial;
 
-      const [precio, minimo] = dato;
-      const promo = { precio, minimo, texto: "", diaria: true, desde: plus.fecha, hasta: plus.fecha };
-      return { ...oficial, promos: [...(oficial.promos || []), promo] };
+      // ✅ el de hoy ya trae el descuento de llevar uno: del oficial quedan solo las ofertas por cantidad
+      const promos = (oficial?.promos || []).filter(p => p.minimo > 1);
+      if (porCantidad) {
+        const [precio, minimo] = porCantidad;
+        promos.push({ precio, minimo, texto: "", diaria: true, desde: hoy, hasta: hoy });
+      }
+      return { ...oficial, lista, promos, deHoy: true };
     }
   };
+}
+
+// Si puede tener un precio PLUS que todavía no conocemos, por no tener su código de barras.
+export function faltaPlus({ ean, porPeso }, plus, hoy) {
+  return Boolean(plus?.faltanCodigos) && plus.fecha === hoy && !porPeso
+    && !plus.productos.has(ean) && !plus.porCantidad.has(ean);
 }
 
 // Suma el precio PLUS al de La Anónima, por `cantidad` unidades. Solo cuenta para elegir el más

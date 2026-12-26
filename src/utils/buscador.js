@@ -1,5 +1,6 @@
 import { preciosPorSupermercado, programaDe } from "./comparador";
 import { raiz, separarPalabras } from "./marcas";
+import { medidaDelPack, paraUnidades, unidadesPorPack } from "./packs";
 import { sumarPlus } from "./plus";
 import { normalizarNombre } from "./similares";
 
@@ -11,12 +12,15 @@ export function sePuedeBuscar(texto) {
 
 // Suma el nombre de la web al oficial, que suele venir abreviado: "CHECK LOMO ACEI 170G".
 // `nombres`: { [ean]: nombre } o { [ean]: [nombre, palabras que solo usan otras webs] }.
+// También anota cuántas unidades trae cada pack de bebidas.
 // Es solo para el buscador: marcas, tipos y reparto usan siempre el oficial.
 export function sumarNombresWeb(catalogo, nombres) {
   const productos = catalogo.productos.map(p => {
-    if (!Object.hasOwn(nombres, p.ean)) return p;
-    const [nombreWeb, palabras = ""] = [nombres[p.ean]].flat();
-    return { ...p, nombreWeb, texto: `${p.texto} ${normalizarNombre(`${nombreWeb} ${palabras}`)}` };
+    const [nombreWeb, palabras = ""] = Object.hasOwn(nombres, p.ean) ? [nombres[p.ean]].flat() : [];
+    const pack = unidadesPorPack({ ...p, nombreWeb });
+    const propio = pack > 1 ? { ...p, pack, medida: medidaDelPack(p, pack) } : p;
+    if (!nombreWeb) return propio;
+    return { ...propio, nombreWeb, texto: `${p.texto} ${normalizarNombre(`${nombreWeb} ${palabras}`)}` };
   });
   return { ...catalogo, productos, porEan: new Map(productos.map(p => [p.ean, p])) };
 }
@@ -99,31 +103,53 @@ function porPiezas(precio, pieza) {
 }
 
 // Los mismos resultados, en el mismo orden, con lo que cuesta llevar varios: `cantidades`, { [ean]: cantidad }.
+// `unidades`: las que se eligieron para toda la búsqueda; los resultados ya vienen con esas.
 // Por peso, la cantidad es de piezas: `pieza` son los kilos de cada una en la web. Para comprar en
 // la sucursal ya viene en el resultado, así se compara lo mismo.
-export function calcularCantidades(resultados, cantidades, { catalogo, web, opciones, plus, hoy }) {
-  const consultar = preciosPorSupermercado({ catalogo, web, opciones, hoy });
+export function calcularCantidades(resultados, cantidades, { catalogo, web, opciones, plus, hoy, local, unidades = 1 }) {
+  const consultar = preciosPorSupermercado({ catalogo, web, opciones, hoy, local });
   return resultados.map(r => {
-    const cantidad = cantidades[r.producto.ean] || 1;
+    const inicial = paraUnidades(unidades, r.producto);
+    const cantidad = cantidades[r.producto.ean] || inicial;
     // ✅ lo que se vende por peso tiene un código de cada cadena: está en una sola
     const pieza = (r.producto.porPeso && (r.pieza || r.precios[0]?.pieza)) || null;
-    const { precios, agotados } = cantidad === 1 ? r : consultar(r.producto, cantidad);
-    const finales = cantidad === 1 ? precios : sumarPlus(precios, r.producto, plus, hoy, cantidad);
+    const { precios, agotados } = cantidad === inicial ? r : consultar(r.producto, cantidad);
+    const finales = cantidad === inicial ? precios : sumarPlus(precios, r.producto, plus, hoy, cantidad);
     return { ...r, pieza, agotados, precios: pieza ? finales.map(p => porPiezas(p, pieza)) : finales };
   });
 }
 
-// Lo encontrado, con su precio en cada supermercado que se usa.
-export function buscarPrecios(texto, { catalogo, web, opciones, plus, hoy }) {
+// Lo más barato de lo que se muestra, por kilo, litro o metro: { ean, cadena, unidad }. Se compara
+// solo con lo que se mide igual que el primero. `costoDe(precio, producto)`: lo que se paga, con la promo.
+export function elegirMejor(resultados, costoDe) {
+  const [primero] = resultados;
+  const unidad = primero?.precios[0]?.precioPorMedida?.unidad;
+  const comparables = resultados.filter(r =>
+    r.empieza === primero?.empieza && !r.producto.precioDudoso && r.precios[0]?.precioPorMedida?.unidad === unidad
+  );
+  if (!unidad || comparables.length < 2) return null;
+
+  return comparables.flatMap(({ producto, precios }) => precios.map(p => ({
+    ean: producto.ean,
+    cadena: p.cadena,
+    unidad,
+    valor: p.precioPorMedida.valor * costoDe(p, producto) / p.total
+  }))).reduce((a, b) => (b.valor < a.valor ? b : a));
+}
+
+// Lo encontrado, con su precio en cada supermercado que se usa. `local`: comprando en la sucursal.
+// `unidades`: cuántas se quieren llevar.
+export function buscarPrecios(texto, { catalogo, web, opciones, plus, hoy, local, unidades = 1 }) {
   if (!sePuedeBuscar(texto)) return [];
 
   const palabras = separarPalabras(texto).map(raiz);
   const halladas = buscarEnCatalogo(texto, catalogo);
-  const consultar = preciosPorSupermercado({ catalogo, web, opciones, hoy });
+  const consultar = preciosPorSupermercado({ catalogo, web, opciones, hoy, local });
   return ordenarPorPrecio(halladas
     .map(producto => {
-      const { precios, agotados } = consultar(producto);
-      return { producto, precios: sumarPlus(precios, producto, plus, hoy), agotados };
+      const cantidad = paraUnidades(unidades, producto);
+      const { precios, agotados } = consultar(producto, cantidad);
+      return { producto, precios: sumarPlus(precios, producto, plus, hoy, cantidad), agotados };
     })
     .map(resultado => ({
       ...resultado,
