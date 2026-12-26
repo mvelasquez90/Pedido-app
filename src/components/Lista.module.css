@@ -133,6 +133,13 @@
   overflow-wrap: anywhere;
 }
 
+.nombre small {
+  display: block;
+  color: var(--gris);
+  font-size: 13px;
+  font-weight: 400;
+}
+
 .elegida .nombre {
   font-weight: 700;
 }

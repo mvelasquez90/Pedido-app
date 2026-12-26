@@ -31,7 +31,7 @@ export async function guardarDatosLista(ids, datos) {
 export async function guardarProducto(producto) {
   const ref = doc(coleccion("productos"));
   const lote = writeBatch(db);
-  lote.set(ref, producto);
+  lote.set(ref, { ...producto, agregadoPor: quienSoy() });
   lote.set(...anotacion({ accion: "agregar", producto: producto.nombre }));
   await lote.commit();
   return ref.id;
@@ -42,7 +42,7 @@ export async function editarProducto(producto, cambios) {
   const distintos = Object.fromEntries(Object.entries(cambios).filter(([campo, valor]) => valor !== producto[campo]));
   if (!Object.keys(distintos).length) return;
   const lote = writeBatch(db);
-  lote.update(documento("productos", producto.id), distintos);
+  lote.update(documento("productos", producto.id), { ...distintos, editadoPor: quienSoy() });
   lote.set(...anotacion({ accion: "editar", producto: producto.nombre, ...distintos }));
   await lote.commit();
 }
@@ -66,7 +66,7 @@ export async function borrarLista(lista) {
 // 👇 guarda las marcas de uno o más productos: todas o ninguna
 export async function guardarMarcas(cambios) {
   const lote = writeBatch(db);
-  cambios.forEach(({ id, marcas }) => lote.update(documento("productos", id), { marcas }));
+  cambios.forEach(({ id, marcas }) => lote.update(documento("productos", id), { marcas, editadoPor: quienSoy() }));
   lote.set(...anotacion({ accion: "marcas", productos: cambios.map(c => c.nombre) }));
   await lote.commit();
 }

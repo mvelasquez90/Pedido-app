@@ -30,8 +30,8 @@ function Edicion({ producto, guardar, borrar }) {
   );
 }
 
-// `fila` sale de `armarGrupos()`; `cambiar` recibe solo lo que cambió.
-export default function FilaProducto({ fila, marcar, cambiar, guardarEnCatalogo, edicion }) {
+// `fila` sale de `armarGrupos()`; `cambiar` recibe solo lo que cambió. `autores`: quién lo agregó o editó.
+export default function FilaProducto({ fila, autores, marcar, cambiar, guardarEnCatalogo, edicion }) {
   const [comentando, setComentando] = useState(false);
   const { nombre, elegido, cantidad, comentario, otro, producto } = fila;
   const numero = Number(cantidad) || 1;
@@ -41,7 +41,7 @@ export default function FilaProducto({ fila, marcar, cambiar, guardarEnCatalogo,
       <div className={estilos.principal}>
         <button className={estilos.marcar} onClick={marcar} aria-pressed={elegido}>
           <span className={estilos.tilde}><Icono nombre="tilde" medida={16} grosor={3.5} /></span>
-          <span className={estilos.nombre}>{nombre}</span>
+          <span className={estilos.nombre}>{nombre}{autores && <small>{autores}</small>}</span>
         </button>
 
         {elegido && !comentario && !comentando && (

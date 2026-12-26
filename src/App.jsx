@@ -35,7 +35,9 @@ import { buscarIgual, normalizarNombre } from "./utils/similares";
 
 import Lista from "./components/Lista";
 import BarraInferior from "./components/BarraInferior";
+import Fila from "./components/Fila";
 import Historial from "./components/Historial";
+import Hoja from "./components/Hoja";
 import Icono from "./components/Icono";
 import Mas from "./components/Mas";
 import estilos from "./components/Pantalla.module.css";
@@ -84,6 +86,7 @@ export default function App({ usuario, codigo }) {
 
   const { nombres, falta: faltaNombre } = usePersonas(usuario.email, codigo);
   const [preguntado, setPreguntado] = useState(false);
+  const [preguntandoCompra, setPreguntandoCompra] = useState(false);
   const miNombre = nombres[usuario.email.toLowerCase()];
 
   // ✅ cada persona del hogar tiene el suyo
@@ -482,7 +485,7 @@ Object.entries(historial).forEach(([producto, meses]) => {
   }
 
 
-async function guardar() {
+function guardar() {
 
  const faltantes = obtenerFaltantesFrecuentes();
   if (faltantes.length > 0) {
@@ -507,9 +510,9 @@ async function guardar() {
         <br />
 
         <button
-          onClick={async () => {
-            await guardarLista();
+          onClick={() => {
             toast.dismiss(t.id);
+            setPreguntandoCompra(true);
           }}
           
 style={{
@@ -535,19 +538,27 @@ style={{
     return; // ⛔ cortar ejecución
   }
 
-  // ✅ si no hay faltantes → guardar directo
-  await guardarLista();
+  setPreguntandoCompra(true);
 }
 
-async function guardarLista() {
+// `compra`: "web", "presencial" o null si todavía no se sabe
+async function guardarLista(compra) {
+  setPreguntandoCompra(false);
   const lista = {
     mes,
     anio,
     fecha: new Date(),
-    items: generarLista()
+    items: generarLista(),
+    ...(compra && { compra })
   };
 
-  await subirLista(lista);
+  try {
+    await subirLista(lista);
+  } catch (error) {
+    console.error(error);
+    toast.error("No se pudo guardar la lista. Revisá la conexión");
+    return;
+  }
 
   setOtros([]);
   toast.success("✅ Guardado");
@@ -1041,6 +1052,7 @@ const faltantes = sugeridos.filter(
     agregarProducto={agregarProducto}
     usarExistente={usarExistente}
     hogar={hogar}
+    nombres={nombres}
     devMode={devMode}
   />
 )}
@@ -1067,6 +1079,13 @@ const faltantes = sugeridos.filter(
     inicial={(usuario.displayName || "").split(" ")[0]}
     cerrar={() => setPreguntado(true)}
   />
+)}
+{preguntandoCompra && (
+  <Hoja titulo="¿Cómo vas a comprar esta lista?" cerrar={() => setPreguntandoCompra(false)}>
+    <Fila icono="web" texto="Compra web" alTocar={() => guardarLista("web")} />
+    <Fila icono="local" texto="Compra presencial" alTocar={() => guardarLista("presencial")} />
+    <Fila icono="tilde" texto="Todavía no sé" detalle="Se guarda igual" alTocar={() => guardarLista(null)} />
+  </Hoja>
 )}
 <Toaster position="top-center" />
     </div>

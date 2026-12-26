@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import * as db from "../services/db";
+import { autoresDe } from "../utils/cambios";
 import { armarGrupos, CATEGORIAS } from "../utils/lista";
 import { buscarIgual } from "../utils/similares";
 import AgregarProducto from "./AgregarProducto";
@@ -33,7 +34,7 @@ async function borrarProducto(producto) {
 const EDICION = { guardar: guardarCambios, borrar: borrarProducto };
 
 // Productos del catálogo y escritos a mano, en una sola lista.
-export default function Lista({ titulo, productos, datos, setDatos, otros, setOtros, agregarProducto, usarExistente, hogar, devMode }) {
+export default function Lista({ titulo, productos, datos, setDatos, otros, setOtros, agregarProducto, usarExistente, hogar, nombres, devMode }) {
   const [texto, setTexto] = useState("");
   const [filtro, setFiltro] = useState("todos");
   const [agregando, setAgregando] = useState(null);
@@ -119,6 +120,7 @@ export default function Lista({ titulo, productos, datos, setDatos, otros, setOt
             <FilaProducto
               key={f.clave}
               fila={f}
+              autores={f.producto && autoresDe(f.producto, nombres)}
               marcar={() => marcar(f)}
               cambiar={cambios => cambiar(f, cambios)}
               guardarEnCatalogo={() => setAgregando({ previo: f.otro })}
