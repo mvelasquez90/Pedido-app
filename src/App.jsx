@@ -35,6 +35,9 @@ import BorrarHistorial from "./components/BorrarHistorial";
 import Estadisticas from "./components/Estadisticas";
 import Marcas from "./components/Marcas";
 import Opciones from "./components/Opciones";
+import Personas from "./components/Personas";
+import MiHogar from "./components/MiHogar";
+import UnirseConCodigo from "./components/UnirseConCodigo";
 import BuscarPrecio from "./components/BuscarPrecio";
 import Comparador from "./components/Comparador";
 
@@ -769,6 +772,7 @@ const faltantes = sugeridos.filter(
       }}>
         <h2 style={{ color: "inherit" }}>🔒 Cuenta sin acceso</h2>
         <p>{usuario.email} no está autorizada para usar esta app.</p>
+        <UnirseConCodigo correo={usuario.email} />
         <button
           onClick={() => signOut(auth)}
           style={{
@@ -812,7 +816,7 @@ const faltantes = sugeridos.filter(
 
 
      
-{["stats", "marcas", "opciones"].includes(categoria) && !marcasPorRevisar && (
+{["stats", "marcas", "opciones", "personas", "hogar"].includes(categoria) && !marcasPorRevisar && (
   <button className={estilos.volver} onClick={() => ir("mas")}>
     <Icono nombre="volver" /> Más
   </button>
@@ -867,6 +871,12 @@ const faltantes = sugeridos.filter(
     borrador={opcionesSinGuardar}
     setBorrador={setOpcionesSinGuardar}
   />
+
+) : categoria === "personas" ? (
+  <Personas correoPropio={usuario.email} />
+
+) : categoria === "hogar" ? (
+  <MiHogar correoPropio={usuario.email} />
 
 ) : categoria === "listas" ? (
   <Historial

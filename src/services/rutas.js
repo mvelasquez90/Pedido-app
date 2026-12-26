@@ -5,11 +5,26 @@ import { db } from "./firebase";
 let actual = null;
 let propio = true;
 let creador = true;
+let administra = false;
 
 export function usarHogar({ id = null, admin = false, creador: loCreo = false }) {
   actual = id;
   propio = !id || admin;
   creador = !id || loCreo;
+  administra = admin;
+}
+
+// Si puede invitar gente a la app. Se da solo desde la consola de Firebase.
+export function esAdministrador() {
+  return administra;
+}
+
+export function esMiHogar(id) {
+  return Boolean(id) && id === actual;
+}
+
+export function hogarActual() {
+  return actual;
 }
 
 // Si la cuenta creó el hogar: es quien define el código de administrador.

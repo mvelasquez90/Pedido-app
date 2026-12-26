@@ -1,7 +1,8 @@
-import { collection, doc, getDocFromServer, writeBatch } from "firebase/firestore";
+import { collection, deleteDoc, doc, getDocFromServer, onSnapshot, setDoc, writeBatch } from "firebase/firestore";
 import comunes from "../data/productos-comunes.json";
 import { normalizarNombre } from "../utils/similares";
 import { db } from "./firebase";
+import { hogarActual } from "./rutas";
 
 // `accesos/{correo}`: { hogar, admin }. Lo crea quien invita; `hogar` queda en null hasta que
 // la persona arma el suyo. `hogares/{id}`: { nombre, creado, creador, sembrado }.
@@ -56,4 +57,25 @@ export async function crearHogar({ email }, nombre) {
   await lote.commit();
   await sembrar(ref.id);
   return { tipo: "listo", id: ref.id, admin: false, creador: true, sinOpciones: true };
+}
+
+// ---------- Solo para el administrador de la app ----------
+
+export function escucharInvitados(alCambiar, alFallar) {
+  return onSnapshot(collection(db, "accesos"), ({ docs }) => {
+    alCambiar(docs.map(d => ({ correo: d.id, ...d.data() }))
+      .sort((a, b) => Boolean(b.admin) - Boolean(a.admin) || a.correo.localeCompare(b.correo)));
+  }, error => {
+    console.error(error);
+    alFallar();
+  });
+}
+
+// `aMiHogar`: se suma al del administrador; si no, arma el suyo la primera vez que entra.
+export function invitar(correo, aMiHogar) {
+  return setDoc(refAcceso(correo), { hogar: aMiHogar ? hogarActual() : null });
+}
+
+export function quitarAcceso(correo) {
+  return deleteDoc(refAcceso(correo));
 }

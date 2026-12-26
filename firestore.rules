@@ -35,6 +35,17 @@ service cloud.firestore {
       return conSesion() && acceso().hogar == id;
     }
 
+    function hogarDe(id) {
+      return get(/databases/$(database)/documents/hogares/$(id)).data;
+    }
+    // Si la cuenta creó el hogar que usa.
+    function esCreador() {
+      return conSesion() && hogarDe(acceso().hogar).creador == correo();
+    }
+    function invitacion(codigo) {
+      return get(/databases/$(database)/documents/invitaciones/$(codigo)).data;
+    }
+
     // Los precios PLUS son los mismos para todos los hogares. Los sube la computadora del administrador.
     match /hogar/plus {
       allow read: if invitado();
@@ -43,14 +54,25 @@ service cloud.firestore {
 
     match /accesos/{cuenta} {
       allow get: if conSesion() && (cuenta == correo() || esAdmin());
-      allow list: if esAdmin();
+      // Quien creó un hogar ve quiénes lo comparten, y los puede quitar.
+      allow list: if esAdmin() || (esCreador() && resource.data.hogar == acceso().hogar);
       // El administrador invita: a armar un hogar nuevo o al suyo. No puede sumar a nadie a otro.
       allow create: if esAdmin()
         && cuenta == cuenta.lower()
         && request.resource.data.keys().hasOnly(['hogar', 'admin'])
         && request.resource.data.get('admin', false) == false
         && (request.resource.data.hogar == null || request.resource.data.hogar == acceso().hogar);
-      allow delete: if esAdmin() && cuenta != correo();
+      // Una cuenta sin acceso se suma a un hogar con un código vigente, que se borra en ese momento.
+      allow create: if conSesion() && cuenta == correo()
+        && request.resource.data.keys().hasOnly(['hogar', 'codigo'])
+        && request.resource.data.hogar is string
+        && request.resource.data.hogar == invitacion(request.resource.data.codigo).hogar
+        && invitacion(request.resource.data.codigo).vence > request.time
+        && !existsAfter(/databases/$(database)/documents/invitaciones/$(request.resource.data.codigo))
+        // Si a quien invitó le quitaron el acceso, su código no sirve.
+        && get(/databases/$(database)/documents/accesos/$(invitacion(request.resource.data.codigo).creador)).data.hogar == request.resource.data.hogar;
+      allow delete: if cuenta != correo()
+        && (esAdmin() || (esCreador() && resource.data.hogar == acceso().hogar && resource.data.get('admin', false) == false));
       // La cuenta invitada solo puede anotar el hogar que crea en ese mismo momento.
       allow update: if conSesion() && cuenta == correo()
         && resource.data.hogar == null
@@ -58,6 +80,23 @@ service cloud.firestore {
         && request.resource.data.hogar is string
         && !exists(/databases/$(database)/documents/hogares/$(request.resource.data.hogar))
         && getAfter(/databases/$(database)/documents/hogares/$(request.resource.data.hogar)).data.creador == correo();
+    }
+
+    // Códigos para sumarse a un hogar: los genera solo quien lo creó. No se pueden listar los de otros.
+    match /invitaciones/{codigo} {
+      allow get: if conSesion();
+      allow list: if conSesion() && resource.data.creador == correo();
+      allow create: if esCreador()
+        && codigo.matches('^[A-HJ-NP-Z2-9]{8}$')
+        && request.resource.data.keys().hasOnly(['hogar', 'nombre', 'creador', 'vence'])
+        && request.resource.data.hogar == acceso().hogar
+        && request.resource.data.creador == correo()
+        && request.resource.data.nombre == hogarDe(acceso().hogar).nombre
+        && request.resource.data.vence is timestamp
+        && request.resource.data.vence < request.time + duration.value(25, 'h');
+      allow delete: if conSesion()
+        && (resource.data.creador == correo()
+          || (!exists(rutaAcceso()) && getAfter(rutaAcceso()).data.codigo == codigo));
     }
 
     match /hogares/{id} {
@@ -78,7 +117,7 @@ service cloud.firestore {
         allow read: if esDelHogar(id);
         // El código de administrador lo define solo quien creó el hogar.
         allow write: if esDelHogar(id)
-          && (dato != 'admin' || get(/databases/$(database)/documents/hogares/$(id)).data.creador == correo());
+          && (dato != 'admin' || hogarDe(id).creador == correo());
       }
     }
   }

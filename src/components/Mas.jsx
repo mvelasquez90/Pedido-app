@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { esCreador } from "../services/rutas";
+import { esAdministrador, esCreador, hogarActual } from "../services/rutas";
 import CodigoAdmin from "./CodigoAdmin";
 import Fila from "./Fila";
 import estilos from "./Pantalla.module.css";
@@ -43,6 +43,8 @@ export default function Mas({
         alTocar={() => (devMode ? setDevMode(false) : setPidiendo("entrar"))}
       />
       {esCreador() && <Fila icono="llave" texto="Código de administrador" detalle="Elegí el que se pide en tu hogar para editar y borrar" alTocar={() => setPidiendo("cambiar")} />}
+      {esCreador() && hogarActual() && <Fila icono="mas" texto="Mi hogar" detalle="Sumá a alguien con un código" alTocar={() => ir("hogar")} />}
+      {esAdministrador() && <Fila icono="enviar" texto="Invitar personas" detalle="Quién puede entrar a la app" alTocar={() => ir("personas")} />}
       <Fila icono="salir" texto="Cerrar sesión" detalle={correo} alTocar={cerrarSesion} />
 
       {pidiendo && (

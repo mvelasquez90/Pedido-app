@@ -11,7 +11,7 @@ const SECCIONES = [
   { id: "listas", nombre: "Historial", icono: "historial" },
   { id: "mas", nombre: "Más", icono: "menu" }
 ];
-const DENTRO_DE_MAS = ["stats", "marcas", "opciones"];
+const DENTRO_DE_MAS = ["stats", "marcas", "opciones", "personas", "hogar"];
 
 export default function BarraInferior({ seccion, ir, cantidad, guardar, enviar, descargar, vaciar }) {
   const [menu, setMenu] = useState(false);
