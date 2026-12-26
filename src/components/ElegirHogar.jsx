@@ -50,7 +50,8 @@ export default function ElegirHogar({ usuario, children }) {
       </main>
     );
   }
-  if (hogar && hogar.tipo !== "nuevo" && !fallo) return children();
+  if (hogar && hogar.tipo !== "nuevo" && !hogar.copiado && !fallo) return children();
+  const mudar = hogar?.admin;
 
   return (
     <main data-tema={tema} className={estilos.pantalla}>
@@ -63,16 +64,24 @@ export default function ElegirHogar({ usuario, children }) {
         </>
       ) : !hogar ? (
         <p>Cargando...</p>
+      ) : hogar.copiado ? (
+        <>
+          <h1 className={pantalla.titulo}>Tus datos ya están en tu hogar</h1>
+          <p>Se copiaron {hogar.copiado.productos} productos y {hogar.copiado.listas} listas, con las marcas, el historial y las opciones. Se compararon con los originales y coinciden.</p>
+          <button className={pantalla.lleno} style={{ flex: "none", padding: "0 32px" }} onClick={() => setHogar(h => ({ ...h, copiado: null }))}>Entrar</button>
+        </>
       ) : (
         <form onSubmit={crear} className={estilos.formulario}>
-          <h1 className={pantalla.titulo}>Armá tu hogar</h1>
-          <p>Va a tener su propia lista, sus marcas y su historial. Empieza con productos comunes, que podés cambiar.</p>
+          <h1 className={pantalla.titulo}>{mudar ? "Pasá tus datos a tu hogar" : "Armá tu hogar"}</h1>
+          <p>{mudar
+            ? "Se copian tus productos, listas, marcas, historial y opciones. Los originales no se borran."
+            : "Va a tener su propia lista, sus marcas y su historial. Empieza con productos comunes, que podés cambiar."}</p>
           <label>
             Nombre del hogar
             <input value={nombre} onChange={e => setNombre(e.target.value)} maxLength={40} placeholder="Por ejemplo: Casa" autoFocus />
           </label>
           <button className={pantalla.lleno} disabled={!nombre.trim() || creando}>
-            {creando ? "Creando..." : "Crear hogar"}
+            {mudar ? (creando ? "Copiando..." : "Copiar mis datos") : (creando ? "Creando..." : "Crear hogar")}
           </button>
         </form>
       )}

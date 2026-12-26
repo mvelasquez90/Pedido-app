@@ -2,6 +2,7 @@ import { collection, deleteDoc, doc, getDocFromServer, onSnapshot, setDoc, write
 import comunes from "../data/productos-comunes.json";
 import { normalizarNombre } from "../utils/similares";
 import { db } from "./firebase";
+import { copiarDatos } from "./mudanza";
 import { hogarActual } from "./rutas";
 
 // `accesos/{correo}`: { hogar, admin }. Lo crea quien invita; `hogar` queda en null hasta que
@@ -10,7 +11,7 @@ const refAcceso = correo => doc(db, "accesos", correo.toLowerCase());
 
 // Qué datos usa esta cuenta:
 //   { tipo: "anterior" }        sin invitación: los de siempre, si las reglas la dejan
-//   { tipo: "nuevo" }           invitada, todavía sin hogar
+//   { tipo: "nuevo", admin }    invitada, todavía sin hogar. El administrador pasa al suyo los datos de siempre
 //   { tipo: "listo", id, admin, creador, sinOpciones }   sinOpciones: falta la pantalla de la primera vez
 // ✅ se pregunta al servidor: si falla la conexión da error, y nunca se guarda en el lugar equivocado
 export async function buscarHogar({ email }) {
@@ -25,14 +26,18 @@ export async function buscarHogar({ email }) {
   if (!acceso.exists()) return { tipo: "anterior" };
 
   const { hogar, admin = false } = acceso.data();
-  if (!hogar) return { tipo: "nuevo" };
+  if (!hogar) return { tipo: "nuevo", admin };
 
   const guardado = await getDocFromServer(doc(db, "hogares", hogar));
   if (!guardado.exists()) throw new Error("El hogar no existe");
   // ✅ si se cortó al crearlo, se termina de cargar
-  if (guardado.data().sembrado === false) await sembrar(hogar);
+  let copiado;
+  if (guardado.data().sembrado === false) {
+    if (admin) copiado = await copiarDatos(hogar);
+    else await sembrar(hogar);
+  }
   const opciones = await getDocFromServer(doc(db, "hogares", hogar, "hogar", "opciones"));
-  return { tipo: "listo", id: hogar, admin, creador: guardado.data().creador === email.toLowerCase(), sinOpciones: !opciones.exists() };
+  return { tipo: "listo", id: hogar, admin, creador: guardado.data().creador === email.toLowerCase(), sinOpciones: !opciones.exists(), copiado };
 }
 
 // El mismo producto tiene siempre el mismo ID: repetir la carga no lo duplica.
@@ -48,6 +53,7 @@ async function sembrar(id) {
 }
 
 // Crea el hogar de una cuenta invitada, con los productos comunes: sin marcas ni historial.
+// El del administrador, en cambio, empieza con todo lo que ya tenía.
 export async function crearHogar({ email }, nombre) {
   const correo = email.toLowerCase();
   const ref = doc(collection(db, "hogares"));
@@ -55,8 +61,8 @@ export async function crearHogar({ email }, nombre) {
   lote.set(ref, { nombre, creado: new Date(), creador: correo, sembrado: false });
   lote.update(refAcceso(correo), { hogar: ref.id });
   await lote.commit();
-  await sembrar(ref.id);
-  return { tipo: "listo", id: ref.id, admin: false, creador: true, sinOpciones: true };
+  // ✅ lo carga buscarHogar(), igual que si se hubiera cortado
+  return buscarHogar({ email });
 }
 
 // ---------- Solo para el administrador de la app ----------
