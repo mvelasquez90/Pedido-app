@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { pedirPromos } from "../services/web";
-import { CON_PROMOS, localesCoope, promosPara, puedeUsarPromos } from "../utils/bancos";
+import { CON_PROMOS, localesCoope, promosEn, promosPara, puedeUsarPromos } from "../utils/bancos";
 import { proximosDias, turnoActual } from "../utils/fecha";
 
 // Promociones de cada supermercado: { [cadena]: lista, o "fallo" }. Mientras se buscan, no está.
@@ -42,4 +42,22 @@ export function usePromosDelDia(opciones) {
     ? promosPara(promos[cadena], { fecha, opciones, locales: localesCoope(opciones.ciudad) })
     : []);
   return { activas, promos, dias, fecha, setFecha, propiasDe };
+}
+
+// Para Buscar y los carritos: `promosDe(cadena, dia, enElLocal)` da las que se pueden usar.
+export function usePromosPorLugar(opciones) {
+  const usaPromos = puedeUsarPromos(opciones);
+  const conPromos = CON_PROMOS.filter(c => usaPromos && opciones.supermercados[c]?.uso !== "no");
+  const promos = usePromos(conPromos.join());
+  const locales = localesCoope(opciones.ciudad);
+  return {
+    usaPromos,
+    buscando: conPromos.some(c => !promos[c]),
+    sinPromos: CON_PROMOS.filter(c => promos[c] === "fallo"),
+    promosDe: (cadena, dia, enElLocal) => (
+      Array.isArray(promos[cadena])
+        ? promosEn(promosPara(promos[cadena], { fecha: dia, opciones, locales }), enElLocal)
+        : []
+    )
+  };
 }

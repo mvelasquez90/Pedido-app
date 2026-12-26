@@ -183,6 +183,12 @@ export default function Opciones({ opciones, borrador, setBorrador }) {
           cambiar={minimoPedido => cambiar({ minimoPedido })}
         />
         <Numero
+          texto="Productos, como mínimo, en cada supermercado al repartir el carrito presencial"
+          signo="N°"
+          valor={actual.minimoProductos}
+          cambiar={minimoProductos => cambiar({ minimoProductos })}
+        />
+        <Numero
           texto="Ahorro para sumar uno de &quot;Solo si conviene&quot;"
           signo="$"
           valor={actual.ahorroExtra}

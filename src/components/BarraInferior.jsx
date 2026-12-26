@@ -11,11 +11,14 @@ const SECCIONES = [
   { id: "listas", nombre: "Historial", icono: "historial" },
   { id: "mas", nombre: "Más", icono: "menu" }
 ];
-const DENTRO_DE_MAS = ["stats", "marcas", "opciones", "personas", "hogar"];
+const DENTRO_DE_MAS = ["stats", "marcas", "opciones", "personas", "hogar", "modo"];
+const EN_FACIL = ["buscar", "listas", "mas"];
 
-export default function BarraInferior({ seccion, ir, cantidad, guardar, enviar, descargar, vaciar }) {
+// `facil`: solo Buscar, Historial y Más.
+export default function BarraInferior({ seccion, facil, ir, cantidad, guardar, enviar, descargar, vaciar }) {
   const [menu, setMenu] = useState(false);
-  const actual = DENTRO_DE_MAS.includes(seccion) ? "mas" : seccion;
+  const actual = DENTRO_DE_MAS.includes(seccion) ? "mas" : seccion === "precios" ? "listas" : seccion;
+  const secciones = facil ? SECCIONES.filter(s => EN_FACIL.includes(s.id)) : SECCIONES;
   const elegir = accion => () => {
     setMenu(false);
     accion();
@@ -34,8 +37,8 @@ export default function BarraInferior({ seccion, ir, cantidad, guardar, enviar, 
         </div>
       )}
 
-      <nav className={estilos.nav} aria-label="Secciones">
-        {SECCIONES.map(s => (
+      <nav className={estilos.nav} aria-label="Secciones" style={{ gridTemplateColumns: `repeat(${secciones.length}, minmax(0, 1fr))` }}>
+        {secciones.map(s => (
           <button key={s.id} aria-current={actual === s.id ? "page" : undefined} onClick={() => ir(s.id)}>
             <Icono nombre={s.icono} />
             {s.nombre}

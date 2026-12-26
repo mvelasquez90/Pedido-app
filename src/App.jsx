@@ -12,6 +12,10 @@ import {
 } from "./services/db";
 import { aplicarCantidades } from "./utils/comparador";
 import { cargarHogar, escucharOpciones, subirHogar } from "./services/hogar";
+import { registrarPrecios } from "./services/registro";
+import { hogarActual } from "./services/rutas";
+import { escucharModo, guardarModo } from "./services/usuario";
+import useCarritos from "./hooks/useCarritos";
 import { nombreMes, obtenerPeriodoLista } from "./utils/fecha";
 import {
   compararMasRecientes,
@@ -21,6 +25,7 @@ import {
 } from "./utils/items";
 import { escribirCategorias, escribirTexto } from "./utils/pdf";
 import { categoriaDe } from "./utils/lista";
+import { textoDelCarrito } from "./utils/carrito";
 import { proponerMarcas } from "./utils/marcas";
 import { completarOpciones } from "./utils/opciones";
 import { buscarIgual, normalizarNombre } from "./utils/similares";
@@ -40,6 +45,8 @@ import MiHogar from "./components/MiHogar";
 import UnirseConCodigo from "./components/UnirseConCodigo";
 import BuscarPrecio from "./components/BuscarPrecio";
 import Comparador from "./components/Comparador";
+import ElegirModo from "./components/ElegirModo";
+import Variacion from "./components/Variacion";
 
 export default function App({ usuario }) {
 
@@ -64,6 +71,24 @@ export default function App({ usuario }) {
   const [marcasPorRevisar, setMarcasPorRevisar] = useState(null);
   const [ajustesComparador, setAjustesComparador] = useState({ cantidades: {}, forzados: {}, fijadas: {} });
   const [marcasSinGuardar, setMarcasSinGuardar] = useState({});
+  const [modo, setModo] = useState(undefined); // undefined = buscando; null = todavía no eligió
+  const [compra, setCompra] = useState(null);
+  const [enCarrito, setEnCarrito] = useState(false);
+  const carritos = useCarritos(`carritos|${hogarActual() || ""}|${usuario.email}`);
+
+  // ✅ cada persona del hogar tiene el suyo
+  useEffect(() => escucharModo(usuario.email, setModo), [usuario.email]);
+  const facil = modo === "facil";
+  const seccion = facil && ["lista", "comparar", "marcas", "stats"].includes(categoria) ? "buscar" : categoria;
+
+  // ✅ precio de este mes de lo que compra el hogar. Espera un poco, para no demorar el arranque
+  useEffect(() => {
+    if (!opciones || !productos.length) return;
+    const espera = setTimeout(() => {
+      registrarPrecios({ hogar, productos, listas, opciones }).catch(error => console.error(error));
+    }, 8000);
+    return () => clearTimeout(espera);
+  }, [hogar, productos, listas, opciones]);
 
 
   // ✅ guardar preferencia dark mode
@@ -619,6 +644,10 @@ function generarTexto() {
   }
 
 function enviarLista(lista) {
+  if (lista.modo) {
+    window.open(`https://wa.me/?text=${encodeURIComponent(textoDelCarrito(lista))}`);
+    return;
+  }
   
 const itemsNormalizados = lista.items.map(i => ({
   producto: i.producto,
@@ -709,6 +738,10 @@ function reutilizarLista(lista) {
 
 
 function usarDeNuevo(lista) {
+  if (lista.modo) {
+    usarCarrito(lista);
+    return;
+  }
   reutilizarLista(lista);
   avisarConDeshacer("Lista cargada", () => {
     setDatos(datos);
@@ -716,8 +749,44 @@ function usarDeNuevo(lista) {
   });
 }
 
+// ✅ vuelve a armar un carrito guardado
+function usarCarrito({ modo: cual, items }) {
+  const anterior = carritos[cual];
+  carritos.reemplazar(cual, Object.fromEntries(items.filter(i => i.ean && (cual === "presencial" || i.cadena)).map(i => [
+    i.ean, { cantidad: i.cantidad, ...(cual === "web" && { cadena: i.cadena }) }
+  ])));
+  ir("buscar");
+  setCompra(cual);
+  setEnCarrito(true);
+  avisarConDeshacer("Carrito cargado", () => carritos.reemplazar(cual, anterior));
+}
+
+async function guardarCarritos(nuevas) {
+  for (const lista of nuevas) {
+    await addDoc(coleccion("listas"), { mes, anio, fecha: new Date(), ...lista });
+    carritos.reemplazar(lista.modo, {});
+  }
+  toast.success("Guardado en el historial");
+  ir("listas");
+}
+
+async function elegirModo(nuevo) {
+  const anterior = modo;
+  setModo(nuevo);
+  setCategoria(nuevo === "facil" ? "buscar" : anterior === null ? "lista" : "mas");
+  setEnCarrito(false);
+  window.scrollTo(0, 0);
+  try {
+    await guardarModo(usuario.email, nuevo);
+  } catch (error) {
+    console.error(error);
+    toast.error("No se pudo guardar el modo. Revisá la conexión");
+  }
+}
+
 function ir(seccion) {
   setMarcasPorRevisar(null);
+  setEnCarrito(false);
   setCategoria(seccion);
   window.scrollTo(0, 0);
 }
@@ -790,6 +859,16 @@ const faltantes = sugeridos.filter(
     );
   }
 
+  if (modo === null) {
+    return (
+      <main data-tema={darkMode ? "oscuro" : "claro"} style={{ boxSizing: "border-box", maxWidth: 480, minHeight: "100vh", margin: "0 auto", padding: "20px 15px 32px", background: "var(--fondo)", color: "var(--tinta)", fontFamily: "var(--sans)" }}>
+        <h1 className={estilos.titulo}>¿Cómo querés usar la app?</h1>
+        <ElegirModo elegir={elegirModo} />
+        <Toaster position="top-center" />
+      </main>
+    );
+  }
+
   return (
     
 
@@ -816,25 +895,30 @@ const faltantes = sugeridos.filter(
 
 
      
-{["stats", "marcas", "opciones", "personas", "hogar"].includes(categoria) && !marcasPorRevisar && (
+{seccion === "precios" && (
+  <button className={estilos.volver} onClick={() => ir("listas")}>
+    <Icono nombre="volver" /> Historial
+  </button>
+)}
+{["stats", "marcas", "opciones", "personas", "hogar", "modo"].includes(seccion) && !marcasPorRevisar && (
   <button className={estilos.volver} onClick={() => ir("mas")}>
     <Icono nombre="volver" /> Más
   </button>
 )}
 
       {/* CONTENIDO */}
-      <div key={categoria} style={{
+      <div key={seccion} style={{
         animation: "fadeSlide 0.25s ease"
       }}>
 
         
-{categoria === "stats" ? (
+{seccion === "stats" ? (
   <>
     <Estadisticas stats={stats} productos={productos} />
     {devMode && <BorrarHistorial />}
   </>
 
-) : categoria === "marcas" ? (
+) : seccion === "marcas" ? (
   <Marcas
     productos={productos}
     hogar={hogar}
@@ -846,13 +930,38 @@ const faltantes = sugeridos.filter(
     setBorradores={setMarcasSinGuardar}
   />
 
-) : categoria === "buscar" ? (
-  <BuscarPrecio opciones={opciones} texto={precioBuscado} setTexto={setPrecioBuscado} />
+) : seccion === "buscar" ? (
+  <BuscarPrecio
+    opciones={opciones}
+    texto={precioBuscado}
+    setTexto={setPrecioBuscado}
+    facil={facil}
+    compra={compra}
+    setCompra={setCompra}
+    carritos={carritos}
+    enCarrito={enCarrito}
+    verCarrito={ver => {
+      setEnCarrito(ver);
+      window.scrollTo(0, 0);
+    }}
+    productos={productos}
+    hogar={hogar}
+    guardarCarritos={guardarCarritos}
+  />
 
-) : categoria === "comparar" ? (
+) : seccion === "precios" ? (
+  <Variacion />
+
+) : seccion === "modo" ? (
+  <>
+    <h1 className={estilos.titulo}>Modo de uso</h1>
+    <ElegirModo actual={modo} elegir={elegirModo} />
+  </>
+
+) : seccion === "comparar" ? (
   <Comparador
     listaActual={generarLista()}
-    listas={listas}
+    listas={listas.filter(l => !l.modo)}
     productos={productos}
     hogar={hogar}
     opciones={opciones}
@@ -865,22 +974,24 @@ const faltantes = sugeridos.filter(
     guardarCantidades={guardarCantidadesLista}
   />
 
-) : categoria === "opciones" ? (
+) : seccion === "opciones" ? (
   <Opciones
     opciones={opciones}
     borrador={opcionesSinGuardar}
     setBorrador={setOpcionesSinGuardar}
   />
 
-) : categoria === "personas" ? (
+) : seccion === "personas" ? (
   <Personas correoPropio={usuario.email} />
 
-) : categoria === "hogar" ? (
+) : seccion === "hogar" ? (
   <MiHogar correoPropio={usuario.email} />
 
-) : categoria === "listas" ? (
+) : seccion === "listas" ? (
   <Historial
     listas={listas}
+    facil={facil}
+    verPrecios={() => ir("precios")}
     reutilizar={usarDeNuevo}
     enviar={enviarLista}
     descargar={generarPDFLista}
@@ -888,9 +999,10 @@ const faltantes = sugeridos.filter(
     formatearFecha={formatearFecha}
   />
 
-) : categoria === "mas" ? (
+) : seccion === "mas" ? (
   <Mas
     ir={ir}
+    facil={facil}
     autoSeleccion={autoSeleccion}
     cambiarAutoSeleccion={cambiarAutoSeleccion}
     darkMode={darkMode}
@@ -921,7 +1033,8 @@ const faltantes = sugeridos.filter(
 
 
 <BarraInferior
-  seccion={categoria}
+  seccion={seccion}
+  facil={facil}
   ir={ir}
   cantidad={generarLista().length}
   guardar={guardar}

@@ -542,3 +542,38 @@ select.campo {
 .filtros[hidden] {
   display: none;
 }
+
+/* Compra web o presencial */
+.opcionesCompra {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.opcionesCompra button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 6px 8px;
+  border: 2px solid var(--linea);
+  border-radius: 14px;
+  background: var(--fondo);
+  color: var(--tinta);
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.opcionesCompra button svg {
+  flex: none;
+}
+
+.opcionesCompra [aria-pressed="true"] {
+  border-color: var(--verde);
+  background: var(--suave);
+  color: var(--verde);
+}

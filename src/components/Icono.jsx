@@ -19,6 +19,10 @@ const TRAZOS = {
   luna: "M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10Z",
   llave: "M14 10a4 4 0 1 0-4 4l1-1 9 9M17 19l2-2",
   info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5M12 8h.01",
+  carrito: "M3 4h2l2.5 11h10L20 7H6M9 20h.01M16 20h.01",
+  local: "M4 10v10h16V10M3 10l2-6h14l2 6ZM10 20v-5h4v5",
+  web: "M4 5h16v11H4ZM9 20h6M12 16v4",
+  precios: "M4 17l5-5 4 3 7-8M15 7h5v5",
   salir: "M14 4H5v16h9M10 12h11M17 8l4 4-4 4"
 };
 

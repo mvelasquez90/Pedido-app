@@ -7,6 +7,7 @@ import estilos from "./Pantalla.module.css";
 
 export default function Mas({
   ir,
+  facil,
   autoSeleccion,
   cambiarAutoSeleccion,
   darkMode,
@@ -24,27 +25,28 @@ export default function Mas({
       <h1 className={estilos.titulo}>Más</h1>
 
       <h2 className={estilos.subtitulo}>Compras</h2>
-      <Fila icono="marcas" texto="Marcas" detalle="Qué marcas y tamaños aceptás" alTocar={() => ir("marcas")} />
-      <Fila icono="comparar" texto="Estadísticas" detalle="Lo que más y menos comprás" alTocar={() => ir("stats")} />
+      {!facil && <Fila icono="marcas" texto="Marcas" detalle="Qué marcas y tamaños aceptás" alTocar={() => ir("marcas")} />}
+      {!facil && <Fila icono="comparar" texto="Estadísticas" detalle="Lo que más y menos comprás" alTocar={() => ir("stats")} />}
       <Fila icono="opciones" texto="Opciones" detalle="Supermercados, bancos y tarjetas" alTocar={() => ir("opciones")} />
-      <Fila
+      {!facil && <Fila
         icono="tilde"
         texto="Marcar lo que compro siempre"
         detalle={autoSeleccion ? "La lista empieza con lo que más se repite" : "La lista empieza vacía"}
         activo={autoSeleccion}
         alTocar={cambiarAutoSeleccion}
-      />
+      />}
 
       <h2 className={estilos.subtitulo}>App</h2>
+      <Fila icono="local" texto="Modo de uso" detalle={facil ? "Fácil: solo compra presencial" : "Completo: compra web y presencial"} alTocar={() => ir("modo")} />
       <Fila icono="luna" texto="Modo oscuro" activo={darkMode} alTocar={() => setDarkMode(!darkMode)} />
-      <Fila
+      {!facil && <Fila
         icono="llave"
         texto="Modo administrador"
         detalle={devMode ? "En la Lista podés editar y borrar productos" : null}
         activo={devMode}
         alTocar={() => (devMode ? setDevMode(false) : setPidiendo("entrar"))}
-      />
-      {esCreador() && <Fila icono="llave" texto="Código de administrador" detalle="Elegí el que se pide en tu hogar para editar y borrar" alTocar={() => setPidiendo("cambiar")} />}
+      />}
+      {!facil && esCreador() && <Fila icono="llave" texto="Código de administrador" detalle="Elegí el que se pide en tu hogar para editar y borrar" alTocar={() => setPidiendo("cambiar")} />}
       {esCreador() && hogarActual() && <Fila icono="mas" texto="Mi hogar" detalle="Sumá a alguien con un código" alTocar={() => ir("hogar")} />}
       {esAdministrador() && <Fila icono="enviar" texto="Invitar personas" detalle="Quién puede entrar a la app" alTocar={() => ir("personas")} />}
       <Fila icono="info" texto="Acerca de" detalle="Versión BETA: dudas y sugerencias" alTocar={() => setAcerca(true)} />
