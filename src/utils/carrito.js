@@ -2,7 +2,7 @@ import { describirCon } from "./bancos";
 import { calcularCantidades } from "./buscador";
 import { preciosPorSupermercado } from "./comparador";
 import { describirOpcion } from "./marcas";
-import { fechaCorta, pesos } from "./formato";
+import { enKilos, fechaCorta, pesos } from "./formato";
 import { EN_LOCAL, SUPERMERCADOS } from "./opciones";
 import { sumarPlus } from "./plus";
 import { buscarIgual } from "./similares";
@@ -12,10 +12,11 @@ const MAXIMO_LUGARES = 3;
 export const nombreDe = producto => describirOpcion({ ...producto, nombre: producto.nombreWeb || producto.nombre });
 
 // Lo que cuesta cada producto del carrito en cada supermercado, por la cantidad que se lleva.
-// `items`: [{ ean, cantidad }]. `datos`: los de `buscarPrecios()`, con `local` si se compra en la sucursal.
+// `items`: [{ ean, cantidad, kilos }], con `kilos` si va por peso y ya se sabe cuánto se lleva. `datos`: los de `buscarPrecios()`, con `local` si se compra en la sucursal.
 export function cotizar(items, datos) {
   const productos = items.map(i => datos.catalogo.porEan.get(i.ean)).filter(Boolean);
   const cantidades = Object.fromEntries(items.map(i => [i.ean, i.cantidad]));
+  const kilosDe = Object.fromEntries(items.map(i => [i.ean, i.kilos]));
   const calcular = (local, piezas = []) => {
     const propios = { ...datos, local, unidades: 1 };
     const consultar = preciosPorSupermercado(propios);
@@ -26,7 +27,7 @@ export function cotizar(items, datos) {
   };
   const porWeb = calcular(false);
   // ✅ de a cuántos kilos se lleva lo que va por peso, solo lo informa la web
-  const cotizados = datos.local ? calcular(true, porWeb.map(r => r.pieza)) : porWeb;
+  const cotizados = datos.local ? calcular(true, porWeb.map(r => kilosDe[r.producto.ean] || r.pieza)) : porWeb;
   return cotizados.map(r => ({ ...r, cantidad: cantidades[r.producto.ean] }));
 }
 
@@ -70,17 +71,23 @@ function repartirDesde(arranque, renglones, cadenas, costo, minimo) {
   // ✅ al completar el mínimo puede quedar algo mejor ubicado: se prueba mover uno o intercambiar dos
   const probar = cambios => {
     const antes = cambios.map(([r]) => [r, destino.get(r)]);
-    const ahorra = cambios.reduce((t, [r, c]) => t + costo(r, destino.get(r)) - costo(r, c), 0) > 0.5;
-    if (!ahorra) return false;
     cambios.forEach(([r, c]) => destino.set(r, c));
     if (cadenas.every(alcanza)) return true;
     antes.forEach(([r, c]) => destino.set(r, c));
     return false;
   };
   const mudanzas = [...destino.keys()].flatMap(r => cadenas.filter(c => r.enCadena[c]).map(c => [r, c]));
-  const mejorar = () => mudanzas.some((m, i) =>
-    probar([m]) || mudanzas.slice(i + 1).some(otra => otra[0] !== m[0] && probar([m, otra]))
-  );
+  const mejorar = () => {
+    // ✅ lo que ahorra cada una se calcula una vez: con listas largas son miles de pares
+    const ahorros = mudanzas.map(([r, c]) => costo(r, destino.get(r)) - costo(r, c));
+    for (let a = 0; a < mudanzas.length; a++) {
+      if (ahorros[a] > 0.5 && probar([mudanzas[a]])) return true;
+      for (let b = a + 1; b < mudanzas.length; b++) {
+        if (ahorros[a] + ahorros[b] > 0.5 && mudanzas[a][0] !== mudanzas[b][0] && probar([mudanzas[a], mudanzas[b]])) return true;
+      }
+    }
+    return false;
+  };
   while (mejorar());
 
   return cadenas.map(cadena => ({ cadena, renglones: de(cadena) }));
@@ -88,30 +95,33 @@ function repartirDesde(arranque, renglones, cadenas, costo, minimo) {
 
 function armarPlan(renglones, partes, descontar) {
   const lugares = partes.map(({ cadena, renglones: propios }) => {
-    const compras = propios.map(r => ({ ...r.enCadena[cadena], ean: r.producto.ean, producto: r.producto, cantidad: r.cantidad }));
+    const compras = propios.map(r => ({ ...r.enCadena[cadena], ean: r.producto.ean, producto: r.producto, cantidad: r.cantidad, ...(r.pieza && { pieza: r.pieza }) }));
     const subtotal = compras.reduce((t, c) => t + c.total, 0);
     const promo = descontar(cadena, compras);
     return { cadena, compras, subtotal, promo, total: promo ? promo.total : subtotal };
   });
+  const total = lugares.reduce((t, l) => t + l.total, 0);
   const puestos = new Set(lugares.flatMap(l => l.compras.map(c => c.ean)));
   return {
     lugares,
-    total: lugares.reduce((t, l) => t + l.total, 0),
+    total,
+    // ✅ para comparar: como si en todos se llevara el mismo tamaño
+    comparable: total + lugares.reduce((t, l) => t + l.compras.reduce((s, c) => s + c.total * ((c.factor ?? 1) - 1), 0), 0),
     faltan: renglones.filter(r => !puestos.has(r.producto.ean))
   };
 }
 
 // Primero lo que resuelve más productos y después lo más barato.
-const compararPlanes = (a, b) => a.faltan.length - b.faltan.length || a.total - b.total;
+const compararPlanes = (a, b) => a.faltan.length - b.faltan.length || a.comparable - b.comparable;
 
 // Dónde comprar todo el carrito: { uno: [un plan por supermercado], varios: [el mejor de 2, el mejor de 3] }.
 // En `varios` va solo lo que mejora a los que tienen menos paradas.
-// `cotizados`: lo que devuelve `cotizar()`, con `valeIr`. `unitario(cadena, precio, producto)`: con su promo.
+// `cotizados`: lo que devuelve `cotizar()`, con `valeIr`. Un precio puede traer `factor`, si es de otro tamaño. `unitario(cadena, precio, producto)`: con su promo.
 // `descontar(cadena, compras)`: la promo sobre toda la compra, como `estimarCompra()`.
 export function armarPlanes(cotizados, { minimo, unitario, descontar }) {
   const renglones = cotizados.map(r => {
     const enCadena = Object.fromEntries(r.precios.map(p => [p.cadena, p]));
-    const conPromo = Object.fromEntries(r.precios.map(p => [p.cadena, unitario(p.cadena, p, r.producto)]));
+    const conPromo = Object.fromEntries(r.precios.map(p => [p.cadena, unitario(p.cadena, p, r.producto) * (p.factor ?? 1)]));
     return { ...r, enCadena, conPromo };
   });
   const cadenas = [...new Set(renglones.flatMap(r => Object.keys(r.enCadena)))];
@@ -125,13 +135,13 @@ export function armarPlanes(cotizados, { minimo, unitario, descontar }) {
   for (let n = 2; n <= Math.min(MAXIMO_LUGARES, cadenas.length); n++) {
     const [plan] = combinaciones(cadenas, n).flatMap(grupo =>
       // ✅ la promo puede tener tope: también se prueba repartiendo por el precio sin ella
-      [(r, c) => r.conPromo[c], (r, c) => r.enCadena[c].total].flatMap(costo => {
+      [(r, c) => r.conPromo[c], (r, c) => r.enCadena[c].total * (r.enCadena[c].factor ?? 1)].flatMap(costo => {
         const partes = repartir(renglones, grupo, costo, minimo);
         return partes ? [armarPlan(renglones, partes, descontar)] : [];
       })
     ).sort(compararPlanes);
     // ✅ una parada más por monedas no vale la pena
-    if (plan && (plan.faltan.length < mejor.faltan.length || (plan.faltan.length === mejor.faltan.length && plan.total < mejor.total * 0.99))) {
+    if (plan && (plan.faltan.length < mejor.faltan.length || (plan.faltan.length === mejor.faltan.length && plan.comparable < mejor.comparable * 0.99))) {
       varios.push(plan);
       mejor = plan;
     }
@@ -175,11 +185,12 @@ function pagoDe({ cadena, compras, promo, total }) {
 
 // Lista para el historial. `fecha`: el día de las promos, "2026-12-26". `modo`: "presencial" o "web". El detalle va como comentario: así sirve igual para el PDF.
 export function listaDelCarrito({ lugares, faltan, total }, modo, nombrar, fecha) {
-  const item = ({ producto, cantidad }, extra) => ({
+  const item = ({ producto, cantidad, pieza }, extra) => ({
     producto: nombrar(producto),
     cantidad,
     comentario: nombrar(producto) === nombreDe(producto) ? "" : nombreDe(producto),
     ean: producto.ean,
+    ...(producto.porPeso && pieza && { kilos: pieza }),
     ...extra
   });
   return {
@@ -195,6 +206,9 @@ export function listaDelCarrito({ lugares, faltan, total }, modo, nombrar, fecha
   };
 }
 
+// Cuánto se lleva: "2", o "0,2 kg" si va por peso.
+export const cuantoLleva = ({ cantidad, kilos }) => (kilos ? enKilos(cantidad * kilos) : String(cantidad));
+
 export const MODOS_COMPRA = { presencial: "Compra presencial", web: "Compra web" };
 
 export function describirPago({ cadena, total, con, ahorro, despues, porCuenta }, tiendas) {
@@ -207,7 +221,7 @@ export function describirPago({ cadena, total, con, ahorro, despues, porCuenta }
 // Para WhatsApp: qué comprar en cada supermercado, cuánto se paga y con qué. Las guardadas antes no tienen `pagos`.
 export function textoDelCarrito({ modo, items, total, pagos = [], fechaPromos }) {
   const tiendas = modo === "presencial" ? EN_LOCAL : SUPERMERCADOS;
-  const linea = i => `- ${i.comentario || i.producto} x${i.cantidad}${i.precio ? ` · ${pesos(i.precio)}` : ""}`;
+  const linea = i => `- ${i.ean ? i.comentario || i.producto : `${i.producto}${i.comentario ? ` (${i.comentario})` : ""}`} x${cuantoLleva(i)}${i.precio ? ` · ${pesos(i.precio)}` : ""}`;
   const cadenas = [...new Set(items.map(i => i.cadena || ""))];
   return [
     MODOS_COMPRA[modo],

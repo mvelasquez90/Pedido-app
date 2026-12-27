@@ -1,7 +1,7 @@
 import { fechaCorta, pesos } from "./formato";
 import { compararPorProducto, formatearItem } from "./items";
 import { EN_LOCAL, SUPERMERCADOS } from "./opciones";
-import { describirPago, MODOS_COMPRA } from "./carrito";
+import { cuantoLleva, describirPago, MODOS_COMPRA } from "./carrito";
 
 const MARGEN = 10;
 const ALTO_LINEA = 6;
@@ -120,7 +120,7 @@ export function escribirCompra(doc, { modo, items, total, pagos = [], fechaPromo
     items.filter(i => (i.cadena || "") === cadena).forEach(i => {
       const lineas = doc.splitTextToSize(i.comentario || i.producto, cantidadX - MARGEN - 15);
       lugarPara(lineas.length);
-      doc.text(String(i.cantidad), cantidadX, y, { align: "right" });
+      doc.text(cuantoLleva(i), cantidadX, y, { align: "right" });
       if (i.precio) doc.text(pesos(i.precio), derecha, y, { align: "right" });
       lineas.forEach(linea => {
         doc.text(linea, MARGEN, y);

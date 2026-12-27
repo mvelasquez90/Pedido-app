@@ -15,6 +15,8 @@ import { faltaEnvio, gastosWeb, MINIMO_WEB, SUPERMERCADOS } from "../utils/opcio
 import { catalogoConOfertas, catalogoConPlus, faltaPlus, usaPlus, usaSucursalPlus } from "../utils/plus";
 import Contador from "./Contador";
 import estilos from "./Detalle.module.css";
+import ComprarEnLocal from "./ComprarEnLocal";
+import ElegirCompra from "./ElegirCompra";
 import EstadoPlus from "./EstadoPlus";
 import EstadoPrecios from "./EstadoPrecios";
 import Icono from "./Icono";
@@ -485,13 +487,15 @@ export default function Comparador({
   ajustes,
   setAjustes,
   revisarMarcas,
-  guardarCantidades
+  guardarCantidades,
+  pasarAWeb,
+  armarPresencial
 }) {
   const [oficial, setCatalogo] = useState(null);
   const [fallo, setFallo] = useState(false);
   const [abierta, setAbierta] = useState(null);
   const [guardando, setGuardando] = useState(false);
-  const [consulta, setConsulta] = useState({ web: {}, buscando: true, fallaron: [] });
+  const [consulta, setConsulta] = useState({ web: {}, buscando: true, fallaron: [], avance: 0 });
   const { cantidades, forzados, fijadas, desplegados = {} } = ajustes;
   const elegida = ajustes.elegida
     || (listaActual.length || !listas.length ? "actual" : listas[0].id);
@@ -513,6 +517,8 @@ export default function Comparador({
 
   const guardada = listas.find(l => l.id === elegida);
   const items = guardada ? guardada.items : listaActual;
+  // ✅ lo que se eligió acá; si no, lo que dice la lista
+  const presencial = (ajustes.compra || guardada?.compra) === "presencial";
 
   const { renglones, sinMarcas: sinOpciones } = useMemo(
     () => armarRenglones((items || []).map(normalizarItem), productos, hogar, catalogo),
@@ -532,6 +538,12 @@ export default function Comparador({
     .map(i => ({ ...i, cantidad: cantidades[i.clave] ?? i.cantidad }))
     .filter(i => i.cantidad > 0);
 
+  // ✅ en el local también vale el precio de la web de lo que va por peso
+  const porConsultar = useMemo(
+    () => (presencial ? ajustados.map(r => ({ ...r, conPeso: true })) : ajustados),
+    [ajustados, presencial]
+  );
+
   // ✅ precios web de lo que se está comparando, y otra vez al cambiar una cantidad
   const cp = opciones?.codigoPostal;
   const cadenasWeb = CON_WEB
@@ -543,10 +555,19 @@ export default function Comparador({
 
     const espera = setTimeout(async () => {
       const mostrar = cambios => vigente && setConsulta(prev => ({ ...prev, web: leerPreciosWeb(cp), ...cambios }));
-      mostrar({ buscando: true });
+      mostrar({ buscando: true, avance: 0 });
       const cadenas = cadenasWeb.split(",").filter(Boolean);
-      const resultados = await Promise.allSettled(cadenas.map(c =>
-        Promise.all(armarPedidos(c, ajustados, catalogo).map(items => pedirPreciosWeb(c, cp, items)))
+      const pedidos = cadenas.map(c => armarPedidos(c, porConsultar, catalogo));
+      const total = pedidos.flat().length;
+      let hechos = 0;
+      // ✅ solo el avance: con los precios se vuelve a comparar todo, y alcanza con hacerlo al final
+      const contar = () => {
+        hechos += 1;
+        const avance = hechos / total;
+        if (vigente) setConsulta(prev => ({ ...prev, avance }));
+      };
+      const resultados = await Promise.allSettled(cadenas.map((c, i) =>
+        Promise.all(pedidos[i].map(items => pedirPreciosWeb(c, cp, items).finally(contar)))
       ));
       resultados.filter(r => r.reason).forEach(r => console.error(r.reason));
       mostrar({ buscando: false, fallaron: cadenas.filter((_, i) => resultados[i].status === "rejected") });
@@ -556,7 +577,7 @@ export default function Comparador({
       vigente = false;
       clearTimeout(espera);
     };
-  }, [ajustados, catalogo, cp, cadenasWeb]);
+  }, [porConsultar, catalogo, cp, cadenasWeb]);
 
   const promociones = usePromosDelDia(opciones);
 
@@ -669,6 +690,11 @@ export default function Comparador({
           </option>
         ))}
       </select>
+      {items?.length > 0 && (
+        <div className={estilos.separado}>
+          <ElegirCompra compra={presencial ? "presencial" : "web"} elegir={compra => setAjustes(prev => ({ ...prev, compra }))} />
+        </div>
+      )}
 
       {!items?.length ? (
         <p className={`${estilos.texto} ${estilos.centrado}`}>
@@ -680,6 +706,21 @@ export default function Comparador({
         </p>
       ) : !resultado ? (
         <p className={`${estilos.texto} ${estilos.centrado}`}>Comparando precios...</p>
+      ) : presencial ? (
+        <ComprarEnLocal
+          key={elegida}
+          renglones={ajustados}
+          sinMarcas={sinMarcas}
+          catalogo={catalogo}
+          web={consulta.web}
+          opciones={opciones}
+          hoy={fechaHoy}
+          buscando={consulta.buscando}
+          avance={consulta.avance}
+          porWeb={resultado}
+          pasarAWeb={() => pasarAWeb(guardada?.id)}
+          armar={carrito => armarPresencial({ ...carrito, lista: guardada?.id || "actual" })}
+        />
       ) : (
         <>
           <div className={estilos.total}>

@@ -1,4 +1,5 @@
 import ciudades from "../data/ciudades.json";
+import { pesos } from "./formato";
 import { normalizarNombre } from "./similares";
 
 // Con qué se paga. `patron` se busca en el texto de cada promoción, sin tildes ni signos.
@@ -238,6 +239,13 @@ function leerCompraMinima(texto) {
 export function describirCon(con) {
   if (con.startsWith("Jubilados")) return con.replace("Jubilados", "por ser jubilado");
   return `con ${con === "Cualquier medio de pago" ? "cualquier medio de pago" : con}`;
+}
+
+// "−$4.726: 15% con Banco Patagonia, tope $10.000 por mes". Recibe lo que devuelve `estimarCompra()`.
+export function describirPromo({ con, porcentajes: [menor, mayor], ahorro, llegaAlTope, tope, sinTope, mensual, porCuenta }) {
+  const porMes = mensual ? " por mes" : "";
+  const limite = llegaAlTope ? `, llega al tope de ${pesos(tope)}${porMes}` : tope ? `, tope ${pesos(tope)}${porMes}` : sinTope ? ", sin tope" : "";
+  return `−${pesos(ahorro)}: ${menor === mayor ? menor : `${menor} a ${mayor}`}% ${describirCon(con)}${limite}${porCuenta ? ". Depende de tu cuenta: confirmá cuál aplica" : ""}`;
 }
 
 // Si hay más de un porcentaje porque no se sabe qué cuenta de Banco Patagonia tiene.

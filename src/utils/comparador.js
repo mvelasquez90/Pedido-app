@@ -644,6 +644,17 @@ export function preciosPorSupermercado({ catalogo: oficial, web = {}, opciones, 
   };
 }
 
+// Para armar un carrito desde una lista: devuelve una función que da, para un renglón, la mejor opción
+// de cada supermercado: [{ cadena, sucursal, opcion, total, ... }]. `local`: comprando en la sucursal.
+export function ofertasPorSupermercado({ catalogo: oficial, web = {}, opciones, hoy, local }) {
+  const catalogo = sumarWeb(oficial, web, opciones, local);
+  const enUso = buscarEnUso(opciones, catalogo);
+  return renglon => enUso.flatMap(({ cadena, sucursales }) => sucursales.flatMap(id => {
+    const elegida = elegirOpcion(renglon, renglon.cantidad, id, catalogo, opciones.ahorroMinimo, hoy);
+    return elegida ? [{ ...elegida, cadena, sucursal: id }] : [];
+  }).sort((a, b) => a.total - b.total).slice(0, 1));
+}
+
 // `forzados`: { [cadena]: true para ir igual, false para no ir }.
 // `fijada`, en un renglón: { cadena, ean, opcion } elegidos a mano; se respetan aunque haya algo más barato.
 // `web`: precios de la web de cada supermercado, por `claveWeb()`. Lo que no esté disponible ahí no se ofrece.

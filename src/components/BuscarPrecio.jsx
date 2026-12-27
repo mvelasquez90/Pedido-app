@@ -6,7 +6,7 @@ import { cargarCatalogo, cargarNombresWeb } from "../services/hogar";
 import { describirCon, describirCuenta, estimarPorCantidad, estimarPrecio, LUGARES, quedaExcluido, sinSumarse } from "../utils/bancos";
 import { buscarPrecios, calcularCantidades, compararLugares, elegirMejor, ofertaPorCantidad, ordenarPara, sePuedeBuscar, sumarNombresWeb } from "../utils/buscador";
 import { proximosDias } from "../utils/fecha";
-import { describirGastos, describirSucursal, fechaCorta, pesos, POR_MEDIDA, porMedida } from "../utils/formato";
+import { describirGastos, describirSucursal, fechaCorta, enKilos, pesos, POR_MEDIDA, porMedida } from "../utils/formato";
 import { describirOpcion } from "../utils/marcas";
 import { EN_LOCAL, gastosWeb, MINIMO_WEB, SUPERMERCADOS } from "../utils/opciones";
 import { paraUnidades } from "../utils/packs";
@@ -15,6 +15,7 @@ import { armarCarrito, CON_CARRITO, enlaceBusqueda } from "../utils/web";
 import Carrito from "./Carrito";
 import Contador from "./Contador";
 import estilos from "./Detalle.module.css";
+import ElegirCompra from "./ElegirCompra";
 import EstadoPlus from "./EstadoPlus";
 import EstadoPrecios from "./EstadoPrecios";
 import Icono from "./Icono";
@@ -26,8 +27,6 @@ const SIN_WEB = {};
 const MAXIMO = 99;
 // En los precios oficiales no figura ninguna oferta de sus sucursales: se saben por su web.
 const SIN_OFERTAS_LOCAL = ["masonline", "jumbo"];
-
-const enKilos = kilos => `${kilos.toLocaleString("es-AR", { maximumFractionDigits: 2 })} kg`;
 
 // "$20.000 en La Anónima y Carrefour; $10.000 en Jumbo"
 function describirMinimos(supermercados) {
@@ -393,7 +392,7 @@ function BarraCarrito({ producto, precio: { cadena }, pieza, cantidad, web, cata
 // Busca un producto cualquiera y muestra dónde está más barato, también con las promociones
 // de los bancos marcados en Opciones. No cambia la lista ni la comparación.
 // `compra`: "web", "presencial" o null si todavía no eligió. `facil`: solo presencial, sin preguntar.
-export default function BuscarPrecio({ opciones, texto, setTexto, facil, compra: elegida, setCompra, carritos, enCarrito, verCarrito, productos, hogar, guardarCarritos, pasarAWeb, vaciarCarritos, enviarCarritos }) {
+export default function BuscarPrecio({ opciones, texto, setTexto, facil, compra: elegida, setCompra, carritos, enCarrito, verCarrito, productos, hogar, guardarCarritos, pasarAWeb, vaciarCarritos, enviarCarritos, volverALista }) {
   const compra = facil ? "presencial" : elegida;
   const [catalogo, setCatalogo] = useState(null);
   const [fallo, setFallo] = useState(false);
@@ -427,6 +426,7 @@ export default function BuscarPrecio({ opciones, texto, setTexto, facil, compra:
           pasarAWeb={pasarAWeb}
           vaciar={vaciarCarritos}
           enviar={enviarCarritos}
+          volverALista={volverALista}
         />
       ) : compra && (
         <Buscador
@@ -447,41 +447,6 @@ export default function BuscarPrecio({ opciones, texto, setTexto, facil, compra:
         </p>
       )}
     </div>
-  );
-}
-
-const COMPRAS = [
-  { id: "web", icono: "web", nombre: "Compra web" },
-  { id: "presencial", icono: "local", nombre: "Compra presencial" }
-];
-
-// Una vez elegida se muestra solo esa, para no cambiarla sin querer.
-function ElegirCompra({ compra, elegir }) {
-  const [cambiando, setCambiando] = useState(false);
-  const elegida = COMPRAS.find(c => c.id === compra);
-
-  if (elegida && !cambiando) {
-    return (
-      <section aria-label="Cómo comprás" className={estilos.compraElegida}>
-        <Icono nombre={elegida.icono} />
-        <b className={estilos.crece}>{elegida.nombre}</b>
-        <button className={estilos.enlace} aria-label="Cambiar cómo comprás" onClick={() => setCambiando(true)}>Cambiar</button>
-      </section>
-    );
-  }
-
-  return (
-    <section aria-label="Cómo preferís comprar" style={{ marginBottom: 14 }}>
-      <h2 className={estilos.subtitulo} style={{ marginBottom: 8 }}>¿Cómo preferís comprar?</h2>
-      <div className={estilos.opcionesCompra}>
-        {COMPRAS.map(c => (
-          <button key={c.id} aria-pressed={compra === c.id} onClick={() => { elegir(c.id); setCambiando(false); }}>
-            <Icono nombre={c.icono} />{c.nombre}
-          </button>
-        ))}
-      </div>
-      {!compra && <p className={`${estilos.texto} ${estilos.separado}`}>Los precios y las promos cambian según dónde comprás. Lo podés cambiar cuando quieras, sin perder lo que haya en tus carritos.</p>}
-    </section>
   );
 }
 

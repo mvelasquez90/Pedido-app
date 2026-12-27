@@ -9,6 +9,7 @@ import toast from "react-hot-toast";
 import {
   borrarLista,
   guardarCantidades,
+  guardarDatosLista,
   guardarLista as subirLista,
   guardarProducto,
 } from "./services/db";
@@ -242,8 +243,10 @@ useEffect(() => {
 
 function obtenerFrecuencia() {
   const contador = {};
+  // ✅ el carrito que salió de una lista repite lo mismo: no se cuenta dos veces
+  const ids = new Set(listas.map(l => l.id));
 
-  listas.forEach(l => {
+  listas.filter(l => !ids.has(l.deLista)).forEach(l => {
     if (!l?.items) return;
 
     l.items.forEach(i => {
@@ -552,8 +555,9 @@ async function guardarLista(compra) {
     ...(compra && { compra })
   };
 
+  let id;
   try {
-    await subirLista(lista);
+    id = await subirLista(lista);
   } catch (error) {
     console.error(error);
     toast.error("No se pudo guardar la lista. Revisá la conexión");
@@ -562,6 +566,32 @@ async function guardarLista(compra) {
 
   setOtros([]);
   toast.success("✅ Guardado");
+  if (compra) comprarLista(id, compra);
+}
+
+// Abre el comparador con esa lista, para comprarla por la web o en el local
+function comprarLista(id, compra) {
+  setAjustesComparador({ elegida: id, compra, cantidades: {}, forzados: {}, fijadas: {} });
+  ir("comparar");
+}
+
+// ✅ se arrepintió de ir: si es la lista de este mes, también cambia cómo figura en el historial
+function pasarListaAWeb(id) {
+  setAjustesComparador(prev => ({ ...prev, compra: "web" }));
+  window.scrollTo(0, 0);
+  const lista = listas.find(l => l.id === id);
+  if (lista?.compra !== "presencial" || lista.mes !== mes || lista.anio !== anio) return;
+  guardarDatosLista([id], { compra: "web" }).catch(error => console.error(error));
+}
+
+// `lista`: el id, o "actual" si es la selección sin guardar
+function armarPresencial({ presencial, sueltos, lugar, lista }) {
+  const anterior = carritos.copia;
+  carritos.restaurar({ ...anterior, presencial, sueltos, lugar, lista });
+  ir("buscar");
+  setCompra("presencial");
+  setEnCarrito(true);
+  avisarConDeshacer(Object.keys(anterior.presencial).length ? "Carrito armado: reemplazó al que tenías" : "Carrito armado", () => carritos.restaurar(anterior));
 }
 
 
@@ -777,25 +807,31 @@ function usarDeNuevo(lista) {
 // ✅ vuelve a armar un carrito guardado
 // `cual`: una compra presencial también se puede usar en el carrito web.
 function usarCarrito({ modo, items }, cual = modo) {
-  const anterior = carritos[cual];
-  carritos.reemplazar(cual, Object.fromEntries(items.filter(i => i.ean && (cual === "presencial" || i.cadena)).map(i => [
-    i.ean, { cantidad: i.cantidad, ...(i.cadena && { cadena: i.cadena }) }
-  ])));
+  const anterior = carritos.copia;
+  carritos.restaurar({
+    ...anterior,
+    [cual]: Object.fromEntries(items.filter(i => i.ean && (cual === "presencial" || i.cadena)).map(i => [i.ean, {
+      cantidad: i.cantidad,
+      ...(i.cadena && { cadena: i.cadena }),
+      ...(i.kilos && cual === "presencial" && { kilos: i.kilos }),
+      // ✅ con detalle en el comentario, `producto` es el nombre que tiene en el hogar
+      ...(i.comentario && { nombre: i.producto })
+    }])),
+    lista: null,
+    sueltos: items.filter(i => !i.ean).map(({ producto, cantidad, comentario }) => ({ producto, cantidad, comentario }))
+  });
   ir("buscar");
   setCompra(cual);
   setEnCarrito(true);
-  const sinPrecio = cual === "web" ? items.filter(i => !i.cadena).length : 0;
-  avisarConDeshacer(sinPrecio ? `Carrito cargado, sin ${sinPrecio} que no ${sinPrecio === 1 ? "tenía" : "tenían"} precio` : "Carrito cargado", () => carritos.reemplazar(cual, anterior));
+  const sinPrecio = cual === "web" ? items.filter(i => i.ean && !i.cadena).length : 0;
+  avisarConDeshacer(sinPrecio ? `Carrito cargado, sin ${sinPrecio} que no ${sinPrecio === 1 ? "tenía" : "tenían"} precio` : "Carrito cargado", () => carritos.restaurar(anterior));
 }
 
 function vaciarCarrito(cual) {
-  const { [cual]: anterior, lugar } = carritos;
+  const anterior = carritos.copia;
   carritos.reemplazar(cual, {});
   if (cual === "presencial") carritos.reemplazar("lugar", null);
-  avisarConDeshacer("Carrito vacío", () => {
-    carritos.reemplazar(cual, anterior);
-    carritos.reemplazar("lugar", lugar);
-  });
+  avisarConDeshacer("Carrito vacío", () => carritos.restaurar(anterior));
 }
 
 function enviarCarritos(listas) {
@@ -804,16 +840,14 @@ function enviarCarritos(listas) {
 
 // ✅ se arrepintió de ir: `web` es el carrito web con todo, y `quedan`, lo que la web no tiene
 function pasarAWeb(web, quedan) {
-  const { presencial, web: anterior, lugar } = carritos;
+  const anterior = carritos.copia;
   carritos.reemplazar("web", web);
   carritos.reemplazar("presencial", quedan);
   if (!Object.keys(quedan).length) carritos.reemplazar("lugar", null);
   setCompra("web");
   window.scrollTo(0, 0);
   avisarConDeshacer("Pasaste a compra web", () => {
-    carritos.reemplazar("web", anterior);
-    carritos.reemplazar("presencial", presencial);
-    carritos.reemplazar("lugar", lugar);
+    carritos.restaurar(anterior);
     setCompra("presencial");
   });
 }
@@ -999,6 +1033,7 @@ const faltantes = sugeridos.filter(
     pasarAWeb={pasarAWeb}
     vaciarCarritos={vaciarCarrito}
     enviarCarritos={enviarCarritos}
+    volverALista={id => comprarLista(id, "presencial")}
     carritos={carritos}
     enCarrito={enCarrito}
     verCarrito={ver => {
@@ -1033,6 +1068,8 @@ const faltantes = sugeridos.filter(
       setCategoria("marcas");
     }}
     guardarCantidades={guardarCantidadesLista}
+    pasarAWeb={pasarListaAWeb}
+    armarPresencial={armarPresencial}
   />
 
 ) : seccion === "opciones" ? (
@@ -1060,6 +1097,7 @@ const faltantes = sugeridos.filter(
     verPrecios={() => ir("precios")}
     reutilizar={usarDeNuevo}
     usarEnWeb={l => usarCarrito(l, "web")}
+    comprar={comprarLista}
     enviar={enviarLista}
     descargar={generarPDFLista}
     borrar={eliminarLista}
@@ -1122,8 +1160,8 @@ const faltantes = sugeridos.filter(
 )}
 {preguntandoCompra && (
   <Hoja titulo="¿Cómo vas a comprar esta lista?" cerrar={() => setPreguntandoCompra(false)}>
-    <Fila icono="web" texto="Compra web" alTocar={() => guardarLista("web")} />
-    <Fila icono="local" texto="Compra presencial" alTocar={() => guardarLista("presencial")} />
+    <Fila icono="web" texto="Compra web" detalle="Compara los precios y arma los carritos" alTocar={() => guardarLista("web")} />
+    <Fila icono="local" texto="Compra presencial" detalle="Te dice a dónde conviene ir y arma el carrito" alTocar={() => guardarLista("presencial")} />
     <Fila icono="tilde" texto="Todavía no sé" detalle="Se guarda igual" alTocar={() => guardarLista(null)} />
   </Hoja>
 )}

@@ -3,29 +3,20 @@ import toast from "react-hot-toast";
 import usePlus from "../hooks/usePlus";
 import usePreciosWeb from "../hooks/usePreciosWeb";
 import { usePromosPorLugar } from "../hooks/usePromos";
-import { describirCon, estimarCompra, estimarPrecio } from "../utils/bancos";
+import { describirPromo, estimarCompra, estimarPrecio } from "../utils/bancos";
 import { armarElegido, armarPlanes, cotizar, listaDelCarrito, nombreDe, nombreEnHogar, valenIr } from "../utils/carrito";
 import { proximosDias } from "../utils/fecha";
-import { describirGastos, pesos } from "../utils/formato";
+import { cuantos, describirGastos, enKilos, juntar, PARADAS, pesos } from "../utils/formato";
 import { EN_LOCAL, faltaEnvio, gastosWeb, MINIMO_WEB, SUPERMERCADOS } from "../utils/opciones";
 import { catalogoConOfertas, usaPlus, usaSucursalPlus } from "../utils/plus";
 import { armarCarrito, CON_CARRITO, enlaceBusqueda } from "../utils/web";
 import Contador from "./Contador";
 import estilos from "./Detalle.module.css";
+import Plan from "./Plan";
 
 const MAXIMO = 99;
-const PARADAS = { 1: "un solo supermercado", 2: "2 supermercados", 3: "3 supermercados" };
 
-const juntar = nombres => new Intl.ListFormat("es").format(nombres);
-const cuantos = n => `${n} ${n === 1 ? "producto" : "productos"}`;
-const enKilos = kilos => `${kilos.toLocaleString("es-AR", { maximumFractionDigits: 2 })} kg`;
-const aItems = carrito => Object.entries(carrito).map(([ean, { cantidad }]) => ({ ean, cantidad }));
-
-function describirPromo({ con, porcentajes: [menor, mayor], ahorro, llegaAlTope, tope, sinTope, mensual, porCuenta }) {
-  const porMes = mensual ? " por mes" : "";
-  const limite = llegaAlTope ? `, llega al tope de ${pesos(tope)}${porMes}` : tope ? `, tope ${pesos(tope)}${porMes}` : sinTope ? ", sin tope" : "";
-  return `−${pesos(ahorro)}: ${menor === mayor ? menor : `${menor} a ${mayor}`}% ${describirCon(con)}${limite}${porCuenta ? ". Depende de tu cuenta: confirmá cuál aplica" : ""}`;
-}
+const aItems = carrito => Object.entries(carrito).map(([ean, { cantidad, kilos }]) => ({ ean, cantidad, kilos }));
 
 // `lugares`: dónde se puede comprar, [{ cadena, total }]. `donde`: el supermercado de este producto.
 function Producto({ producto, cantidad, pieza, detalle, precio, cambiar, lugares = [], donde, mudar, tiendas = EN_LOCAL }) {
@@ -53,51 +44,8 @@ function Producto({ producto, cantidad, pieza, detalle, precio, cambiar, lugares
   );
 }
 
-// Una forma de comprar todo: en qué supermercados, cuánto sale y qué falta.
-function Plan({ plan, elegido, elegir, etiqueta, ahorro, pocos = [] }) {
-  const { lugares, total, faltan } = plan;
-  return (
-    <div className={elegido ? `${estilos.linea} ${estilos.conviene}` : estilos.linea}>
-      <label className={estilos.elegir} style={{ fontWeight: elegido ? 700 : undefined }}>
-        <input type="radio" name="plan" checked={elegido} onChange={elegir} />
-        <span className={estilos.crece}>{juntar(lugares.map(l => EN_LOCAL[l.cadena]))}</span>
-        <span>{pesos(total)}</span>
-      </label>
-      {etiqueta && <div className={estilos.oferta}>★ {etiqueta}</div>}
-      {pocos.length > 0 && <div className={estilos.texto}>A {juntar(pocos.map(c => EN_LOCAL[c]))} irías por muy pocos productos</div>}
-      {ahorro > 0 && <div className={estilos.oferta}>Ahorrás {pesos(ahorro)} más, con una parada más</div>}
-      {faltan.length > 0 && <div className={estilos.error} style={{ marginTop: 0 }}>Le {faltan.length === 1 ? "falta 1 producto: el total no lo incluye" : `faltan ${faltan.length} productos: el total no los incluye`}</div>}
-      {lugares.map(l => (lugares.length > 1 || l.promo) && (
-        <div key={l.cadena} className={estilos.texto}>
-          {lugares.length > 1 && <><b>{EN_LOCAL[l.cadena]}</b>: {cuantos(l.compras.length)}, {pesos(l.total)}. </>}
-          {l.promo && describirPromo(l.promo)}
-        </div>
-      ))}
-      {elegido && (
-        <details className={estilos.plegable} open={lugares.length > 1}>
-          <summary><b>Qué comprar{lugares.length > 1 && " en cada uno"}</b></summary>
-          {lugares.map(l => (
-            <div key={l.cadena} className={estilos.separado}>
-              {lugares.length > 1 && <h3>{EN_LOCAL[l.cadena]}</h3>}
-              {l.compras.map(c => (
-                <div key={c.ean} className={`${estilos.texto} ${estilos.extremos}`} style={{ padding: "4px 0" }}>
-                  <span>{nombreDe(c.producto)} x{c.cantidad}{(c.promo || c.plus?.verificado) && " · en oferta"}</span>
-                  <span>{pesos(c.total)}</span>
-                </div>
-              ))}
-            </div>
-          ))}
-          {faltan.length > 0 && (
-            <p className={`${estilos.texto} ${estilos.separado}`}><b>Falta:</b> {faltan.map(r => nombreDe(r.producto)).join("; ")}</p>
-          )}
-        </details>
-      )}
-    </div>
-  );
-}
-
 // Los dos carritos, con lo que cuesta cada uno y dónde conviene ir. No cambia la lista del mes.
-export default function Carrito({ catalogo: oficial, opciones, carritos, facil, productos, hogar, guardar, pasarAWeb, vaciar, enviar }) {
+export default function Carrito({ catalogo: oficial, opciones, carritos, facil, productos, hogar, guardar, pasarAWeb, vaciar, enviar, volverALista }) {
   const [clave, setClave] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [dias] = useState(proximosDias);
@@ -199,12 +147,17 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
 
   function pasar() {
     pasarAWeb(
-      Object.fromEntries(juntos.filter(i => destinos[i.ean]).map(i => [i.ean, { cantidad: i.cantidad, cadena: destinos[i.ean] }])),
+      Object.fromEntries(juntos.filter(i => destinos[i.ean]).map(i => [i.ean, {
+        cantidad: i.cantidad,
+        cadena: destinos[i.ean],
+        ...(carritos.presencial[i.ean]?.nombre && { nombre: carritos.presencial[i.ean].nombre })
+      }])),
       Object.fromEntries(Object.entries(carritos.presencial).filter(([ean]) => !destinos[ean]))
     );
   }
 
-  const nombrar = producto => nombreEnHogar(producto, productos, hogar);
+  // ✅ si vino de una lista, con el nombre que tiene ahí
+  const nombrar = producto => carritos.presencial[producto.ean]?.nombre || carritos.web[producto.ean]?.nombre || nombreEnHogar(producto, productos, hogar);
 
   function armarListas() {
     const listas = [];
@@ -216,7 +169,13 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
         total: totalWeb
       }, "web", nombrar, fecha));
     }
-    return listas;
+    // ✅ `deLista`: para no contar dos veces lo mismo en las estadísticas
+    const { lista, sueltos } = carritos;
+    return listas.map((l, i) => ({
+      ...l,
+      ...(lista && lista !== "actual" && { deLista: lista }),
+      items: i ? l.items : [...l.items, ...sueltos]
+    }));
   }
 
   async function terminar() {
@@ -251,6 +210,10 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
           {cuantos(perdidos.length)} ya no figura{perdidos.length > 1 && "n"} en los precios de hoy.{" "}
           <button className={estilos.enlace} onClick={() => perdidos.forEach(i => ["presencial", "web"].forEach(cual => carritos.poner(cual, i.ean, { cantidad: 0 })))}>Sacar</button>
         </p>
+      )}
+
+      {carritos.lista && presenciales.length > 0 && (
+        <button className={estilos.enlace} onClick={() => volverALista(carritos.lista)}>Volver a elegir dónde comprar la lista</button>
       )}
 
       {listo && mejorLugar && (
@@ -429,6 +392,19 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
               </div>
             );
           })}
+        </section>
+      )}
+
+      {carritos.sueltos.length > 0 && (
+        <section className={estilos.tarjeta}>
+          <h2>De tu lista, sin precio ({cuantos(carritos.sueltos.length)})</h2>
+          <p className={estilos.texto}>No están en el total. Van anotados en WhatsApp, para que no se te pasen.</p>
+          {carritos.sueltos.map(s => (
+            <div key={s.producto} className={estilos.renglon}>
+              <span className={estilos.crece}>{s.producto} x{s.cantidad}{s.comentario && ` (${s.comentario})`}</span>
+              <button className={estilos.enlace} aria-label={`Sacar ${s.producto}`} onClick={() => carritos.reemplazar("sueltos", carritos.sueltos.filter(o => o !== s))}>Sacar</button>
+            </div>
+          ))}
         </section>
       )}
 

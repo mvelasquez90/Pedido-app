@@ -18,7 +18,8 @@ export async function getProductos() {
 
 // 👇 guarda la lista, con quién la hizo
 export async function guardarLista(lista) {
-  await addDoc(coleccion("listas"), { ...lista, por: quienSoy() });
+  const { id } = await addDoc(coleccion("listas"), { ...lista, por: quienSoy() });
+  return id;
 }
 
 // `datos`: { por, compra } de listas ya guardadas: todas o ninguna. No cambia nada más.
