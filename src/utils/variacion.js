@@ -48,6 +48,51 @@ function compararProductos(antes, despues) {
   });
 }
 
+const enMeses = mes => Number(mes.slice(0, 4)) * 12 + Number(mes.slice(5));
+const MESES_POR_PUNTA = 3;
+
+// Lo mismo con lo que se pagó en cada compra (`pagados`, services/registro.js). Casi nada se compra todos los
+// meses: cada producto va de su primera a su última compra, siempre en el mismo supermercado. El total compara
+// los primeros meses del período (`meses`, hasta 3) con los últimos.
+export function variacionPagada(registros) {
+  const compras = {};
+  registros.forEach(({ mes, precios }) => Object.entries(precios).forEach(([ean, [nombre, cadenas]]) =>
+    Object.entries(cadenas).forEach(([cadena, precio]) => {
+      (compras[`${ean}|${cadena}`] ||= []).push({ ean, nombre, cadena, mes, precio });
+    })
+  ));
+  const comparar = (primera, ultima) => {
+    if (!primera || !ultima || primera.mes === ultima.mes) return [];
+    const veces = ultima.precio / primera.precio;
+    if (veces > CAMBIO_MAXIMO || veces < 1 / CAMBIO_MAXIMO) return [];
+    return [{
+      ean: ultima.ean, nombre: ultima.nombre, cadena: ultima.cadena, desde: primera.precio, hasta: ultima.precio,
+      mesDesde: primera.mes, mesHasta: ultima.mes, porcentaje: (veces - 1) * 100
+    }];
+  };
+
+  // ✅ de un producto que se compró en varios supermercados, el que cubre más tiempo
+  const porEan = new Map();
+  Object.values(compras).flatMap(c => comparar(c[0], c.at(-1))).forEach(p => {
+    const otro = porEan.get(p.ean);
+    const largo = x => enMeses(x.mesHasta) - enMeses(x.mesDesde);
+    if (!otro || largo(p) > largo(otro)) porEan.set(p.ean, p);
+  });
+
+  const inicio = enMeses(registros[0].mes);
+  const fin = enMeses(registros.at(-1).mes);
+  const meses = Math.min(MESES_POR_PUNTA, Math.floor((fin - inicio + 1) / 2));
+  const puntas = Object.values(compras).flatMap(c =>
+    comparar(c.find(x => enMeses(x.mes) < inicio + meses), c.findLast(x => enMeses(x.mes) > fin - meses))
+  );
+  return {
+    productos: [...porEan.values()].sort((a, b) => b.porcentaje - a.porcentaje),
+    porcentaje: puntas.length ? (suma(puntas.map(p => p.hasta)) / suma(puntas.map(p => p.desde)) - 1) * 100 : null,
+    comparados: puntas.length,
+    meses
+  };
+}
+
 // Lo que cambió llevar uno de cada producto que está en los dos meses.
 export function variacionEntre(antes, despues) {
   const productos = compararProductos(antes, despues).sort((a, b) => b.porcentaje - a.porcentaje);

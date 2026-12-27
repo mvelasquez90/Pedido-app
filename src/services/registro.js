@@ -30,13 +30,23 @@ export async function registrarPrecios({ hogar, productos, listas, opciones }) {
 }
 
 // Del mes más viejo al más nuevo.
-export function escucharRegistros(alCambiar, alFallar) {
-  const meses = query(coleccion("hogar"), where(documentId(), ">=", PREFIJO), where(documentId(), "<", `${PREFIJO}~`));
+function escucharMeses(prefijo, leer, alCambiar, alFallar) {
+  const meses = query(coleccion("hogar"), where(documentId(), ">=", prefijo), where(documentId(), "<", `${prefijo}~`));
   return onSnapshot(meses, ({ docs }) => {
-    alCambiar(docs.map(d => ({ mes: d.id.slice(PREFIJO.length), fecha: d.data().fecha, precios: JSON.parse(d.data().precios) }))
-      .sort((a, b) => a.mes.localeCompare(b.mes)));
+    alCambiar(docs.map(d => ({ mes: d.id.slice(prefijo.length), ...leer(d.data()) })).sort((a, b) => a.mes.localeCompare(b.mes)));
   }, error => {
     console.error(error);
     alFallar();
   });
+}
+
+export function escucharRegistros(alCambiar, alFallar) {
+  return escucharMeses(PREFIJO, d => ({ fecha: d.fecha, precios: JSON.parse(d.precios) }), alCambiar, alFallar);
+}
+
+// Compras sacadas de los correos de los supermercados: `hogar/pagados-2026-12`, { precios, compras }, las dos en JSON.
+// `precios`, como los de arriba, pero lo que se pagó por cada uno. `compras`: [[día, [productos]]].
+// Se cargan aparte, a pedido: la app solo los lee, y un hogar puede no tenerlos.
+export function escucharPagados(alCambiar, alFallar) {
+  return escucharMeses("pagados-", d => ({ precios: JSON.parse(d.precios), compras: JSON.parse(d.compras) }), alCambiar, alFallar);
 }

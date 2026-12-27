@@ -241,25 +241,6 @@ useEffect(() => {
 
 
 
-function obtenerFrecuencia() {
-  const contador = {};
-  // ✅ el carrito que salió de una lista repite lo mismo: no se cuenta dos veces
-  const ids = new Set(listas.map(l => l.id));
-
-  listas.filter(l => !ids.has(l.deLista)).forEach(l => {
-    if (!l?.items) return;
-
-    l.items.forEach(i => {
-      contador[i.producto] =
-        (contador[i.producto] || 0) + 1;
-    });
-  });
-
-  return contador;
-}
-
-
-
 function generarTextoLista(items) {
   const alimentos = [];
   const limpieza = [];
@@ -373,21 +354,6 @@ Object.entries(historial).forEach(([producto, meses]) => {
  
 
 
-
-  function generarEstadisticas() {
-    const frecuencia = obtenerFrecuencia();
-
-    const ordenado = Object.entries(frecuencia)
-      .sort((a, b) => b[1] - a[1]);
-
-    return {
-      masComprados: ordenado.slice(0, 5),
-      menosComprados: ordenado.slice(-5).reverse(),
-      total: ordenado
-    };
-  }
-
-  const stats = listas.length > 0 ? generarEstadisticas() : null;
 
   // ✅ lista final
   function generarLista() {
@@ -1006,7 +972,7 @@ const faltantes = sugeridos.filter(
         
 {seccion === "stats" ? (
   <>
-    <Estadisticas stats={stats} productos={productos} />
+    <Estadisticas listas={listas} productos={productos} />
     {devMode && <BorrarHistorial />}
   </>
 
