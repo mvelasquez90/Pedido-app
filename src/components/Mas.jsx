@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { esAdministrador, esCreador, hogarActual } from "../services/rutas";
+import ancho from "./Ancho.module.css";
 import AcercaDe from "./AcercaDe";
 import CodigoAdmin from "./CodigoAdmin";
 import Fila from "./Fila";
@@ -27,6 +28,8 @@ export default function Mas({
     <div>
       <h1 className={estilos.titulo}>Más</h1>
 
+      <div className={ancho.mitades}>
+      <div>
       <h2 className={estilos.subtitulo}>Compras</h2>
       {!facil && <Fila guia="ir-marcas" icono="marcas" texto="Marcas" detalle="Qué marcas y tamaños aceptás" alTocar={() => ir("marcas")} />}
       {!facil && <Fila icono="comparar" texto="Estadísticas" detalle="Lo que más y menos comprás" alTocar={() => ir("stats")} />}
@@ -40,6 +43,8 @@ export default function Mas({
         alTocar={cambiarAutoSeleccion}
       />}
 
+      </div>
+      <div>
       <h2 className={estilos.subtitulo}>App</h2>
       {!facil && hogarActual() && <Fila icono="historial" texto="Quién hizo cambios" detalle="Productos y listas agregados, editados o borrados" alTocar={() => ir("cambios")} />}
       <Fila guia="ir-modo" icono="local" texto="Modo de uso" detalle={facil ? "Fácil: solo compra presencial" : "Completo: compra web y presencial"} alTocar={() => ir("modo")} />
@@ -57,6 +62,8 @@ export default function Mas({
       <Fila guia="ir-guia" icono="info" texto="Cómo se usa la app" detalle="Un paseo por cada pantalla" alTocar={() => ir("guia")} />
       <Fila icono="info" texto="Acerca de" detalle="Versión BETA: dudas y sugerencias" alTocar={() => setAcerca(true)} />
       <Fila icono="salir" texto="Cerrar sesión" detalle={nombre ? `${nombre} · ${correo}` : correo} alTocar={cerrarSesion} />
+      </div>
+      </div>
 
       <div style={{ padding: "24px 0 12px", textAlign: "center" }}>
         <p className={estilos.nota} style={{ marginBottom: 12 }}>Si te gustó y te sirvió, podés regalarme un cafecito ☕</p>

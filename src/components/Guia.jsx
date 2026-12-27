@@ -1,5 +1,6 @@
 import { pantallasConGuia, pasosDe } from "../data/guia";
 import { esCreador, hogarActual } from "../services/rutas";
+import ancho from "./Ancho.module.css";
 import detalle from "./Detalle.module.css";
 import Fila from "./Fila";
 import Icono from "./Icono";
@@ -12,6 +13,7 @@ export default function Guia({ facil, apagada, apagar, verPaseo }) {
       <h1 className={estilos.titulo}>Cómo se usa la app</h1>
       <p className={detalle.texto}>Tocá "Ver" para recorrer una pantalla paso a paso, o leé acá qué hace cada parte.</p>
 
+      <div className={ancho.grilla}>
       {pantallasConGuia({ facil, creador: esCreador() && hogarActual() }).map(([id, { nombre, icono, detalle: resumen, etapas }]) => (
         <section key={id} className={detalle.tarjeta}>
           <div className={detalle.renglon} style={{ padding: 0 }}>
@@ -30,6 +32,7 @@ export default function Guia({ facil, apagada, apagar, verPaseo }) {
           </details>
         </section>
       ))}
+      </div>
 
       <Fila
         icono="info"

@@ -10,6 +10,7 @@ import { cuantos, describirGastos, enKilos, juntar, PARADAS, pesos } from "../ut
 import { EN_LOCAL, faltaEnvio, gastosWeb, MINIMO_WEB, SUPERMERCADOS } from "../utils/opciones";
 import { catalogoConOfertas, usaPlus, usaSucursalPlus } from "../utils/plus";
 import { armarCarrito, CON_CARRITO, enlaceBusqueda } from "../utils/web";
+import ancho from "./Ancho.module.css";
 import Contador from "./Contador";
 import estilos from "./Detalle.module.css";
 import Plan from "./Plan";
@@ -223,8 +224,11 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
         </section>
       )}
 
+      <div className={ancho.carrito}>
+      <div>
       {presenciales.length > 0 && (
-        <>
+        <div className={ancho.mitades}>
+          <div>
           <section className={estilos.tarjeta}>
             <h2>Carrito presencial ({cuantos(presenciales.length)})</h2>
             {enLocal.map(r => (
@@ -257,6 +261,7 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
               <button className={`${estilos.boton} ${estilos.ancho}`} disabled={guardando || !listo || !pasan.length} onClick={pasar}>Pasar a compra web</button>
             </section>
           )}
+          </div>
 
           {uno.length > 0 && (
             <section data-guia={listo ? "donde-ir" : undefined} className={estilos.tarjeta}>
@@ -329,12 +334,13 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
               </details>
             </section>
           )}
-        </>
+        </div>
       )}
 
       {hayWeb && (
         <section data-guia={listo ? "cart-web" : undefined} className={estilos.tarjeta}>
           <h2>Carrito web ({cuantos(deWeb.length)})</h2>
+          <div className={ancho.mitades}>
           {webPorCadena.map(l => {
             const minimo = MINIMO_WEB[l.cadena];
             const enlace = CON_CARRITO[l.cadena] && listo
@@ -392,6 +398,7 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
               </div>
             );
           })}
+          </div>
         </section>
       )}
 
@@ -408,6 +415,8 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
         </section>
       )}
 
+      </div>
+      <div className={ancho.lateral}>
       <section data-guia={listo ? "pagar" : undefined} className={estilos.total}>
         {hayWeb && conDescuento && <div>Total carrito web: {pesos(totalSinPromo)}</div>}
         {presenciales.length > 0 && hayWeb ? "Vas a pagar, presencial más web" : !hayWeb ? "Total estimado" : conDescuento ? "Vas a pagar" : "Total carrito web"}
@@ -430,6 +439,8 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
       ) : (
         <button className={`${estilos.boton} ${estilos.ancho}`} disabled={guardando} onClick={() => vaciar(presenciales.length ? "presencial" : "web")}>Vaciar sin guardar</button>
       )}
+      </div>
+      </div>
     </div>
   );
 }

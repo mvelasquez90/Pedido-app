@@ -4,6 +4,7 @@ import { nombreMes } from "../utils/fecha";
 import { pesos } from "../utils/formato";
 import { SUPERMERCADOS } from "../utils/opciones";
 import { variacionEntre, variacionMensual, variacionPagada } from "../utils/variacion";
+import ancho from "./Ancho.module.css";
 import SearchBar from "./SearchBar";
 import { normalizarNombre } from "../utils/similares";
 import estilos from "./Detalle.module.css";
@@ -95,7 +96,8 @@ export default function Variacion() {
             {pagado ? "No hay ningún producto comprado dos veces en ese período." : "No hay ningún producto con precio en los dos meses."}
           </p>
         ) : (
-          <>
+          <div className={ancho.mitades}>
+            <div>
             {total !== null && (
               <section data-guia="cambio" className={estilos.total}>
                 En ese período, {pagado ? "lo que pagás" : "lo que comprás"} cambió
@@ -117,6 +119,7 @@ export default function Variacion() {
                 </div>
               )).reverse()}
             </section>
+            </div>
             <section data-guia="por-producto" className={estilos.tarjeta}>
               <h2>Producto por producto</h2>
               <p className={estilos.texto} style={{ marginBottom: 10 }}>
@@ -137,7 +140,7 @@ export default function Variacion() {
                 <button className={`${estilos.boton} ${estilos.ancho}`} onClick={() => setVisibles(v => v + POR_PAGINA)}>Ver más ({hallados.length - visibles})</button>
               )}
             </section>
-          </>
+          </div>
         )}
       </>
     );

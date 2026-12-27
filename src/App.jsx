@@ -58,6 +58,7 @@ import Variacion from "./components/Variacion";
 import Paseo from "./components/Paseo";
 import Cambios from "./components/Cambios";
 import NombrePersona from "./components/NombrePersona";
+import ancho from "./components/Ancho.module.css";
 
 // `codigo`: con el que se sumó al hogar, si usó uno.
 export default function App({ usuario, codigo }) {
@@ -925,7 +926,7 @@ const faltantes = sugeridos.filter(
 
   if (modo === null) {
     return (
-      <main data-tema={darkMode ? "oscuro" : "claro"} style={{ boxSizing: "border-box", maxWidth: 480, minHeight: "100vh", margin: "0 auto", padding: "20px 15px 32px", background: "var(--fondo)", color: "var(--tinta)", fontFamily: "var(--sans)" }}>
+      <main data-tema={darkMode ? "oscuro" : "claro"} className={`${ancho.app} ${ancho.pregunta}`}>
         <h1 className={estilos.titulo}>¿Cómo querés usar la app?</h1>
         <ElegirModo elegir={elegirModo} />
         <Toaster position="top-center" />
@@ -936,26 +937,7 @@ const faltantes = sugeridos.filter(
   return (
     
 
-<div data-tema={darkMode ? "oscuro" : "claro"} style={{
-  width: "100%",
-  maxWidth: 480,
-  minWidth: 320,
-  margin: "0 auto",
-  padding: 15,
-  // ✅ lugar para la barra de abajo
-  paddingBottom: categoria === "lista" ? 170 : 100,
-  fontFamily: "var(--sans)",
-
-  background: "var(--fondo)",
-  color: "var(--tinta)",
-  minHeight: "100vh",
-
-  transition: "0.3s",
-
-  // ✅ RESPONSIVE FIX
-  boxSizing: "border-box",
-  overflowX: "hidden"
-}}>
+<div data-tema={darkMode ? "oscuro" : "claro"} className={categoria === "lista" ? `${ancho.app} ${ancho.conAcciones}` : ancho.app}>
 
 
      
@@ -971,7 +953,7 @@ const faltantes = sugeridos.filter(
 )}
 
       {/* CONTENIDO */}
-      <div key={seccion} style={{
+      <div key={seccion} className={["personas", "hogar", "cambios", "modo"].includes(seccion) ? ancho.angosta : undefined} style={{
         animation: "fadeSlide 0.25s ease"
       }}>
 

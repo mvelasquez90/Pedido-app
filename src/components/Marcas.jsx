@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import ancho from "./Ancho.module.css";
 import estilos from "./Detalle.module.css";
 import Icono from "./Icono";
 import pantalla from "./Pantalla.module.css";
@@ -374,6 +375,7 @@ export default function Marcas({
         </div>
       )}
 
+      <div className={ancho.grilla}>
       {visibles.map(f => {
         const { texto, color } = ESTADOS[f.estado];
         const desplegado = abierto === f.id;
@@ -411,6 +413,7 @@ export default function Marcas({
           </div>
         );
       })}
+      </div>
     </div>
   );
 }

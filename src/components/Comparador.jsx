@@ -13,6 +13,7 @@ import { normalizarItem } from "../utils/items";
 import { describirCompra, describirOpcion } from "../utils/marcas";
 import { faltaEnvio, gastosWeb, MINIMO_WEB, SUPERMERCADOS } from "../utils/opciones";
 import { catalogoConOfertas, catalogoConPlus, faltaPlus, usaPlus, usaSucursalPlus } from "../utils/plus";
+import ancho from "./Ancho.module.css";
 import Contador from "./Contador";
 import estilos from "./Detalle.module.css";
 import ComprarEnLocal from "./ComprarEnLocal";
@@ -674,6 +675,7 @@ export default function Comparador({
       <h1 className={pantalla.titulo}>Comparar precios</h1>
       {catalogo && <EstadoPrecios catalogo={catalogo} />}
 
+      <div className={ancho.mitades}>
       <select
         value={guardada ? elegida : "actual"}
         onChange={e => {
@@ -696,6 +698,7 @@ export default function Comparador({
           <ElegirCompra compra={presencial ? "presencial" : "web"} elegir={compra => setAjustes(prev => ({ ...prev, compra }))} />
         </div>
       )}
+      </div>
 
       {!items?.length ? (
         <p className={`${estilos.texto} ${estilos.centrado}`}>
@@ -724,6 +727,7 @@ export default function Comparador({
         />
       ) : (
         <>
+          <div className={ancho.resumen}>
           <div data-guia={consulta.buscando ? undefined : "total"} className={estilos.total}>
             Total estimado
             <b>{pesos(resultado.total)}</b>
@@ -745,6 +749,7 @@ export default function Comparador({
             )}
           </div>
 
+          <div>
           {!consulta.buscando && consulta.fallaron.length > 0 && (
             <p className={`${estilos.texto} ${estilos.separado}`}>
               No se pudo consultar la web de {enumerar(consulta.fallaron)}:
@@ -773,6 +778,10 @@ export default function Comparador({
             </p>
           )}
 
+          </div>
+          </div>
+
+          <div className={ancho.supermercados}>
           {resultado.supermercados.map(s => (
             <section key={s.cadena} className={estilos.tarjeta}>
               <button
@@ -858,7 +867,9 @@ export default function Comparador({
               )}
             </section>
           ))}
+          </div>
 
+          <div className={ancho.mitades}>
           <PromosBancarias
             promociones={promociones}
             cadenas={[
@@ -991,6 +1002,7 @@ export default function Comparador({
               )}
             </Tarjeta>
           )}
+          </div>
 
           <button
             onClick={() => window.open(

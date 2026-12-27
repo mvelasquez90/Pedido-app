@@ -8,6 +8,9 @@ const ESPERA = 1200;
 const MARGEN = 6;
 const AIRE = 16;
 
+// Celular acostado: arriba o abajo no entra, así que la tarjeta va al costado.
+const esBajo = () => window.innerHeight <= 500 && window.innerWidth >= 560;
+
 const buscar = ancla => [...document.querySelectorAll(`[data-guia="${ancla}"]`)].find(e => e.getClientRects().length);
 
 // Recorre lo que explica `data/guia.js` de una pantalla, resaltando cada parte. Se abre solo la primera vez.
@@ -100,8 +103,21 @@ function Pasos({ pasos, indice, ir, terminar, dejar, noMostrar }) {
       dialogo.current.dataset.lugar = "centro";
       return;
     }
-    const { top, bottom, left, width } = parte.getBoundingClientRect();
+    const { top, bottom, left, right, width } = parte.getBoundingClientRect();
     const alto = window.innerHeight;
+    if (esBajo()) {
+      const total = window.innerWidth;
+      const aLaIzquierda = left + width / 2 > total / 2;
+      dialogo.current.dataset.lugar = aLaIzquierda ? "izquierda" : "derecha";
+      const anchoTarjeta = tarjeta.current.offsetWidth + AIRE * 2;
+      const inicio = Math.max(aLaIzquierda ? anchoTarjeta : 2, left - MARGEN);
+      const fin = Math.min(aLaIzquierda ? total - 2 : total - anchoTarjeta, right + MARGEN);
+      const arribaDe = Math.max(2, top - MARGEN);
+      Object.assign(marco.current.style, {
+        top: `${arribaDe}px`, left: `${inicio}px`, width: `${Math.max(0, fin - inicio)}px`, height: `${Math.max(0, Math.min(alto - 2, bottom + MARGEN) - arribaDe)}px`
+      });
+      return;
+    }
     const altoTarjeta = tarjeta.current.offsetHeight + AIRE * 2;
     const arriba = top > alto - altoTarjeta - 40;
     dialogo.current.dataset.lugar = arriba ? "arriba" : "abajo";
@@ -115,7 +131,7 @@ function Pasos({ pasos, indice, ir, terminar, dejar, noMostrar }) {
 
   useEffect(() => {
     const parte = buscar(ancla);
-    if (parte) window.scrollTo({ top: window.scrollY + parte.getBoundingClientRect().top - 90, behavior: "instant" });
+    if (parte) window.scrollTo({ top: window.scrollY + parte.getBoundingClientRect().top - (esBajo() ? 20 : 90), behavior: "instant" });
     const cuadro = requestAnimationFrame(ubicar);
     tarjeta.current.focus({ preventScroll: true });
     window.addEventListener("resize", ubicar);

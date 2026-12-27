@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { escucharPagados } from "../services/registro";
 import { contarCompras } from "../utils/estadisticas";
+import ancho from "./Ancho.module.css";
 import GraficoEstadisticas from "./GraficoEstadisticas";
 import estilos from "./Pantalla.module.css";
 
@@ -40,6 +41,7 @@ export default function Estadisticas({ listas, productos }) {
         )}
       </div>
 
+      <div className={ancho.mitades}>
       <div data-guia="mas-comprados">
       <h3>🔥 Más comprados</h3>
       {stats.masComprados.map(([nombre, cantidad], i) => (
@@ -61,6 +63,7 @@ export default function Estadisticas({ listas, productos }) {
 
       {/* ✅ GRÁFICO MEJORADO */}
       <GraficoEstadisticas stats={stats} productos={productos} />
+      </div>
 
     </div>
   );

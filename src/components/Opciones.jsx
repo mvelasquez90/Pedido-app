@@ -3,6 +3,7 @@ import toast from "react-hot-toast";
 import ciudades from "../data/ciudades.json";
 import { guardarOpciones } from "../services/hogar";
 import { CON_ARMADO, CON_ENVIO, EN_LOCAL, LOCAL_Y_WEB, SUPERMERCADOS, USOS, faltaEnvio, revisarCodigoPostal, revisarOpciones } from "../utils/opciones";
+import ancho from "./Ancho.module.css";
 import { ConAyuda, Medios, Programa, Seccion, Sucursales } from "./CamposOpciones";
 import estilos from "./Detalle.module.css";
 import pantalla from "./Pantalla.module.css";
@@ -93,6 +94,8 @@ export default function Opciones({ facil, opciones, borrador, setBorrador }) {
         Las usa el comparador de precios.
       </p>
 
+      <div className={ancho.mitades}>
+      <div>
       <Seccion
         titulo="Ubicación"
         ayuda="Por ahora hay precios solo de Comodoro Rivadavia."
@@ -209,6 +212,8 @@ export default function Opciones({ facil, opciones, borrador, setBorrador }) {
         })}
       </Seccion>
 
+      </div>
+      <div>
       <Seccion
         titulo="Bancos, tarjetas y billeteras"
         ayuda="Marcá lo que tenés, para ver qué promociones podés usar al comparar. No se guarda ningún número de tarjeta."
@@ -270,6 +275,8 @@ export default function Opciones({ facil, opciones, borrador, setBorrador }) {
             Deshacer
           </button>
         )}
+      </div>
+      </div>
       </div>
     </div>
   );

@@ -12,6 +12,7 @@ import { EN_LOCAL, gastosWeb, MINIMO_WEB, SUPERMERCADOS } from "../utils/opcione
 import { paraUnidades } from "../utils/packs";
 import { catalogoConOfertas, faltaPlus, usaPlus, usaSucursalPlus } from "../utils/plus";
 import { armarCarrito, CON_CARRITO, enlaceBusqueda } from "../utils/web";
+import ancho from "./Ancho.module.css";
 import Carrito from "./Carrito";
 import Contador from "./Contador";
 import estilos from "./Detalle.module.css";
@@ -541,6 +542,7 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto, presencial, fa
 
   return (
     <div>
+      <div className={ancho.mitades}>
       {presencial && (
         <label data-guia="lugar" className={estilos.renglon} style={{ paddingTop: 0 }}>
           Compro en
@@ -551,6 +553,7 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto, presencial, fa
         </label>
       )}
       <SearchBar value={texto} onChange={t => { setTexto(t); setVisibles(POR_PAGINA); setElegido(null); if (!sePuedeBuscar(t)) setUnidades(1); }} />
+      </div>
 
       {!sePuedeBuscar(texto) ? (
         <p className={`${estilos.texto} ${estilos.separado}`}>Escribí el producto y, si querés, la marca. Por ejemplo: papas noisette mc cain.</p>
@@ -558,6 +561,8 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto, presencial, fa
         <p className={`${estilos.texto} ${estilos.separado}`}>No encontramos ese producto en los precios oficiales. Probá con menos palabras.</p>
       ) : (
         <>
+          <div className={ancho.mitades}>
+          <div>
           <p className={`${estilos.texto} ${estilos.separado}`}>
             {encontrados.length === 1 ? "1 producto" : `${encontrados.length} productos`}, del más barato al más
             caro por kilo, litro o metro{lugar && `: primero los de ${tiendas[lugar]}`}. Precios oficiales del {fechaCorta(catalogo.fecha)}.
@@ -585,6 +590,8 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto, presencial, fa
           )}
           {minimos && !presencial && <p className={estilos.texto}>Compra mínima en la web: {minimos}.</p>}
           {conPlus && <EstadoPlus plus={plus} hoy={hoy} />}
+          </div>
+          <div>
           {usaPromos ? (
             <>
               <label data-guia="dia" className={estilos.renglon}>
@@ -610,11 +617,14 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto, presencial, fa
               Marcá tus bancos y tarjetas en Más &gt; Opciones para ver el precio con sus promos.
             </p>
           )}
+          </div>
+          </div>
           {mejor && mejor.ean !== resultados[0].producto.ean && (
             <p className={`${estilos.oferta} ${estilos.separado}`}>
               ★ El más barato{lugar && ` en ${tiendas[lugar]}`} con tus promos: {describirOpcion({ ...masBarato, nombre: masBarato.nombreWeb || masBarato.nombre })}, en {tiendas[mejor.cadena]}
             </p>
           )}
+          <div className={ancho.grilla}>
           {resultados.map(r => (
             <Resultado
               key={r.producto.ean}
@@ -641,6 +651,7 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto, presencial, fa
               ahorroMinimo={opciones.ahorroMinimo}
             />
           ))}
+          </div>
           {encontrados.length > visibles && (
             <button
               onClick={() => setVisibles(v => v + POR_PAGINA)}

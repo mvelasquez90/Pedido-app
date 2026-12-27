@@ -4,6 +4,7 @@ import { estimarCompra, estimarPrecio } from "../utils/bancos";
 import { cuantos, describirGastos, juntar, PARADAS, pesos } from "../utils/formato";
 import { EN_LOCAL, SUPERMERCADOS } from "../utils/opciones";
 import { carritoDePlan, comparableWeb, cotizarLista, planesDeLista } from "../utils/presencial";
+import ancho from "./Ancho.module.css";
 import estilos from "./Detalle.module.css";
 import Espera from "./Espera";
 import Plan from "./Plan";
@@ -87,6 +88,8 @@ export default function ComprarEnLocal({ renglones, sinMarcas, catalogo, web, op
           precios del local son estimados.
         </p>
 
+        <div className={ancho.mitades}>
+        <div>
         <h3 style={{ margin: "14px 0 6px" }}>Todo en {PARADAS[1]}</h3>
         {opcion(uno[0], { etiqueta: "El más conveniente en un solo lugar" })}
         {uno.length > 1 && (
@@ -96,6 +99,8 @@ export default function ComprarEnLocal({ renglones, sinMarcas, catalogo, web, op
           </details>
         )}
 
+        </div>
+        <div>
         <h3 style={{ margin: "14px 0 6px" }}>Donde esté más barato</h3>
         {varios.map((p, i) => {
           const antes = varios[i - 1] || uno[0];
@@ -108,6 +113,8 @@ export default function ComprarEnLocal({ renglones, sinMarcas, catalogo, web, op
           });
         })}
         {!varios.length && <p className={estilos.texto}>Repartir esta lista en 2 o 3 supermercados no te ahorra: conviene todo en {EN_LOCAL[uno[0].lugares[0].cadena]}.</p>}
+        </div>
+        </div>
 
         {sinPrecio.length > 0 && (
           <p className={`${estilos.texto} ${estilos.separado}`}>

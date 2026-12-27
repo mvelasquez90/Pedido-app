@@ -116,6 +116,7 @@ export default function Lista({ titulo, productos, datos, setDatos, otros, setOt
       {grupos.map(g => (
         <section key={g.id}>
           <h2 className={estilos.titulo}>{g.nombre}</h2>
+          <div className={estilos.productos}>
           {g.filas.map(f => (
             <FilaProducto
               key={f.clave}
@@ -127,6 +128,7 @@ export default function Lista({ titulo, productos, datos, setDatos, otros, setOt
               edicion={devMode ? EDICION : null}
             />
           ))}
+          </div>
         </section>
       ))}
 

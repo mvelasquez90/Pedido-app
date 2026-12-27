@@ -68,6 +68,23 @@
   transform: translateY(-50%);
 }
 
+/* Celular acostado */
+.paseo[data-lugar="izquierda"] .tarjeta,
+.paseo[data-lugar="derecha"] .tarjeta {
+  top: 8px;
+  right: auto;
+  bottom: auto;
+  left: 16px;
+  width: min(340px, 44vw);
+  max-height: calc(100dvh - 16px);
+  margin: 0;
+}
+
+.paseo[data-lugar="derecha"] .tarjeta {
+  right: 16px;
+  left: auto;
+}
+
 .paso {
   color: var(--gris);
   font-size: 14px;

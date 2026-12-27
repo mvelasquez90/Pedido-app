@@ -26,6 +26,7 @@ export default function BarraInferior({ seccion, facil, ir, cantidad, guardar, e
 
   return (
     <div className={estilos.barra}>
+      <div className={estilos.marca}><img src="/favicon.svg" alt="" width={36} height={36} /> Pedido App</div>
       {seccion === "lista" && (
         <div className={estilos.acciones}>
           <button data-guia="guardar-lista" className={estilos.lleno} disabled={!cantidad} onClick={guardar}>
@@ -37,7 +38,7 @@ export default function BarraInferior({ seccion, facil, ir, cantidad, guardar, e
         </div>
       )}
 
-      <nav className={estilos.nav} aria-label="Secciones" style={{ gridTemplateColumns: `repeat(${secciones.length}, minmax(0, 1fr))` }}>
+      <nav className={estilos.nav} aria-label="Secciones">
         {secciones.map(s => (
           <button key={s.id} aria-current={actual === s.id ? "page" : undefined} onClick={() => ir(s.id)}>
             <Icono nombre={s.icono} />

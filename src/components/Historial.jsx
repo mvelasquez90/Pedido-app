@@ -5,6 +5,7 @@ import { nombreMes } from "../utils/fecha";
 import { pesos } from "../utils/formato";
 import { EN_LOCAL, SUPERMERCADOS } from "../utils/opciones";
 import { esCreador, hogarActual } from "../services/rutas";
+import ancho from "./Ancho.module.css";
 import DatosLista from "./DatosLista";
 import Fila from "./Fila";
 import Hoja from "./Hoja";
@@ -60,6 +61,7 @@ export default function Historial({ listas: todas, nombres, facil, verPrecios, r
         </div>
       )}
 
+      <div className={ancho.grilla}>
       {listas.map(l => {
         const items = l.items || [];
         return (
@@ -89,6 +91,7 @@ export default function Historial({ listas: todas, nombres, facil, verPrecios, r
           </div>
         );
       })}
+      </div>
 
       {abierta && (
         <Hoja titulo={titulo(abierta)} cerrar={() => setAbierta(null)}>
