@@ -51,6 +51,7 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 | `src/components/Historial.jsx` | Listas guardadas: usar, enviar, PDF y borrar |
 | `src/components/Hoja.jsx`, `Fila.jsx` | Ventana que sube desde abajo y renglón de menú |
 | `src/components/Ancho.module.css` | Cómo se acomoda cada pantalla en PC, tablet y celular acostado |
+| `src/components/Cafecito.jsx` | Botón de Cafecito, en Más y en el menú del costado |
 | `src/components/Icono.jsx` | Íconos de las pantallas nuevas |
 | `src/components/Estadisticas.jsx`, `GraficoEstadisticas.jsx` | Más y menos comprados; gráficos con Recharts |
 | `src/components/Marcas.jsx` | Marcas, tamaños y variedades aceptados por producto |
@@ -177,7 +178,7 @@ En `localStorage` se guardan `darkMode`, `autoSel` y `guia|{correo}`.
 - Interfaz, nombres de funciones y comentarios en español (rioplatense en la interfaz).
 - Componentes funcionales con hooks. `src/index.css` tiene los estilos globales; `src/App.css` no se importa.
 - **Estilos:** las pantallas usan CSS Modules: `Pantalla.module.css` tiene lo común; Comparar, Marcas y Opciones, `Detalle.module.css`. Los colores salen de `src/index.css` (`--verde`, `--tinta`...) y cambian con `data-tema`; los avisos son siempre claros y usan el verde fijo.
-- **Pantallas anchas** (en el enlace de prueba desde el 27/12/2026): `Ancho.module.css` acomoda PC, tablet y celular acostado, desde 700 px de ancho, o desde 560 si el alto es de 500 o menos: menú al costado y contenido en columnas. Desde 1000 px, el menú lleva el nombre y el botón de guardar. En el celular parado sus clases no hacen nada: al cambiar una pantalla, no poner ahí estilos fuera de `@media`, salvo los de `.app`. Una pantalla nueva usa `grilla` (tarjetas), `mitades` (dos columnas) o `angosta`. El paseo, con poco alto, pone la explicación al costado.
+- **Pantallas anchas** (en el enlace de prueba desde el 27/12/2026): `Ancho.module.css` acomoda PC, tablet y celular acostado, desde 700 px de ancho, o desde 560 si el alto es de 500 o menos: menú al costado y contenido en columnas. Desde 1000 px, el menú lleva el nombre y el botón de guardar; con 660 de alto o más, también el Cafecito y quién la creó. En el celular parado sus clases no hacen nada: al cambiar una pantalla, no poner ahí estilos fuera de `@media`, salvo los de `.app`. Una pantalla nueva usa `grilla` (tarjetas), `mitades` (dos columnas) o `angosta`. El paseo, con poco alto, pone la explicación al costado.
 - Avisos con `react-hot-toast`.
 - La lógica nueva sin interfaz va en `src/utils/`, para no agrandar `App.jsx`.
 - Cambios chicos y puntuales: no reformatear `App.jsx` al corregir otra cosa.

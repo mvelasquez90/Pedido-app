@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Cafecito from "./Cafecito";
 import Fila from "./Fila";
 import Hoja from "./Hoja";
 import Icono from "./Icono";
@@ -46,6 +47,8 @@ export default function BarraInferior({ seccion, facil, ir, cantidad, guardar, e
           </button>
         ))}
       </nav>
+      <Cafecito className={estilos.cafecito}><span aria-hidden="true">☕<br />Cafecito</span></Cafecito>
+      <p className={estilos.creador}>Creado por Martin Velasquez</p>
 
       {menu && (
         <Hoja titulo="Tu lista" cerrar={() => setMenu(false)}>

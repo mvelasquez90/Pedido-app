@@ -163,7 +163,9 @@
 }
 
 /* Barra de abajo; en pantallas anchas, menú del costado */
-.marca {
+.marca,
+.cafecito,
+.creador {
   display: none;
 }
 
@@ -348,6 +350,40 @@
   }
 }
 
+/* En el espacio libre del menú, si alcanza el alto: no en el celular acostado */
+@media (min-width: 700px) and (min-height: 660px) {
+  .nav {
+    flex: 0 1 auto;
+  }
+
+  .cafecito {
+    display: grid;
+    place-items: center;
+    order: 2;
+    margin: auto 0;
+    color: var(--gris);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.5;
+    text-align: center;
+    text-decoration: none;
+  }
+
+  .cafecito img {
+    display: none;
+  }
+
+  .creador {
+    display: block;
+    order: 3;
+    padding: 12px 6px 16px;
+    color: var(--gris);
+    font-size: 12px;
+    line-height: 1.4;
+    text-align: center;
+  }
+}
+
 @media (min-width: 1000px) and (min-height: 501px) {
   .marca {
     display: flex;
@@ -372,6 +408,20 @@
     gap: 14px;
     padding: 0 14px;
     font-size: 16px;
+  }
+
+  .cafecito img {
+    display: block;
+  }
+
+  .cafecito span {
+    display: none;
+  }
+
+  .creador {
+    padding: 12px 8px 20px;
+    font-size: 14px;
+    white-space: nowrap;
   }
 
   .nav button:hover {

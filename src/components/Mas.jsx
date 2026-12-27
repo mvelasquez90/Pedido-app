@@ -2,11 +2,10 @@ import { useState } from "react";
 import { esAdministrador, esCreador, hogarActual } from "../services/rutas";
 import ancho from "./Ancho.module.css";
 import AcercaDe from "./AcercaDe";
+import Cafecito from "./Cafecito";
 import CodigoAdmin from "./CodigoAdmin";
 import Fila from "./Fila";
 import estilos from "./Pantalla.module.css";
-
-const BOTON_CAFECITO = "https://cdn.cafecito.app/imgs/buttons/button_5";
 
 export default function Mas({
   ir,
@@ -67,13 +66,7 @@ export default function Mas({
 
       <div style={{ padding: "24px 0 12px", textAlign: "center" }}>
         <p className={estilos.nota} style={{ marginBottom: 12 }}>Si te gustó y te sirvió, podés regalarme un cafecito ☕</p>
-        <a href="https://cafecito.app/tinchorp" rel="noopener" target="_blank">
-          <img
-            srcSet={`${BOTON_CAFECITO}.png 1x, ${BOTON_CAFECITO}_2x.png 2x, ${BOTON_CAFECITO}_3.75x.png 3.75x`}
-            src={`${BOTON_CAFECITO}.png`}
-            alt="Invitame un café en cafecito.app"
-          />
-        </a>
+        <Cafecito />
       </div>
 
       {acerca && <AcercaDe cerrar={() => setAcerca(false)} />}
