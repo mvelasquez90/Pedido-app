@@ -732,7 +732,18 @@ select.campo {
 
   .principal,
   .boton.ancho {
+    display: block;
     max-width: 480px;
+    margin-inline: auto;
+  }
+
+  a.principal,
+  a.boton.ancho {
+    display: flex;
+  }
+
+  .grupo > .principal {
+    margin-inline: 0;
   }
 
   .principal.flotante {

@@ -61,9 +61,12 @@ function armarTexto({ supermercados, soloAfuera, sinPrecio, agotados, total }, s
   return partes.join("\n\n");
 }
 
-function Tarjeta({ titulo, children }) {
+// Con más renglones, en pantallas anchas la tarjeta ocupa dos columnas, para no dejar un hueco al lado.
+const MUCHOS = 6;
+
+function Tarjeta({ titulo, renglones = [], children }) {
   return (
-    <section className={estilos.tarjeta}>
+    <section className={renglones.length > MUCHOS ? `${estilos.tarjeta} ${ancho.doble}` : estilos.tarjeta}>
       <h2>{titulo}</h2>
       {children}
     </section>
@@ -457,7 +460,7 @@ function CompraCompleta({ completas, total, conGastos }) {
 // Cantidades de una lista de renglones, con "−" y "+".
 // `aclarar`: texto opcional para mostrar debajo de cada nombre.
 function Cantidades({ renglones, oportunidades, cambiar, aclarar }) {
-  return renglones.map(r => {
+  const filas = renglones.map(r => {
     const oferta = oportunidades[r.clave];
     return (
       <div key={r.clave} className={estilos.renglon}>
@@ -476,6 +479,7 @@ function Cantidades({ renglones, oportunidades, cambiar, aclarar }) {
       </div>
     );
   });
+  return <div className={renglones.length > MUCHOS ? ancho.enDos : undefined}>{filas}</div>;
 }
 
 // `ajustes` vive en App: al volver de Marcas, la comparación sigue como estaba.
@@ -675,7 +679,6 @@ export default function Comparador({
       <h1 className={pantalla.titulo}>Comparar precios</h1>
       {catalogo && <EstadoPrecios catalogo={catalogo} />}
 
-      <div className={ancho.mitades}>
       <select
         value={guardada ? elegida : "actual"}
         onChange={e => {
@@ -698,7 +701,6 @@ export default function Comparador({
           <ElegirCompra compra={presencial ? "presencial" : "web"} elegir={compra => setAjustes(prev => ({ ...prev, compra }))} />
         </div>
       )}
-      </div>
 
       {!items?.length ? (
         <p className={`${estilos.texto} ${estilos.centrado}`}>
@@ -869,7 +871,8 @@ export default function Comparador({
           ))}
           </div>
 
-          <div className={ancho.mitades}>
+          <div className={ancho.medida}>
+          <div className={`${ancho.mitades} ${ancho.tarjetas}`}>
           <PromosBancarias
             promociones={promociones}
             cadenas={[
@@ -942,7 +945,7 @@ export default function Comparador({
           )}
 
           {variados.length > 0 && (
-            <Tarjeta titulo="Variedades">
+            <Tarjeta titulo="Variedades" renglones={variados}>
               <p className={estilos.texto}>Repartí cuántos querés de cada una.</p>
               <Cantidades
                 renglones={variados}
@@ -953,7 +956,7 @@ export default function Comparador({
           )}
 
           {resultado.agotados.length > 0 && (
-            <Tarjeta titulo="No disponibles en la web">
+            <Tarjeta titulo="No disponibles en la web" renglones={resultado.agotados}>
               <p className={estilos.texto}>
                 No están en el total. Puede haber en la sucursal, o con menos cantidad u otra marca.
               </p>
@@ -966,7 +969,7 @@ export default function Comparador({
           )}
 
           {resultado.sinPrecio.length > 0 && (
-            <Tarjeta titulo="No se pudieron comparar">
+            <Tarjeta titulo="No se pudieron comparar" renglones={resultado.sinPrecio}>
               <p className={estilos.texto}>
                 No hay precio de la marca que elegiste. No están en el total: compralos aparte
                 o sumá otra marca.
@@ -988,7 +991,7 @@ export default function Comparador({
           )}
 
           {sinMarcas.length > 0 && (
-            <Tarjeta titulo="Sin marcas elegidas">
+            <Tarjeta titulo="Sin marcas elegidas" renglones={sinMarcas}>
               <p className={estilos.texto}>
                 No están en el total. Para compararlos, elegí qué marcas les sirven.
               </p>
@@ -1002,6 +1005,7 @@ export default function Comparador({
               )}
             </Tarjeta>
           )}
+          </div>
           </div>
 
           <button

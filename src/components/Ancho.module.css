@@ -81,6 +81,32 @@
   .resumen > :empty {
     display: none;
   }
+
+  /* Comparar: las listas largas van en dos columnas, y lo que sigue llena los huecos */
+  .medida {
+    container-type: inline-size;
+  }
+
+  .tarjetas {
+    grid-auto-flow: dense;
+  }
+
+  @container (min-width: 700px) {
+    .doble {
+      grid-column: span 2;
+    }
+
+    .enDos {
+      columns: 2;
+      column-gap: 24px;
+    }
+
+    .enDos.enDos.enDos > * {
+      border-top: 0;
+      border-bottom: 1px solid var(--linea);
+      break-inside: avoid;
+    }
+  }
 }
 
 @media (min-width: 1000px) and (min-height: 501px) {
