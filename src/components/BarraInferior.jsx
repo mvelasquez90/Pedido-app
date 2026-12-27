@@ -47,7 +47,7 @@ export default function BarraInferior({ seccion, facil, ir, cantidad, guardar, e
           </button>
         ))}
       </nav>
-      <Cafecito className={estilos.cafecito}><span aria-hidden="true">☕<br />Cafecito</span></Cafecito>
+      <Cafecito className={estilos.cafecito}><span>Si te gustó y te sirvió, podés regalarme un cafecito ☕</span></Cafecito>
       <p className={estilos.creador}>Creado por Martin Velasquez</p>
 
       {menu && (

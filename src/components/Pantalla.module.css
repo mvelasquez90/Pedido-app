@@ -360,11 +360,13 @@
     display: grid;
     place-items: center;
     order: 2;
-    margin: auto 0;
-    color: var(--gris);
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 1.5;
+    margin: auto 4px;
+    padding: 10px 2px;
+    border-radius: 12px;
+    background: var(--suave);
+    color: var(--verde);
+    font-size: 12px;
+    line-height: 1.4;
     text-align: center;
     text-decoration: none;
   }
@@ -414,8 +416,13 @@
     display: block;
   }
 
-  .cafecito span {
-    display: none;
+  .cafecito {
+    gap: 12px;
+    margin: auto 20px;
+    padding: 0;
+    background: none;
+    color: var(--gris);
+    font-size: 14px;
   }
 
   .creador {
