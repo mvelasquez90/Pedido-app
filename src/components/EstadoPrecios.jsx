@@ -12,5 +12,5 @@ export default function EstadoPrecios({ catalogo }) {
   }, []);
 
   const { nivel, texto } = estadoPrecios(catalogo, ahora);
-  return <p className={`${estilos.estado} ${estilos[nivel]}`}>{texto}</p>;
+  return <p data-guia="estado" className={`${estilos.estado} ${estilos[nivel]}`}>{texto}</p>;
 }

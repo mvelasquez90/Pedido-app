@@ -14,7 +14,7 @@ export default function ElegirCompra({ compra, elegir }) {
 
   if (elegida && !cambiando) {
     return (
-      <section aria-label="Cómo comprás" className={estilos.compraElegida}>
+      <section data-guia="compra" aria-label="Cómo comprás" className={estilos.compraElegida}>
         <Icono nombre={elegida.icono} />
         <b className={estilos.crece}>{elegida.nombre}</b>
         <button className={estilos.enlace} aria-label="Cambiar cómo comprás" onClick={() => setCambiando(true)}>Cambiar</button>
@@ -23,7 +23,7 @@ export default function ElegirCompra({ compra, elegir }) {
   }
 
   return (
-    <section aria-label="Cómo preferís comprar" style={{ marginBottom: 14 }}>
+    <section data-guia="compra" aria-label="Cómo preferís comprar" style={{ marginBottom: 14 }}>
       <h2 className={estilos.subtitulo} style={{ marginBottom: 8 }}>¿Cómo preferís comprar?</h2>
       <div className={estilos.opcionesCompra}>
         {COMPRAS.map(c => (

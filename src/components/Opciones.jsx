@@ -3,24 +3,26 @@ import toast from "react-hot-toast";
 import ciudades from "../data/ciudades.json";
 import { guardarOpciones } from "../services/hogar";
 import { CON_ARMADO, CON_ENVIO, EN_LOCAL, LOCAL_Y_WEB, SUPERMERCADOS, USOS, faltaEnvio, revisarCodigoPostal, revisarOpciones } from "../utils/opciones";
-import { Medios, Programa, Seccion, Sucursales } from "./CamposOpciones";
+import { ConAyuda, Medios, Programa, Seccion, Sucursales } from "./CamposOpciones";
 import estilos from "./Detalle.module.css";
 import pantalla from "./Pantalla.module.css";
 
-function Numero({ texto, signo, valor, cambiar }) {
+function Numero({ texto, signo, valor, cambiar, ayuda }) {
   return (
-    <label className={estilos.renglon}>
-      <span className={estilos.crece}>{texto}</span>
-      {signo === "$" && "$"}
-      <input
-        type="number"
-        min={0}
-        value={valor}
-        onChange={e => cambiar(e.target.value === "" ? "" : Number(e.target.value))}
-        className={`${estilos.campo} ${estilos.corto}`}
-      />
-      {signo === "%" && "%"}
-    </label>
+    <ConAyuda de={texto} texto={ayuda}>
+      <label className={estilos.renglon}>
+        <span className={estilos.crece}>{texto}</span>
+        {signo === "$" && "$"}
+        <input
+          type="number"
+          min={0}
+          value={valor}
+          onChange={e => cambiar(e.target.value === "" ? "" : Number(e.target.value))}
+          className={`${estilos.campo} ${estilos.corto}`}
+        />
+        {signo === "%" && "%"}
+      </label>
+    </ConAyuda>
   );
 }
 
@@ -91,7 +93,11 @@ export default function Opciones({ facil, opciones, borrador, setBorrador }) {
         Las usa el comparador de precios.
       </p>
 
-      <Seccion titulo="Ubicación" ayuda="Por ahora hay precios solo de Comodoro Rivadavia.">
+      <Seccion
+        titulo="Ubicación"
+        ayuda="Por ahora hay precios solo de Comodoro Rivadavia."
+        masAyuda="Define qué sucursales se comparan. El código postal se usa para pedir los precios de las webs, que cambian según la zona: poné el tuyo."
+      >
         <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
           <label className={estilos.texto} style={{ flex: 2 }}>
             Ciudad
@@ -122,6 +128,8 @@ export default function Opciones({ facil, opciones, borrador, setBorrador }) {
       <Seccion
         titulo="Supermercados y sucursales"
         ayuda={"\"Solo si conviene\": se suma cuando ahorra lo que indiques más abajo."}
+        masAyuda={`"Siempre": se tiene en cuenta en cada compra. "Solo si conviene": se suma si ahorra lo suficiente; sirve para el que te queda lejos. "No usar": no aparece en ningún lado. Si marcás sucursales, se comparan solo esas; por ejemplo, la que te queda cerca.`}
+        guia="supermercados"
       >
         {Object.entries(facil ? EN_LOCAL : LOCAL_Y_WEB).map(([cadena, nombre]) => {
           const { uso, sucursales, armado, conEnvio, envio, socio } = actual.supermercados[cadena];
@@ -161,6 +169,7 @@ export default function Opciones({ facil, opciones, borrador, setBorrador }) {
               {uso !== "no" && !facil && CON_ARMADO.includes(cadena) && (
                 <Numero
                   texto="Costo de armado del pedido"
+                  ayuda={`Es lo que cobra ${SUPERMERCADOS[cadena]} por preparar cada pedido web. Se suma al total y se tiene en cuenta para ver si conviene. Si lo cambian, actualizalo acá; si no te lo cobran, poné 0.`}
                   signo="$"
                   valor={armado}
                   cambiar={valor => cambiarSupermercado(cadena, { armado: valor })}
@@ -168,14 +177,20 @@ export default function Opciones({ facil, opciones, borrador, setBorrador }) {
               )}
               {uso !== "no" && !facil && CON_ENVIO.includes(cadena) && (
                 <>
-                  <label className={`${estilos.casilla} ${estilos.renglon}`}>
-                    <input type="checkbox" checked={conEnvio} onChange={e => cambiarSupermercado(cadena, { conEnvio: e.target.checked })} />
-                    Habilitar costo de envío
-                  </label>
+                  <ConAyuda
+                    de={`Habilitar costo de envío de ${SUPERMERCADOS[cadena]}`}
+                    texto="Marcalo si pedís que te lo lleven a tu casa: lo que cobran se suma al total de cada compra web. Si lo retirás en la sucursal, dejalo sin marcar."
+                  >
+                    <label className={estilos.casilla}>
+                      <input type="checkbox" checked={conEnvio} onChange={e => cambiarSupermercado(cadena, { conEnvio: e.target.checked })} />
+                      Habilitar costo de envío
+                    </label>
+                  </ConAyuda>
                   {conEnvio && (
                     <>
                       <Numero
                         texto="Costo de envío a tu domicilio"
+                        ayuda={`Fijate cuánto te cobra ${SUPERMERCADOS[cadena]} al terminar un pedido en su web, porque cambia según la zona. Se suma una vez por pedido, no por producto.`}
                         signo="$"
                         valor={envio || ""}
                         cambiar={valor => cambiarSupermercado(cadena, { envio: valor })}
@@ -197,25 +212,30 @@ export default function Opciones({ facil, opciones, borrador, setBorrador }) {
       <Seccion
         titulo="Bancos, tarjetas y billeteras"
         ayuda="Marcá lo que tenés, para ver qué promociones podés usar al comparar. No se guarda ningún número de tarjeta."
+        masAyuda={`Con lo que marques, en Buscar ves el precio final con cada promo y en Comparar cuánto pagarías ese día. Por ejemplo: si marcás un banco que los miércoles tiene 20% en Carrefour, ese día puede convenir Carrefour. Si la promo pide un banco y una billetera, marcá los dos.`}
+        guia="bancos"
       >
         <Medios opciones={actual} cambiar={cambiar} />
       </Seccion>
 
-      <Seccion titulo="Cuándo conviene">
+      <Seccion titulo="Cuándo conviene" guia="conviene">
         <Numero
           texto="Compra mínima para ir a un supermercado"
+          ayuda="Se usa al repartir una lista en Comparar, en compra web. Por ejemplo, con $30.000: si en Jumbo te conviene comprar solo $8.000, no te mandamos ahí y eso se reparte en los demás."
           signo="$"
           valor={actual.minimoPedido}
           cambiar={minimoPedido => cambiar({ minimoPedido })}
         />
         <Numero
           texto="Productos, como mínimo, en cada supermercado al repartir el carrito presencial"
+          ayuda="Evita que vayas a otro lugar por muy poco. Por ejemplo, con 3: no te proponemos una parada más si ahí comprarías solo 2 productos, salvo que marques que vale la pena ir por uno."
           signo="N°"
           valor={actual.minimoProductos}
           cambiar={minimoProductos => cambiar({ minimoProductos })}
         />
         <Numero
           texto="Ahorro para sumar uno de &quot;Solo si conviene&quot;"
+          ayuda={`Es para los supermercados que marcaste arriba como "Solo si conviene", al comparar en compra web. Por ejemplo, con $10.000: se suman a la compra solo si el total baja al menos eso.`}
           signo="$"
           valor={actual.ahorroExtra}
           cambiar={ahorroExtra => cambiar({ ahorroExtra })}
@@ -223,12 +243,14 @@ export default function Opciones({ facil, opciones, borrador, setBorrador }) {
         <Numero
           texto="Diferencia para ir solo por un producto marcado como &quot;vale la pena&quot;, si no está en oferta"
           signo="%"
+          ayuda={`En Marcas podés marcar un producto como "vale la pena": por ejemplo, un vino caro. Con 15%, vas a otro supermercado solo por ese producto si ahí está en oferta o cuesta 15% menos.`}
           valor={actual.diferenciaExcepcion}
           cambiar={diferenciaExcepcion => cambiar({ diferenciaExcepcion })}
         />
         <Numero
           texto="Ahorro por kilo o litro para preferir y avisar otro tamaño"
           signo="%"
+          ayuda="Por ejemplo, con 5%: te recomendamos el paquete grande si el kilo sale más de 5% menos que en el chico; si no, el que cuesta menos. También decide cuándo avisarte de una oferta de otra marca o por llevar más unidades."
           valor={actual.ahorroMinimo}
           cambiar={ahorroMinimo => cambiar({ ahorroMinimo })}
         />
@@ -236,6 +258,7 @@ export default function Opciones({ facil, opciones, borrador, setBorrador }) {
 
       <div className={estilos.grupo}>
         <button
+          data-guia="guardar"
           onClick={guardar}
           disabled={guardando || !borrador}
           className={estilos.principal}

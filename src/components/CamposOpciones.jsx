@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { CUENTAS_PATAGONIA, MEDIOS } from "../utils/bancos";
 import estilos from "./Detalle.module.css";
 
@@ -5,15 +6,32 @@ import estilos from "./Detalle.module.css";
 
 // Programas de socios que se pueden tener en cuenta.
 const PROGRAMAS = {
-  anonima: { texto: "Tengo PLUS", ayuda: "Se usa en Buscar y Comparar, con los precios de la sucursal 13 de Diciembre 150." },
-  masonline: { texto: "Tengo MasClub", ayuda: "Suma sus descuentos por día a las promociones. No se restan del total de Comparar." },
-  carrefour: { texto: "Tengo Mi Carrefour", ayuda: "Se aplican sus descuentos." }
+  anonima: { texto: "Tengo PLUS", ayuda: "Se usa en Buscar y Comparar, con los precios de la sucursal 13 de Diciembre 150.", masAyuda: "Es el programa de precios más bajos para socios de La Anónima. Marcado, cuenta esos precios para decirte dónde conviene. Marcalo solo si sos socio: si no, en la caja vas a pagar más de lo que dice la app." },
+  masonline: { texto: "Tengo MasClub", ayuda: "Suma sus descuentos por día a las promociones. No se restan del total de Comparar.", masAyuda: "Es el programa de socios de ChangoMás. Por ejemplo, un día puede haber 15% en lácteos. En Buscar te estimamos el precio con ese descuento, y en Comparar lo mostramos junto a las promos, sin restarlo." },
+  carrefour: { texto: "Tengo Mi Carrefour", ayuda: "Se aplican sus descuentos.", masAyuda: "Es el programa gratuito de Carrefour. Si lo marcás, los precios incluyen los descuentos que son solo para socios. Sin marcarlo, igual te avisamos cuánto saldría con él." }
 };
 
-export function Seccion({ titulo, ayuda, children }) {
+// Un "?" al lado de una opción, que muestra debajo qué cambia. `de`: a qué opción explica.
+export function ConAyuda({ de, texto, children }) {
+  const [abierta, setAbierta] = useState(false);
   return (
-    <section className={estilos.tarjeta}>
-      <h2>{titulo}</h2>
+    <div className={estilos.conAyuda}>
+      <div>
+        {children}
+        <button type="button" data-guia="ayuda" aria-label={`Qué es: ${de}`} aria-expanded={abierta} onClick={() => setAbierta(!abierta)}>
+          <span aria-hidden="true">?</span>
+        </button>
+      </div>
+      {abierta && <p role="status">{texto}</p>}
+    </div>
+  );
+}
+
+// `guia`: con qué nombre la busca el paseo (data/guia.js). `masAyuda`: lo que explica su "?".
+export function Seccion({ titulo, ayuda, masAyuda, guia, children }) {
+  return (
+    <section data-guia={guia} className={estilos.tarjeta}>
+      {masAyuda ? <ConAyuda de={titulo} texto={masAyuda}><h2>{titulo}</h2></ConAyuda> : <h2>{titulo}</h2>}
       {ayuda && <p className={estilos.texto}>{ayuda}</p>}
       {children}
     </section>
@@ -51,13 +69,15 @@ export function Sucursales({ sucursales, elegidas, cambiar }) {
 export function Programa({ cadena, socio, cambiar }) {
   if (!PROGRAMAS[cadena]) return null;
   return (
-    <label className={estilos.casilla}>
-      <input type="checkbox" checked={socio} onChange={e => cambiar(e.target.checked)} />
-      <span>
-        {PROGRAMAS[cadena].texto}
-        <small>{PROGRAMAS[cadena].ayuda}</small>
-      </span>
-    </label>
+    <ConAyuda de={PROGRAMAS[cadena].texto} texto={PROGRAMAS[cadena].masAyuda}>
+      <label className={estilos.casilla}>
+        <input type="checkbox" checked={socio} onChange={e => cambiar(e.target.checked)} />
+        <span>
+          {PROGRAMAS[cadena].texto}
+          <small>{PROGRAMAS[cadena].ayuda}</small>
+        </span>
+      </label>
+    </ConAyuda>
   );
 }
 

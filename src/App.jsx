@@ -19,6 +19,7 @@ import { registrarPrecios } from "./services/registro";
 import { esCreador, hogarActual } from "./services/rutas";
 import { escucharModo, guardarModo } from "./services/usuario";
 import useCarritos from "./hooks/useCarritos";
+import useGuia from "./hooks/useGuia";
 import usePersonas from "./hooks/usePersonas";
 import { nombreMes, obtenerPeriodoLista } from "./utils/fecha";
 import {
@@ -44,6 +45,7 @@ import Mas from "./components/Mas";
 import estilos from "./components/Pantalla.module.css";
 import BorrarHistorial from "./components/BorrarHistorial";
 import Estadisticas from "./components/Estadisticas";
+import Guia from "./components/Guia";
 import Marcas from "./components/Marcas";
 import Opciones from "./components/Opciones";
 import Personas from "./components/Personas";
@@ -53,6 +55,7 @@ import BuscarPrecio from "./components/BuscarPrecio";
 import Comparador from "./components/Comparador";
 import ElegirModo from "./components/ElegirModo";
 import Variacion from "./components/Variacion";
+import Paseo from "./components/Paseo";
 import Cambios from "./components/Cambios";
 import NombrePersona from "./components/NombrePersona";
 
@@ -83,6 +86,8 @@ export default function App({ usuario, codigo }) {
   const [modo, setModo] = useState(undefined); // undefined = buscando; null = todavía no eligió
   const [compra, setCompra] = useState(null);
   const [enCarrito, setEnCarrito] = useState(false);
+  const guia = useGuia(usuario.email);
+  const [paseoPedido, setPaseoPedido] = useState(null);
   const carritos = useCarritos(`carritos|${hogarActual() || ""}|${usuario.email}`);
 
   const { nombres, falta: faltaNombre } = usePersonas(usuario.email, codigo);
@@ -958,7 +963,7 @@ const faltantes = sugeridos.filter(
     <Icono nombre="volver" /> Historial
   </button>
 )}
-{["stats", "marcas", "opciones", "personas", "hogar", "cambios", "modo"].includes(seccion) && !marcasPorRevisar && (
+{["stats", "marcas", "opciones", "personas", "hogar", "cambios", "modo", "guia"].includes(seccion) && !marcasPorRevisar && (
   <button className={estilos.volver} onClick={() => ir("mas")}>
     <Icono nombre="volver" /> Más
   </button>
@@ -1013,6 +1018,17 @@ const faltantes = sugeridos.filter(
 
 ) : seccion === "precios" ? (
   <Variacion />
+
+) : seccion === "guia" ? (
+  <Guia
+    facil={facil}
+    apagada={guia.apagada}
+    apagar={guia.apagar}
+    verPaseo={pantalla => {
+      setPaseoPedido(pantalla);
+      ir(pantalla);
+    }}
+  />
 
 ) : seccion === "modo" ? (
   <>
@@ -1105,6 +1121,17 @@ const faltantes = sugeridos.filter(
       </div>
 
 
+{/* ✅ sin modo elegido todavía no se sabe qué explicar */}
+{modo && !enCarrito && (
+  <Paseo
+    key={`paseo-${seccion}`}
+    pantalla={seccion}
+    facil={facil}
+    guia={guia}
+    pedido={paseoPedido === seccion}
+    terminarPedido={() => setPaseoPedido(null)}
+  />
+)}
 <BarraInferior
   seccion={seccion}
   facil={facil}

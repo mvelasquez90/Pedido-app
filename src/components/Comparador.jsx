@@ -206,7 +206,7 @@ function Compra({ compra, cadena, original, cambiar, sugerida, sinPlus, abierta,
 
   return (
     <div className={`${estilos.linea} ${sugerida || masCantidad ? estilos.sugerida : ""}`}>
-      <button className={estilos.desplegar} onClick={abrir} aria-expanded={abierta}>
+      <button data-guia="producto" className={estilos.desplegar} onClick={abrir} aria-expanded={abierta}>
         <span className={estilos.extremos}>
           <span className={estilos.crece}><b>{cantidad} x</b> {describirCompra(compra)}</span>
           <span className={estilos.precio}>{pesos(total)} <Icono nombre={abierta ? "cruz" : "lapiz"} medida={18} /></span>
@@ -355,7 +355,7 @@ function Carrito({ cadena, compras, web }) {
           los precios y descuentos pueden ser otros.
         </p>
       )}
-      <a href={enlace} target="_blank" rel="noreferrer" className={estilos.principal}>
+      <a data-guia="carrito-web" href={enlace} target="_blank" rel="noreferrer" className={estilos.principal}>
         Armar carrito en {SUPERMERCADOS[cadena]} ({listos} de {compras.length})
       </a>
       {conFavorito ? (
@@ -388,7 +388,7 @@ function CompraGuiada({ cadena, compras, catalogo, agregados, tildar }) {
   const listos = compras.filter(c => agregados[c.clave]).length;
 
   return (
-    <details className={estilos.plegable}>
+    <details data-guia="carrito-guiado" className={estilos.plegable}>
       <summary><b>Comprar en la web de {SUPERMERCADOS[cadena]} ({listos} de {compras.length})</b></summary>
       <p className={estilos.texto}>
         <b>Iniciá sesión en su web y revisá que esté tu sucursal:</b> si no, los precios pueden ser otros.
@@ -681,6 +681,7 @@ export default function Comparador({
           setAbierta(null);
         }}
         aria-label="Lista para comparar"
+        data-guia="lista"
         className={estilos.campo}
       >
         <option value="actual">Selección actual ({listaActual.length})</option>
@@ -723,7 +724,7 @@ export default function Comparador({
         />
       ) : (
         <>
-          <div className={estilos.total}>
+          <div data-guia={consulta.buscando ? undefined : "total"} className={estilos.total}>
             Total estimado
             <b>{pesos(resultado.total)}</b>
             {consulta.buscando ? "Buscando precios web..." : (
@@ -776,6 +777,7 @@ export default function Comparador({
             <section key={s.cadena} className={estilos.tarjeta}>
               <button
                 className={estilos.desplegar}
+                data-guia="supermercado"
                 aria-expanded={Boolean(desplegados[s.cadena])}
                 onClick={() => ajustar("desplegados", s.cadena, !desplegados[s.cadena])}
               >
@@ -850,7 +852,7 @@ export default function Comparador({
                 <Carrito cadena={s.cadena} compras={s.compras} web={consulta.web} />
               )}
               {(resultado.supermercados.length > 1 || s.forzado) && (
-                <button className={estilos.enlace} onClick={() => forzar(s.cadena, s.forzado ? undefined : false)}>
+                <button data-guia="no-ir" className={estilos.enlace} onClick={() => forzar(s.cadena, s.forzado ? undefined : false)}>
                   {s.forzado ? "No incluir" : "No ir"} a {SUPERMERCADOS[s.cadena]}
                 </button>
               )}
@@ -994,6 +996,7 @@ export default function Comparador({
             onClick={() => window.open(
               `https://wa.me/?text=${encodeURIComponent(armarTexto(resultado, sinMarcas, catalogo.fecha, deOtroDia))}`
             )}
+            data-guia="enviar"
             className={estilos.principal}
             style={{ marginTop: 16 }}
           >

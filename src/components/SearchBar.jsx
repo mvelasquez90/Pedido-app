@@ -3,7 +3,7 @@ import estilos from "./SearchBar.module.css";
 
 export default function SearchBar({ value, onChange }) {
   return (
-    <div className={estilos.buscador}>
+    <div data-guia="buscador" className={estilos.buscador}>
       <Icono nombre="buscar" />
       <input
         value={value}

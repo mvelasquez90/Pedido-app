@@ -80,7 +80,7 @@ export default function ComprarEnLocal({ renglones, sinMarcas, catalogo, web, op
         </section>
       )}
 
-      <section className={estilos.tarjeta}>
+      <section data-guia="planes" className={estilos.tarjeta}>
         <h2>¿Dónde querés comprar?</h2>
         <p className={estilos.texto}>
           En cada supermercado elegimos lo que más conviene entre las marcas que aceptás, con tus promos de hoy. Los
@@ -116,7 +116,7 @@ export default function ComprarEnLocal({ renglones, sinMarcas, catalogo, web, op
         )}
       </section>
 
-      <button className={`${estilos.principal} ${estilos.separado}`} disabled={!elegido} onClick={confirmar}>
+      <button data-guia="armar" className={`${estilos.principal} ${estilos.separado}`} disabled={!elegido} onClick={confirmar}>
         {!elegido ? "Elegí una opción para armar el carrito" : elegido.lugares.length === 1 ? `Armar el carrito en ${EN_LOCAL[elegido.lugares[0].cadena]}` : `Armar los ${elegido.lugares.length} carritos`}
       </button>
     </div>

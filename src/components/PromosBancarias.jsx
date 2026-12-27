@@ -61,7 +61,7 @@ export default function PromosBancarias({ cadenas, promociones }) {
   }
 
   return (
-    <section className={estilos.tarjeta}>
+    <section data-guia="promos" className={estilos.tarjeta}>
       <h2>Promociones bancarias y de socios</h2>
       {!conPromos ? (
         <p className={estilos.texto}>Marcá tus bancos, tarjetas y billeteras en Más &gt; Opciones para ver cuáles podés usar.</p>

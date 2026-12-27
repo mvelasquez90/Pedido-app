@@ -1,0 +1,145 @@
+/* Ocupa toda la pantalla: lo de atrás se ve, pero no se puede tocar */
+.paseo {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--tinta);
+  font-family: var(--sans);
+}
+
+.paseo::backdrop {
+  background: none;
+}
+
+/* Su sombra oscurece todo lo demás */
+.marco {
+  position: fixed;
+  box-sizing: border-box;
+  border: 3px solid var(--verde);
+  border-radius: 16px;
+  box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
+.paseo[data-lugar="centro"] {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.paseo[data-lugar="centro"] .marco {
+  display: none;
+}
+
+.tarjeta {
+  position: fixed;
+  right: 0;
+  bottom: 16px;
+  left: 0;
+  box-sizing: border-box;
+  width: calc(100% - 24px);
+  max-width: 456px;
+  max-height: calc(100dvh - 32px);
+  margin: 0 auto;
+  padding: 16px 18px 6px;
+  overflow-y: auto;
+  border-radius: 20px;
+  background: var(--fondo);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+}
+
+.tarjeta:focus {
+  outline: 0;
+}
+
+.paseo[data-lugar="arriba"] .tarjeta {
+  top: 16px;
+  bottom: auto;
+}
+
+.paseo[data-lugar="centro"] .tarjeta {
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+}
+
+.paso {
+  color: var(--gris);
+  font-size: 14px;
+}
+
+.tarjeta h2 {
+  margin: 2px 0 6px;
+  color: var(--tinta);
+  font-family: var(--sans);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.tarjeta p {
+  margin: 0 0 14px;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.tarjeta small {
+  display: block;
+  margin-top: 6px;
+  color: var(--gris);
+  font-size: 14px;
+}
+
+.botones,
+.salir {
+  display: flex;
+  gap: 10px;
+}
+
+.tarjeta button {
+  border: 0;
+  font-family: var(--sans);
+  cursor: pointer;
+}
+
+.tarjeta button:focus-visible {
+  outline: 3px solid var(--verde);
+  outline-offset: 2px;
+}
+
+.botones button {
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.siguiente {
+  flex: 1;
+  background: var(--verde);
+  color: var(--sobre-verde);
+}
+
+.anterior {
+  background: var(--campo);
+  color: var(--tinta);
+}
+
+.salir {
+  justify-content: space-between;
+}
+
+.salir button {
+  min-height: 46px;
+  padding: 0;
+  background: none;
+  color: var(--gris);
+  font-size: 15px;
+  font-weight: 600;
+}

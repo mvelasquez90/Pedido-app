@@ -53,6 +53,7 @@ export default function Mas({
       {!facil && esCreador() && <Fila icono="llave" texto="Código de administrador" detalle="Elegí el que se pide en tu hogar para editar y borrar" alTocar={() => setPidiendo("cambiar")} />}
       {esCreador() && hogarActual() && <Fila icono="mas" texto="Mi hogar" detalle="Sumá a alguien con un código y poné los nombres" alTocar={() => ir("hogar")} />}
       {esAdministrador() && <Fila icono="enviar" texto="Invitar personas" detalle="Quién puede entrar a la app" alTocar={() => ir("personas")} />}
+      <Fila icono="info" texto="Cómo se usa la app" detalle="Un paseo por cada pantalla" alTocar={() => ir("guia")} />
       <Fila icono="info" texto="Acerca de" detalle="Versión BETA: dudas y sugerencias" alTocar={() => setAcerca(true)} />
       <Fila icono="salir" texto="Cerrar sesión" detalle={nombre ? `${nombre} · ${correo}` : correo} alTocar={cerrarSesion} />
 

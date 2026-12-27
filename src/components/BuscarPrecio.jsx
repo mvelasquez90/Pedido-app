@@ -130,7 +130,7 @@ function Precio({ precio: p, cantidad, kilos, etiqueta, conviene, unico, sinPlus
   const minima = p.conPromo?.promos[0].compraMinima;
   const conBanco = p.deBanco && !p.conPromo?.sinBanco;
   return (
-    <div className={conviene ? `${estilos.linea} ${estilos.conviene}` : estilos.linea}>
+    <div data-guia={conviene && !buscando ? "precio" : undefined} className={conviene ? `${estilos.linea} ${estilos.conviene}` : estilos.linea}>
       {conviene && (
         <div className={estilos.oferta}>
           ✓ {unico ? `Solo lo encontramos en ${tiendas[p.cadena]}` : presencial ? `Si comprás en el local, ${conviene} conviene ${tiendas[p.cadena]}` : `Te conviene ${conviene}`}{!unico && `, llevando ${kilos ? enKilos(kilos) : cantidad}`}
@@ -347,7 +347,7 @@ function Resultado({
       {presencial && precios.length > 0 && (enCarrito ? (
         <div className={estilos.oferta} style={{ paddingTop: 10 }}>✓ En tu carrito, en {tiendas[donde]}. Para cambiarlo, tocá otro supermercado.</div>
       ) : (
-        <button className={`${estilos.principal} ${estilos.separado}`} onClick={() => agregar(donde)}>
+        <button data-guia="agregar" className={`${estilos.principal} ${estilos.separado}`} onClick={() => agregar(donde)}>
           Agregar en {tiendas[donde]} · {pesos(costo(precios.find(p => p.cadena === donde)))}
         </button>
       ))}
@@ -370,7 +370,7 @@ function BarraCarrito({ producto, precio: { cadena }, pieza, cantidad, web, cata
 
   return (
     <div className={`${estilos.flotante} ${estilos.barraCarrito}`} role="status">
-      <button className={estilos.principal} onClick={sumar}>
+      <button data-guia="guardar-web" className={estilos.principal} onClick={sumar}>
         {enCarritoWeb ? "✓ En mi carrito web · Actualizar" : "Guardar en mi carrito web y seguir buscando"}
       </button>
       <div className={estilos.texto}>
@@ -381,7 +381,7 @@ function BarraCarrito({ producto, precio: { cadena }, pieza, cantidad, web, cata
       </div>
       {enlace && (
         // ✅ siempre la misma pestaña, para no abrir una por producto
-        <a href={enlace} target={`super-${cadena}`} referrerPolicy="no-referrer" className={`${estilos.boton} ${estilos.ancho}`}>
+        <a data-guia="abrir-web" href={enlace} target={`super-${cadena}`} referrerPolicy="no-referrer" className={`${estilos.boton} ${estilos.ancho}`}>
           {CON_CARRITO[cadena] ? `Agregar al carrito de ${nombre} · ${cuanto}` : `Abrir en ${nombre} · ${cuanto}`}
         </a>
       )}
@@ -542,7 +542,7 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto, presencial, fa
   return (
     <div>
       {presencial && (
-        <label className={estilos.renglon} style={{ paddingTop: 0 }}>
+        <label data-guia="lugar" className={estilos.renglon} style={{ paddingTop: 0 }}>
           Compro en
           <select value={lugar || ""} onChange={e => { carritos.reemplazar("lugar", e.target.value); setVisibles(POR_PAGINA); }} className={estilos.campo} style={{ flex: 1 }}>
             <option value="">Donde esté más barato</option>
@@ -563,7 +563,7 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto, presencial, fa
             caro por kilo, litro o metro{lugar && `: primero los de ${tiendas[lugar]}`}. Precios oficiales del {fechaCorta(catalogo.fecha)}.
             {!listo && " Buscando precios web..."}
           </p>
-          <div className={estilos.renglon}>
+          <div data-guia="unidades" className={estilos.renglon}>
             <span className={estilos.crece}>¿Cuántas unidades llevás?</span>
             <Contador cantidad={unidades} minimo={1} maximo={MAXIMO} nombre="unidades" cambiar={cambiarUnidades} />
           </div>
@@ -587,7 +587,7 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto, presencial, fa
           {conPlus && <EstadoPlus plus={plus} hoy={hoy} />}
           {usaPromos ? (
             <>
-              <label className={estilos.renglon}>
+              <label data-guia="dia" className={estilos.renglon}>
                 Día
                 <select
                   value={fecha}

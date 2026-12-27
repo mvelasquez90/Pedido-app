@@ -670,3 +670,54 @@ select.campo {
     animation: none;
   }
 }
+
+/* Un "?" al lado de cada opción */
+.conAyuda + .conAyuda {
+  border-top: 1px solid var(--linea);
+}
+
+.conAyuda > div {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.conAyuda > div > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.conAyuda > div > button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.conAyuda > div > button > span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--suave);
+  color: var(--verde);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.conAyuda > p {
+  margin: 2px 0 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--suave);
+  color: var(--tinta);
+  font-size: 15px;
+  line-height: 1.45;
+}
