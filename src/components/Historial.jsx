@@ -42,7 +42,7 @@ export default function Historial({ listas: todas, nombres, facil, verPrecios, r
   return (
     <div>
       <h1 className={estilos.titulo}>Historial</h1>
-      <Fila icono="precios" texto="Cómo cambiaron los precios" detalle="Mes a mes, de lo que comprás" alTocar={verPrecios} />
+      <Fila guia="ver-precios" icono="precios" texto="Cómo cambiaron los precios" detalle="Mes a mes, de lo que comprás" alTocar={verPrecios} />
       {anteriores.length > 0 && (
         <Fila
           icono="lapiz"
@@ -53,7 +53,7 @@ export default function Historial({ listas: todas, nombres, facil, verPrecios, r
       )}
       {!listas.length && <p className={estilos.nota}>Todavía no guardaste {facil ? "ningún carrito" : "ninguna lista"}.</p>}
       {tipos.length > 2 && (
-        <div className={detalle.filtros} role="group" aria-label="Qué mostrar">
+        <div data-guia="filtros-historial" className={detalle.filtros} role="group" aria-label="Qué mostrar">
           {tipos.map(f => (
             <button key={f} className={detalle.boton} aria-pressed={filtro === f} onClick={() => setFiltro(f)}>{FILTROS[f]}</button>
           ))}
@@ -82,8 +82,8 @@ export default function Historial({ listas: todas, nombres, facil, verPrecios, r
               )}
               {!l.por && l.editadaPor && <div className={estilos.nota}>Cantidades cambiadas por {nombrePersona(nombres, l.editadaPor)}</div>}
             </div>
-            <button className={estilos.contorno} onClick={() => reutilizar(l)}>Usar</button>
-            <button className={estilos.cuadrado} onClick={() => setAbierta(l)} aria-label={`Más acciones de ${titulo(l)}`}>
+            <button data-guia="usar-lista" className={estilos.contorno} onClick={() => reutilizar(l)}>Usar</button>
+            <button data-guia="acciones-historial" className={estilos.cuadrado} onClick={() => setAbierta(l)} aria-label={`Más acciones de ${titulo(l)}`}>
               <Icono nombre="puntos" />
             </button>
           </div>

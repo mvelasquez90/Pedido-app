@@ -73,7 +73,7 @@ export default function MiHogar({ correoPropio, nombres }) {
         <p className={`${estilos.texto} ${estilos.centrado}`}>Cargando...</p>
       ) : (
         <>
-          <section className={estilos.tarjeta}>
+          <section data-guia="sumar" className={estilos.tarjeta}>
             <h2>Sumar a alguien</h2>
             <p className={estilos.texto}>
               La persona que sumes va a compartir tu hogar: <b>va a ver y poder cambiar tu lista, tu historial, tus marcas y tus opciones</b>.
@@ -106,7 +106,7 @@ export default function MiHogar({ correoPropio, nombres }) {
             )}
           </section>
 
-          <section className={estilos.tarjeta}>
+          <section data-guia="personas" className={estilos.tarjeta}>
             <h2>Comparten este hogar ({personas.length})</h2>
             {personas.map(p => {
               const yo = p.correo === correoPropio.toLowerCase();

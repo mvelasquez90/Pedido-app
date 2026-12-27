@@ -39,19 +39,19 @@ export default function FilaProducto({ fila, autores, marcar, cambiar, guardarEn
   return (
     <div className={`${estilos.fila} ${elegido ? estilos.elegida : ""}`}>
       <div className={estilos.principal}>
-        <button className={estilos.marcar} onClick={marcar} aria-pressed={elegido}>
+        <button data-guia="marcar" className={estilos.marcar} onClick={marcar} aria-pressed={elegido}>
           <span className={estilos.tilde}><Icono nombre="tilde" medida={16} grosor={3.5} /></span>
           <span className={estilos.nombre}>{nombre}{autores && <small>{autores}</small>}</span>
         </button>
 
         {elegido && !comentario && !comentando && (
-          <button className={estilos.icono} onClick={() => setComentando(true)} aria-label={`Agregar comentario a ${nombre}`}>
+          <button data-guia="comentar" className={estilos.icono} onClick={() => setComentando(true)} aria-label={`Agregar comentario a ${nombre}`}>
             <Icono nombre="lapiz" medida={20} />
           </button>
         )}
 
         {elegido && (
-          <div className={estilos.cantidad}>
+          <div data-guia="cantidad" className={estilos.cantidad}>
             <button
               className={estilos.icono}
               onClick={() => (numero > 1 ? cambiar({ cantidad: numero - 1 }) : marcar())}

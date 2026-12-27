@@ -86,7 +86,7 @@ export default function Variacion() {
 
     return (
       <>
-        <div style={{ display: "flex", gap: 10 }}>
+        <div data-guia="periodo" style={{ display: "flex", gap: 10 }}>
           {elegir("desde", meses.slice(0, -1), desde)}
           {elegir("hasta", meses.filter(m => m > desde), hasta)}
         </div>
@@ -97,7 +97,7 @@ export default function Variacion() {
         ) : (
           <>
             {total !== null && (
-              <section className={estilos.total}>
+              <section data-guia="cambio" className={estilos.total}>
                 En ese período, {pagado ? "lo que pagás" : "lo que comprás"} cambió
                 <b>{porcentaje(total)}</b>
                 {!pagado
@@ -117,7 +117,7 @@ export default function Variacion() {
                 </div>
               )).reverse()}
             </section>
-            <section className={estilos.tarjeta}>
+            <section data-guia="por-producto" className={estilos.tarjeta}>
               <h2>Producto por producto</h2>
               <p className={estilos.texto} style={{ marginBottom: 10 }}>
                 Del que más subió al que más bajó.{pagado && " Cada uno, de la primera a la última vez que lo compraste en ese período, en el mismo supermercado."}
@@ -152,7 +152,7 @@ export default function Variacion() {
           : "Se compara el precio de lista, sin ofertas, en los supermercados que usás."}
       </p>
       {hayPagados && (
-        <div className={estilos.filtros}>
+        <div data-guia="vista-precios" className={estilos.filtros}>
           {[["pagado", "Lo que pagaste"], ["lista", "Precio de lista"]].map(([cual, nombre]) => (
             <button key={cual} aria-pressed={pagado === (cual === "pagado")} onClick={() => cambiarVista(cual)} className={estilos.boton}>
               {nombre}

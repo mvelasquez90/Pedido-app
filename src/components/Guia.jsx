@@ -1,4 +1,5 @@
 import { pantallasConGuia, pasosDe } from "../data/guia";
+import { esCreador, hogarActual } from "../services/rutas";
 import detalle from "./Detalle.module.css";
 import Fila from "./Fila";
 import Icono from "./Icono";
@@ -9,15 +10,15 @@ export default function Guia({ facil, apagada, apagar, verPaseo }) {
   return (
     <div className={detalle.pantalla}>
       <h1 className={estilos.titulo}>Cómo se usa la app</h1>
-      <p className={detalle.texto}>Elegí una pantalla para recorrerla paso a paso, o leé acá qué hace cada parte.</p>
+      <p className={detalle.texto}>Tocá "Ver" para recorrer una pantalla paso a paso, o leé acá qué hace cada parte.</p>
 
-      {pantallasConGuia(facil).map(([id, { nombre, icono, detalle: resumen, etapas }]) => (
+      {pantallasConGuia({ facil, creador: esCreador() && hogarActual() }).map(([id, { nombre, icono, detalle: resumen, etapas }]) => (
         <section key={id} className={detalle.tarjeta}>
-          <div className={detalle.renglon} style={{ paddingTop: 0 }}>
+          <div className={detalle.renglon} style={{ padding: 0 }}>
             <Icono nombre={icono} />
             <div className={detalle.crece}><h2>{nombre}</h2><div className={detalle.texto}>{resumen}</div></div>
+            <button className={detalle.boton} onClick={() => verPaseo(id)} aria-label={`Ver el paseo de ${nombre}`}>Ver</button>
           </div>
-          <button className={detalle.principal} onClick={() => verPaseo(id)} aria-label={`Ver el paseo de ${nombre}`}>Ver el paseo</button>
           <details className={detalle.plegable}>
             <summary>Leer qué hace cada parte</summary>
             {etapas.flatMap(e => pasosDe(e, facil).map(p => (
@@ -29,7 +30,6 @@ export default function Guia({ facil, apagada, apagar, verPaseo }) {
           </details>
         </section>
       ))}
-      <p className={`${detalle.texto} ${detalle.separado}`}>Por ahora están estas pantallas. Vamos a sumar las demás.</p>
 
       <Fila
         icono="info"

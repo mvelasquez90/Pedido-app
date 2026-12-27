@@ -22,7 +22,7 @@ const aItems = carrito => Object.entries(carrito).map(([ean, { cantidad, kilos }
 function Producto({ producto, cantidad, pieza, detalle, precio, cambiar, lugares = [], donde, mudar, tiendas = EN_LOCAL }) {
   const nombre = nombreDe(producto);
   return (
-    <div className={estilos.renglon}>
+    <div data-guia="producto-carrito" className={estilos.renglon}>
       <div className={estilos.crece}>
         <b>{nombre}</b>
         {detalle && <div className={estilos.texto}>{detalle}</div>}
@@ -196,7 +196,7 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
   return (
     <div className={estilos.carrito}>
       {usaPromos && (
-        <label className={estilos.renglon}>
+        <label data-guia="dia-carrito" className={estilos.renglon}>
           Compro
           <select value={fecha} onChange={e => setFecha(e.target.value)} className={estilos.campo} style={{ flex: 1 }}>
             {dias.map(d => <option key={d.fecha} value={d.fecha}>{d.texto}</option>)}
@@ -243,7 +243,7 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
           </section>
 
           {!facil && (
-            <section className={estilos.tarjeta}>
+            <section data-guia="pasar-web" className={estilos.tarjeta}>
               <h2>¿Preferís comprar por la web?</h2>
               <p className={estilos.texto}>
                 {!listo ? "Buscando precios..." : !pasan.length ? "Ninguno de estos productos está en la web." : (<>
@@ -259,7 +259,7 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
           )}
 
           {uno.length > 0 && (
-            <section className={estilos.tarjeta}>
+            <section data-guia={listo ? "donde-ir" : undefined} className={estilos.tarjeta}>
               <h2>¿Dónde conviene ir?</h2>
               <p className={estilos.texto}>
                 <b>No todos los productos van a ser los más baratos:</b> te recomendamos el total más bajo de todo el
@@ -333,7 +333,7 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
       )}
 
       {hayWeb && (
-        <section className={estilos.tarjeta}>
+        <section data-guia={listo ? "cart-web" : undefined} className={estilos.tarjeta}>
           <h2>Carrito web ({cuantos(deWeb.length)})</h2>
           {webPorCadena.map(l => {
             const minimo = MINIMO_WEB[l.cadena];
@@ -408,7 +408,7 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
         </section>
       )}
 
-      <section className={estilos.total}>
+      <section data-guia={listo ? "pagar" : undefined} className={estilos.total}>
         {hayWeb && conDescuento && <div>Total carrito web: {pesos(totalSinPromo)}</div>}
         {presenciales.length > 0 && hayWeb ? "Vas a pagar, presencial más web" : !hayWeb ? "Total estimado" : conDescuento ? "Vas a pagar" : "Total carrito web"}
         <b>{pesos(totalPresencial + totalWeb)}</b>
@@ -418,7 +418,7 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
       <p className={`${estilos.texto} ${estilos.separado}`}>
         Es un estimado: las promos pueden excluir productos, y en la góndola el precio puede ser otro. La Anónima no permite consultar sus promos bancarias.
       </p>
-      <button className={`${estilos.principal} ${estilos.separado}`} disabled={guardando || !listo} onClick={terminar}>
+      <button data-guia="guardar-carrito" className={`${estilos.principal} ${estilos.separado}`} disabled={guardando || !listo} onClick={terminar}>
         {guardando ? "Guardando..." : "Guardar en el historial y vaciar"}
       </button>
       <button className={`${estilos.boton} ${estilos.ancho}`} disabled={!listo} onClick={() => enviar(armarListas())}>Enviar por WhatsApp</button>

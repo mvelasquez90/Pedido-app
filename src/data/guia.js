@@ -2,7 +2,56 @@
 // `ancla`: el `data-guia` de lo que se resalta. Los pasos van en etapas, porque hay partes que aparecen
 // después de tocar algo: cada etapa se muestra sola la primera vez que está el ancla de su primer paso,
 // o del que tenga `inicia`. `cuando`: qué hay que hacer para verlo. `completo`: no va en el modo fácil.
+// `creador`: solo para quien creó el hogar.
 export const GUIA = {
+  lista: {
+    nombre: "Lista",
+    icono: "lista",
+    detalle: "Lo que vas a comprar este mes",
+    completo: true,
+    etapas: [
+      {
+        id: "lista",
+        pasos: [
+          {
+            ancla: "buscar-lista", titulo: "Buscar o agregar",
+            texto: "Escribí para encontrar un producto. Si no está, te ofrece agregarlo: a tus productos de siempre o solo a esta lista."
+          },
+          {
+            ancla: "filtros-lista", titulo: "Ver una parte",
+            texto: "Mostrá todos los productos, solo los que elegiste o los de una categoría."
+          },
+          {
+            ancla: "marcar", inicia: true, titulo: "Elegí lo que falta",
+            texto: "Tocá un producto para sumarlo a la lista y tocalo de nuevo para sacarlo. Los que comprás seguido pueden venir ya marcados."
+          }
+        ]
+      },
+      {
+        id: "lista-elegido",
+        cuando: "Aparece cuando elegís un producto.",
+        pasos: [
+          {
+            ancla: "cantidad", inicia: true, titulo: "Cuánto llevás",
+            texto: "Cambiá la cantidad con − y +, o tocá el número para escribirla."
+          },
+          {
+            ancla: "comentar", titulo: "Aclarar algo",
+            texto: "Con el lápiz agregás un comentario, por ejemplo \"sin sal\". También sale en WhatsApp y en el PDF."
+          },
+          {
+            ancla: "guardar-lista", titulo: "Guardar la lista",
+            texto: "Queda en el Historial y te pregunta cómo la vas a comprar, para buscarte dónde conviene."
+          },
+          {
+            ancla: "acciones-lista", titulo: "Enviarla o vaciarla",
+            texto: "Acá podés mandarla por WhatsApp, descargarla en PDF o vaciar lo que elegiste."
+          }
+        ]
+      }
+    ]
+  },
+
   buscar: {
     nombre: "Buscar",
     icono: "buscar",
@@ -68,6 +117,60 @@ export const GUIA = {
           {
             ancla: "abrir-web", completo: true, titulo: "Ir a la web del supermercado",
             texto: "Lleva solo este producto a su web. Donde no se puede cargar el carrito desde acá, se abre el producto y lo agregás vos. Iniciá sesión ahí antes."
+          }
+        ]
+      }
+    ]
+  },
+
+  carrito: {
+    nombre: "Carrito",
+    icono: "carrito",
+    detalle: "Cuánto vas a pagar y a dónde ir",
+    etapas: [
+      {
+        id: "carrito-presencial",
+        cuando: "Aparece si agregaste productos en compra presencial.",
+        pasos: [
+          {
+            ancla: "producto-carrito", titulo: "Tus productos",
+            texto: "Cambiá la cantidad, o tocá el supermercado para comprarlo en otro lado. Para sacarlo, bajá la cantidad a 0."
+          },
+          {
+            ancla: "pasar-web", completo: true, titulo: "Comprarlo por la web",
+            texto: "Te dice cuánto pagarías por la web y pasa todo junto al carrito web. Se puede deshacer."
+          },
+          {
+            ancla: "donde-ir", inicia: true, titulo: "A dónde conviene ir",
+            texto: "Compará comprar como lo armaste, todo en un solo lugar o repartido. Tocá la opción que prefieras y el total cambia."
+          }
+        ]
+      },
+      {
+        id: "carrito-web",
+        cuando: "Aparece si agregaste productos en compra web.",
+        pasos: [
+          {
+            ancla: "cart-web", completo: true, titulo: "Tu carrito web",
+            texto: "Está separado por supermercado, con lo que muestra su web y lo que terminarías pagando con tu promo. Desde ahí se abre su web para hacer el pedido."
+          }
+        ]
+      },
+      {
+        id: "carrito-cierre",
+        cuando: "Aparece cuando tu carrito tiene productos.",
+        pasos: [
+          {
+            ancla: "pagar", inicia: true, titulo: "Cuánto vas a pagar",
+            texto: "Es un estimado con tus promos y programas. En la góndola el precio puede ser otro."
+          },
+          {
+            ancla: "dia-carrito", titulo: "Qué día comprás", cuando: "Aparece si marcaste tus bancos o tarjetas en Opciones.",
+            texto: "Cambiá el día para ver si otro te conviene más. Las promos son las de ese día, pero los precios son los de hoy."
+          },
+          {
+            ancla: "guardar-carrito", titulo: "Cuando termines",
+            texto: "Guardalo en el Historial y el carrito queda vacío para la próxima. Con el botón de abajo lo mandás por WhatsApp, con qué comprar y con qué pagar."
           }
         ]
       }
@@ -154,6 +257,146 @@ export const GUIA = {
     ]
   },
 
+  listas: {
+    nombre: "Historial",
+    icono: "historial",
+    detalle: "Listas y carritos guardados",
+    etapas: [
+      {
+        id: "historial",
+        pasos: [
+          {
+            ancla: "ver-precios", titulo: "Cómo cambiaron los precios",
+            texto: "Entrá para ver cuánto aumentó lo que comprás."
+          }
+        ]
+      },
+      {
+        id: "historial-listas",
+        cuando: "Aparece cuando guardaste algo.",
+        pasos: [
+          {
+            ancla: "usar-lista", inicia: true, titulo: "Usar de nuevo",
+            texto: "Vuelve a cargar esos productos, para no empezar de cero. Los precios son los de hoy."
+          },
+          {
+            ancla: "acciones-historial", titulo: "Más acciones",
+            texto: "Ver qué tiene, enviarla por WhatsApp, descargarla en PDF o borrarla."
+          },
+          {
+            ancla: "filtros-historial", titulo: "Ver una parte", cuando: "Aparece cuando hay de varios tipos.",
+            texto: "Separá las listas del mes de los carritos, o lo que compraste por la web de lo presencial."
+          }
+        ]
+      }
+    ]
+  },
+
+  precios: {
+    nombre: "Cómo cambiaron los precios",
+    icono: "precios",
+    detalle: "Dentro de Historial",
+    etapas: [
+      {
+        id: "precios",
+        cuando: "Aparece cuando hay precios de dos meses.",
+        pasos: [
+          {
+            ancla: "vista-precios", titulo: "Qué se compara", cuando: "Aparece si se cargaron compras de los correos.",
+            texto: "\"Lo que pagaste\" ya tiene los descuentos de cada compra. \"Precio de lista\" es el de la góndola, sin ofertas."
+          },
+          {
+            ancla: "periodo", inicia: true, titulo: "Entre qué meses",
+            texto: "Elegí desde y hasta cuándo comparar. Abajo cambia todo."
+          },
+          {
+            ancla: "cambio", titulo: "Cuánto cambió",
+            texto: "Es cuánto cambió el total de lo que comprás, llevando uno de cada producto."
+          },
+          {
+            ancla: "por-producto", titulo: "Producto por producto",
+            texto: "Del que más subió al que más bajó. Podés buscar uno."
+          }
+        ]
+      }
+    ]
+  },
+
+  marcas: {
+    nombre: "Marcas",
+    icono: "marcas",
+    detalle: "Qué marcas y tamaños aceptás",
+    completo: true,
+    etapas: [
+      {
+        id: "marcas",
+        pasos: [
+          {
+            ancla: "marca-producto", inicia: true, titulo: "Qué marcas te sirven",
+            texto: "Tocá un producto para elegirlas. Al comparar, se busca la más barata entre esas. Sin ninguna queda afuera de la comparación, salvo los fiambres y algunos quesos."
+          },
+          {
+            ancla: "filtros-marcas", titulo: "Ver una parte",
+            texto: "\"Para revisar\" son las que encontramos por el nombre en tus compras. \"Sin marcas\", los que todavía faltan."
+          },
+          {
+            ancla: "propuestas", titulo: "Guardar las propuestas", cuando: "Aparece si hay marcas propuestas según tus compras.",
+            texto: "Guarda todas juntas las que ya elegimos por lo que comprás siempre. Después las podés cambiar."
+          }
+        ]
+      },
+      {
+        id: "marcas-editor",
+        cuando: "Aparece cuando abrís un producto.",
+        pasos: [
+          {
+            ancla: "agregar-marca", inicia: true, titulo: "Sumar una marca",
+            texto: "Buscala por marca o tamaño y tocala. Si la elegís de la lista, el precio se encuentra mejor que escribiéndola."
+          },
+          {
+            ancla: "solo-oferta", titulo: "Solo en oferta",
+            texto: "Para una variedad que comprás únicamente rebajada: no se suma sola a la compra, y te avisamos si hoy está en oferta."
+          },
+          {
+            ancla: "vale-ir", titulo: "Vale la pena ir por esto",
+            texto: "Para algo caro o difícil de encontrar en oferta: puede mandarte a otro supermercado solo por ese producto."
+          },
+          {
+            ancla: "variedad", titulo: "Variedades",
+            texto: "Usalas para lo que no se reemplaza entre sí, como mermelada de durazno y de frutilla. Cada una se compara aparte."
+          },
+          {
+            ancla: "guardar-marcas", titulo: "No te olvides de guardar",
+            texto: "Los cambios valen recién cuando tocás este botón, y son para todo tu hogar."
+          }
+        ]
+      }
+    ]
+  },
+
+  stats: {
+    nombre: "Estadísticas",
+    icono: "comparar",
+    detalle: "Lo que más y menos comprás",
+    completo: true,
+    etapas: [
+      {
+        id: "estadisticas",
+        cuando: "Aparece cuando guardaste alguna lista.",
+        pasos: [
+          {
+            ancla: "mas-comprados", titulo: "Más y menos comprados",
+            texto: "El número es en cuántas compras estuvo cada producto, no cuántas unidades llevaste."
+          },
+          {
+            ancla: "graficos", titulo: "Por categoría",
+            texto: "Los cinco que más comprás de alimentos y los cinco de limpieza."
+          }
+        ]
+      }
+    ]
+  },
+
   opciones: {
     nombre: "Opciones",
     icono: "opciones",
@@ -185,10 +428,66 @@ export const GUIA = {
         ]
       }
     ]
+  },
+
+  mas: {
+    nombre: "Más",
+    icono: "menu",
+    detalle: "Todo lo que se configura",
+    etapas: [
+      {
+        id: "mas",
+        pasos: [
+          {
+            ancla: "ir-marcas", completo: true, titulo: "Marcas",
+            texto: "Es lo primero que conviene completar: con las marcas que aceptás, la app sabe qué comparar."
+          },
+          {
+            ancla: "ir-opciones", inicia: true, titulo: "Opciones",
+            texto: "Qué supermercados usás y con qué pagás. De ahí salen las promos que te mostramos."
+          },
+          {
+            ancla: "siempre", completo: true, titulo: "Marcar lo que comprás siempre",
+            texto: "Prendido, la lista del mes empieza con lo que compraste al menos dos meses seguidos."
+          },
+          {
+            ancla: "ir-modo", titulo: "Modo de uso",
+            texto: "El fácil es solo para comprar en el local, con menos botones. El completo suma la lista del mes y las compras por la web. Es tuyo: no le cambia a los demás."
+          },
+          {
+            ancla: "ir-guia", titulo: "Cómo se usa la app",
+            texto: "Acá volvés a ver estos paseos cuando quieras, o los apagás."
+          }
+        ]
+      }
+    ]
+  },
+
+  hogar: {
+    nombre: "Mi hogar",
+    icono: "mas",
+    detalle: "Compartir la app con los de tu casa",
+    creador: true,
+    etapas: [
+      {
+        id: "hogar",
+        pasos: [
+          {
+            ancla: "sumar", titulo: "Sumar a alguien",
+            texto: "Poné su nombre y generá un código para mandarle. Va a ver y poder cambiar lo mismo que vos: la lista, el historial, las marcas y las opciones."
+          },
+          {
+            ancla: "personas", titulo: "Quiénes lo comparten",
+            texto: "Podés cambiar los nombres o quitar a alguien. Si lo quitás, deja de poder entrar."
+          }
+        ]
+      }
+    ]
   }
 };
 
 export const pasosDe = (etapa, facil) => etapa.pasos.filter(p => !facil || !p.completo);
 
-// Las pantallas que tienen paseo en ese modo: [[id, datos]].
-export const pantallasConGuia = facil => Object.entries(GUIA).filter(([, g]) => !facil || !g.completo);
+// Las pantallas que puede ver esa persona: [[id, datos]].
+export const pantallasConGuia = ({ facil, creador }) => Object.entries(GUIA)
+  .filter(([, g]) => (!facil || !g.completo) && (creador || !g.creador));

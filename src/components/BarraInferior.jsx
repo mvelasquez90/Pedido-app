@@ -28,10 +28,10 @@ export default function BarraInferior({ seccion, facil, ir, cantidad, guardar, e
     <div className={estilos.barra}>
       {seccion === "lista" && (
         <div className={estilos.acciones}>
-          <button className={estilos.lleno} disabled={!cantidad} onClick={guardar}>
+          <button data-guia="guardar-lista" className={estilos.lleno} disabled={!cantidad} onClick={guardar}>
             {cantidad ? `Guardar lista · ${cantidad} ${cantidad === 1 ? "producto" : "productos"}` : "Elegí productos"}
           </button>
-          <button className={estilos.cuadrado} disabled={!cantidad} onClick={() => setMenu(true)} aria-label="Más acciones de la lista">
+          <button data-guia="acciones-lista" className={estilos.cuadrado} disabled={!cantidad} onClick={() => setMenu(true)} aria-label="Más acciones de la lista">
             <Icono nombre="puntos" />
           </button>
         </div>

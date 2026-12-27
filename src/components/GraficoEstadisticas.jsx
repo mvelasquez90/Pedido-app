@@ -30,7 +30,7 @@ export default function GraficoEstadisticas({ stats, productos }) {
   const topLimpieza = limpieza.slice(0, 5);
 
   return (
-    <div style={{ marginTop: 20 }}>
+    <div data-guia="graficos" style={{ marginTop: 20 }}>
 
       {/* 🍎 ALIMENTOS */}
       <h3>🍎 Alimentos</h3>

@@ -30,11 +30,12 @@ export default function Paseo({ pantalla, facil, guia: { vistas, apagada, marcar
         setPaseo({ ids: etapas.map(e => e.id), pasos: etapas.flatMap(e => e.pasos.map(p => ({ ...p, cuando: p.cuando || e.cuando }))), indice: 0 });
         return;
       }
-      const etapa = etapas.find(e => !vistas.includes(e.id) && buscar((e.pasos.find(p => p.inicia) || e.pasos[0]).ancla));
-      if (!etapa) return;
+      // ✅ todas las que ya se pueden ver van juntas, en un solo recorrido
+      const listas = etapas.filter(e => !vistas.includes(e.id) && buscar((e.pasos.find(p => p.inicia) || e.pasos[0]).ancla));
+      if (!listas.length) return;
       // ✅ cierra el teclado del celular, que taparía la explicación
       if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
-      setPaseo({ ids: [etapa.id], pasos: etapa.pasos.filter(p => buscar(p.ancla)), indice: 0 });
+      setPaseo({ ids: listas.map(e => e.id), pasos: listas.flatMap(e => e.pasos.filter(p => buscar(p.ancla))), indice: 0 });
     };
     const esperar = () => {
       clearTimeout(espera);

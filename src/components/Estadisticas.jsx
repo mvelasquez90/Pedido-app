@@ -40,6 +40,7 @@ export default function Estadisticas({ listas, productos }) {
         )}
       </div>
 
+      <div data-guia="mas-comprados">
       <h3>🔥 Más comprados</h3>
       {stats.masComprados.map(([nombre, cantidad], i) => (
         <div key={i}>
@@ -55,6 +56,8 @@ export default function Estadisticas({ listas, productos }) {
           {i + 1}. {nombre} → {cantidad}
         </div>
       ))}
+
+      </div>
 
       {/* ✅ GRÁFICO MEJORADO */}
       <GraficoEstadisticas stats={stats} productos={productos} />

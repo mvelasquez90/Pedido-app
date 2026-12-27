@@ -28,10 +28,11 @@ export default function Mas({
       <h1 className={estilos.titulo}>Más</h1>
 
       <h2 className={estilos.subtitulo}>Compras</h2>
-      {!facil && <Fila icono="marcas" texto="Marcas" detalle="Qué marcas y tamaños aceptás" alTocar={() => ir("marcas")} />}
+      {!facil && <Fila guia="ir-marcas" icono="marcas" texto="Marcas" detalle="Qué marcas y tamaños aceptás" alTocar={() => ir("marcas")} />}
       {!facil && <Fila icono="comparar" texto="Estadísticas" detalle="Lo que más y menos comprás" alTocar={() => ir("stats")} />}
-      <Fila icono="opciones" texto="Opciones" detalle="Supermercados, bancos y tarjetas" alTocar={() => ir("opciones")} />
+      <Fila guia="ir-opciones" icono="opciones" texto="Opciones" detalle="Supermercados, bancos y tarjetas" alTocar={() => ir("opciones")} />
       {!facil && <Fila
+        guia="siempre"
         icono="tilde"
         texto="Marcar lo que compro siempre"
         detalle={autoSeleccion ? "La lista empieza con lo que más se repite" : "La lista empieza vacía"}
@@ -41,7 +42,7 @@ export default function Mas({
 
       <h2 className={estilos.subtitulo}>App</h2>
       {!facil && hogarActual() && <Fila icono="historial" texto="Quién hizo cambios" detalle="Productos y listas agregados, editados o borrados" alTocar={() => ir("cambios")} />}
-      <Fila icono="local" texto="Modo de uso" detalle={facil ? "Fácil: solo compra presencial" : "Completo: compra web y presencial"} alTocar={() => ir("modo")} />
+      <Fila guia="ir-modo" icono="local" texto="Modo de uso" detalle={facil ? "Fácil: solo compra presencial" : "Completo: compra web y presencial"} alTocar={() => ir("modo")} />
       <Fila icono="luna" texto="Modo oscuro" activo={darkMode} alTocar={() => setDarkMode(!darkMode)} />
       {!facil && <Fila
         icono="llave"
@@ -53,7 +54,7 @@ export default function Mas({
       {!facil && esCreador() && <Fila icono="llave" texto="Código de administrador" detalle="Elegí el que se pide en tu hogar para editar y borrar" alTocar={() => setPidiendo("cambiar")} />}
       {esCreador() && hogarActual() && <Fila icono="mas" texto="Mi hogar" detalle="Sumá a alguien con un código y poné los nombres" alTocar={() => ir("hogar")} />}
       {esAdministrador() && <Fila icono="enviar" texto="Invitar personas" detalle="Quién puede entrar a la app" alTocar={() => ir("personas")} />}
-      <Fila icono="info" texto="Cómo se usa la app" detalle="Un paseo por cada pantalla" alTocar={() => ir("guia")} />
+      <Fila guia="ir-guia" icono="info" texto="Cómo se usa la app" detalle="Un paseo por cada pantalla" alTocar={() => ir("guia")} />
       <Fila icono="info" texto="Acerca de" detalle="Versión BETA: dudas y sugerencias" alTocar={() => setAcerca(true)} />
       <Fila icono="salir" texto="Cerrar sesión" detalle={nombre ? `${nombre} · ${correo}` : correo} alTocar={cerrarSesion} />
 

@@ -191,6 +191,7 @@ function Editor({ producto, marcas, estado, compras, cambiar, descartar, guardar
             />
           ) : (
             <button
+              data-guia="agregar-marca"
               onClick={() => setBuscando(i)}
               className={`${estilos.boton} ${estilos.separado}`}
             >
@@ -198,7 +199,7 @@ function Editor({ producto, marcas, estado, compras, cambiar, descartar, guardar
             </button>
           )}
 
-          <label className={estilos.casilla}>
+          <label data-guia="solo-oferta" className={estilos.casilla}>
             <input
               type="checkbox"
               checked={g.soloOferta}
@@ -207,7 +208,7 @@ function Editor({ producto, marcas, estado, compras, cambiar, descartar, guardar
             Comprar solo si está en oferta
           </label>
 
-          <label className={estilos.casilla}>
+          <label data-guia="vale-ir" className={estilos.casilla}>
             <input
               type="checkbox"
               checked={g.valeIr ?? sugerirValeIr(g.opciones)}
@@ -219,6 +220,7 @@ function Editor({ producto, marcas, estado, compras, cambiar, descartar, guardar
       ))}
 
       <button
+        data-guia="variedad"
         onClick={() => {
           setBuscando(null);
           cambiar([...grupos, { variedad: "", soloOferta: false, opciones: [] }]);
@@ -230,6 +232,7 @@ function Editor({ producto, marcas, estado, compras, cambiar, descartar, guardar
 
       <div className={estilos.grupo}>
         <button
+          data-guia="guardar-marcas"
           onClick={guardar}
           disabled={guardando || alDia}
           className={estilos.principal}
@@ -328,7 +331,7 @@ export default function Marcas({
         <SearchBar value={busqueda} onChange={setBusqueda} />
       )}
 
-      <div className={estilos.filtros} hidden={Boolean(pedidos)}>
+      <div data-guia="filtros-marcas" className={estilos.filtros} hidden={Boolean(pedidos)}>
         {FILTROS.map(([clave, texto, cumple]) => (
           <button
             key={clave}
@@ -358,6 +361,7 @@ export default function Marcas({
               guardar(propuestas);
             }
           }}
+          data-guia="propuestas"
           className={`${estilos.principal} ${estilos.separado}`}
         >
           {propuestas.length === 1 ? "Guardar la propuesta" : `Guardar las ${propuestas.length} propuestas`}
@@ -382,6 +386,7 @@ export default function Marcas({
             <button
               className={estilos.desplegar}
               onClick={() => setAbierto(desplegado ? null : f.id)}
+              data-guia="marca-producto"
               aria-expanded={desplegado}
             >
               <span className={estilos.extremos}>

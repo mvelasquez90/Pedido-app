@@ -84,7 +84,7 @@ export default function Lista({ titulo, productos, datos, setDatos, otros, setOt
   return (
     <div className={estilos.lista}>
       <h1 className={pantalla.titulo}>{titulo}</h1>
-      <div className={estilos.buscador}>
+      <div data-guia="buscar-lista" className={estilos.buscador}>
         <Icono nombre="buscar" />
         <input
           value={texto}
@@ -100,7 +100,7 @@ export default function Lista({ titulo, productos, datos, setDatos, otros, setOt
         )}
       </div>
 
-      <div className={estilos.filtros} role="group" aria-label="Qué productos ver">
+      <div data-guia="filtros-lista" className={estilos.filtros} role="group" aria-label="Qué productos ver">
         {[{ id: "todos", nombre: "Todos" }, { id: "elegidos", nombre: `Elegidos (${elegidos})` }, ...CATEGORIAS].map(f => (
           <button
             key={f.id}

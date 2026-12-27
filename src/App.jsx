@@ -99,6 +99,7 @@ export default function App({ usuario, codigo }) {
   useEffect(() => escucharModo(usuario.email, setModo), [usuario.email]);
   const facil = modo === "facil";
   const seccion = facil && ["lista", "comparar", "marcas", "stats"].includes(categoria) ? "buscar" : categoria;
+  const pantallaGuia = seccion === "buscar" && enCarrito ? "carrito" : seccion;
 
   // ✅ precio de este mes de lo que compra el hogar. Espera un poco, para no demorar el arranque
   useEffect(() => {
@@ -1026,7 +1027,8 @@ const faltantes = sugeridos.filter(
     apagar={guia.apagar}
     verPaseo={pantalla => {
       setPaseoPedido(pantalla);
-      ir(pantalla);
+      ir(pantalla === "carrito" ? "buscar" : pantalla);
+      setEnCarrito(pantalla === "carrito");
     }}
   />
 
@@ -1122,13 +1124,13 @@ const faltantes = sugeridos.filter(
 
 
 {/* ✅ sin modo elegido todavía no se sabe qué explicar */}
-{modo && !enCarrito && (
+{modo && (
   <Paseo
-    key={`paseo-${seccion}`}
-    pantalla={seccion}
+    key={`paseo-${pantallaGuia}`}
+    pantalla={pantallaGuia}
     facil={facil}
     guia={guia}
-    pedido={paseoPedido === seccion}
+    pedido={paseoPedido === pantallaGuia}
     terminarPedido={() => setPaseoPedido(null)}
   />
 )}
