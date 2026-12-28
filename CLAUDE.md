@@ -29,8 +29,8 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 | `src/App.jsx` | Estado, suscripciones, autoselección, guardar, historial, WhatsApp, PDF, tema y modo administrador |
 | `src/components/Acceso.jsx` | Inicio de sesión con Google; muestra la app solo con sesión iniciada |
 | `src/components/ElegirHogar.jsx` | Antes de mostrar la app, averigua qué hogar usa la cuenta; la primera vez muestra la bienvenida. El administrador copia ahí sus datos |
-| `src/components/Bienvenida.jsx`, `src/utils/bienvenida.js` | La primera vez: para qué sirve la app, crear el hogar, sumar a alguien, bancos, sucursales y programas, modo y mensajes de ayuda. Se piden solo los pasos que faltan |
-| `src/components/Personas.jsx` | Solo para el administrador de la app: invitar cuentas de Gmail y quitar el acceso |
+| `src/components/Bienvenida.jsx`, `src/utils/bienvenida.js` | La primera vez: para qué sirve la app, crear el hogar, sumar a alguien, bancos, sucursales y programas, modo y mensajes de ayuda. Se piden solo los pasos que faltan. Para verla con una cuenta que ya tiene hogar: `?nuevo` en un enlace de prueba (`ENSAYO`), que no guarda nada; en producción no existe |
+| `src/components/Personas.jsx`, `src/utils/personas.js` | Solo para el administrador de la app: invitar cuentas de Gmail, ver juntas a las que comparten un hogar y quitar el acceso |
 | `src/components/AcercaDe.jsx` | Quién hizo la app y cómo avisar un problema, desde Más |
 | `src/components/MiHogar.jsx`, `SumarPersona.jsx` | Solo para quien creó el hogar: sumar a alguien con un código (también en la bienvenida), ver quiénes lo comparten y quitarlos |
 | `src/components/NombrePersona.jsx`, `src/hooks/usePersonas.js`, `src/services/personas.js` | Nombres de quienes comparten el hogar |

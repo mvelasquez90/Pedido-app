@@ -6,6 +6,7 @@ import useGuia from "../hooks/useGuia";
 import { auth } from "../services/firebase";
 import { guardarOpciones } from "../services/hogar";
 import { guardarModo } from "../services/usuario";
+import { ENSAYO } from "../utils/bienvenida";
 import { completarOpciones, LOCAL_Y_WEB } from "../utils/opciones";
 import estilos from "./Bienvenida.module.css";
 import { Medios, Programa, Seccion, Sucursales } from "./CamposOpciones";
@@ -66,7 +67,7 @@ export default function Bienvenida({ usuario, pasos, crear, terminar }) {
     e.preventDefault();
     if (ocupado) return;
     if (paso === "listo") terminar();
-    else if (paso === "supermercados") avanzarCon(() => guardarOpciones(opciones));
+    else if (paso === "supermercados") avanzarCon(() => ENSAYO || guardarOpciones(opciones));
     else if (paso === "hogar") {
       setOcupado(true);
       // ✅ si falla, la pantalla de error vuelve a preguntar todo: así no se crean dos
@@ -93,6 +94,7 @@ export default function Bienvenida({ usuario, pasos, crear, terminar }) {
           {pasos.map((p, i) => <i key={p} data-hecho={i <= indice} />)}
         </div>
 
+        {ENSAYO && <p className={`${detalle.texto} ${estilos.ensayo}`}><b>Ensayo:</b> no se guarda nada.</p>}
         <div ref={contenido} className={`${estilos.contenido} ${detalle.pantalla}`}>
           {paso === "inicio" ? (
             <>
@@ -175,7 +177,7 @@ export default function Bienvenida({ usuario, pasos, crear, terminar }) {
           ) : paso === "modo" ? (
             <>
               {titulo("¿Cómo querés usar la app?")}
-              <ElegirModo elegir={modo => { if (!ocupado) avanzarCon(() => guardarModo(usuario.email, modo)); }} />
+              <ElegirModo elegir={modo => { if (!ocupado) avanzarCon(() => (ENSAYO ? guia.apagar(guia.apagada) : guardarModo(usuario.email, modo))); }} />
             </>
           ) : (
             <>

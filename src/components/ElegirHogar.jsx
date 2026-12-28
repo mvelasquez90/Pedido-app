@@ -4,7 +4,7 @@ import { auth } from "../services/firebase";
 import { buscarHogar, crearHogar } from "../services/hogares";
 import { guardarNombre } from "../services/personas";
 import { usarHogar } from "../services/rutas";
-import { pasosDeBienvenida } from "../utils/bienvenida";
+import { ENSAYO, pasosDeBienvenida } from "../utils/bienvenida";
 import Bienvenida from "./Bienvenida";
 import estilos from "./ElegirHogar.module.css";
 import pantalla from "./Pantalla.module.css";
@@ -64,6 +64,7 @@ export default function ElegirHogar({ usuario, children }) {
           usuario={usuario}
           pasos={hogar.pasos}
           crear={async (nombre, persona) => {
+            if (ENSAYO) return true;
             const creado = await armar(nombre, persona);
             // ✅ los pasos siguen siendo los mismos: la bienvenida continúa donde estaba
             if (creado) setHogar(h => ({ ...creado, pasos: h.pasos }));

@@ -4,13 +4,21 @@ import { escucharInvitados, invitar, quitarAcceso } from "../services/hogares";
 import { guardarNombre } from "../services/personas";
 import { esMiHogar } from "../services/rutas";
 import { revisarGmail } from "../utils/correos";
+import { agruparPorHogar } from "../utils/personas";
 import estilos from "./Detalle.module.css";
 import pantalla from "./Pantalla.module.css";
 
-function estadoDe({ hogar, admin }) {
+// ✅ el nombre de los otros hogares no se puede leer: se los reconoce por quien los armó
+function tituloDe({ tipo, creador }) {
+  if (tipo === "mio") return "Tu hogar";
+  if (tipo === "pendiente") return "Con invitación";
+  return creador ? `Hogar de ${creador}` : "Otro hogar";
+}
+
+function detalleDe({ correo, admin, codigo }, { creador }) {
   if (admin) return "Administrador de la app";
-  if (!hogar) return "Con invitación: todavía no armó su hogar";
-  return esMiHogar(hogar) ? "En tu hogar" : "En otro hogar";
+  if (codigo) return "Se sumó con un código";
+  return correo === creador ? "Armó este hogar" : null;
 }
 
 function avisarPorWhatsApp(correo) {
@@ -119,23 +127,27 @@ export default function Personas({ correoPropio, nombres }) {
             </div>
           </form>
 
-          <section className={estilos.tarjeta}>
-            <h2>Con acceso ({personas.length})</h2>
-            {personas.map(p => (
-              <div key={p.correo} className={`${estilos.linea} ${estilos.separado}`}>
-                <b style={{ overflowWrap: "anywhere" }}>{nombres[p.correo] ? `${nombres[p.correo]} · ` : ""}{p.correo}</b>
-                <div className={estilos.texto}>{estadoDe(p)}</div>
-                {p.correo !== correoPropio.toLowerCase() && (
-                  <div className={estilos.grupo}>
-                    {!p.admin && (
-                      <button className={estilos.boton} onClick={() => avisarPorWhatsApp(p.correo)}>Avisar por WhatsApp</button>
-                    )}
-                    <button className={estilos.boton} onClick={() => quitar(p)} aria-label={`Quitar el acceso a ${p.correo}`}>Quitar</button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </section>
+          <h2 className={pantalla.subtitulo}>Con acceso ({personas.length})</h2>
+          {agruparPorHogar(personas, esMiHogar).map(grupo => (
+            <section key={grupo.hogar} className={estilos.tarjeta}>
+              <h2 style={{ overflowWrap: "anywhere" }}>{tituloDe(grupo)} ({grupo.personas.length})</h2>
+              {grupo.tipo === "pendiente" && <p className={estilos.texto}>Todavía no armaron su hogar.</p>}
+              {grupo.personas.map(p => (
+                <div key={p.correo} className={`${estilos.linea} ${estilos.separado}`}>
+                  <b style={{ overflowWrap: "anywhere" }}>{nombres[p.correo] ? `${nombres[p.correo]} · ` : ""}{p.correo}</b>
+                  <div className={estilos.texto}>{detalleDe(p, grupo)}</div>
+                  {p.correo !== correoPropio.toLowerCase() && (
+                    <div className={estilos.grupo}>
+                      {!p.admin && (
+                        <button className={estilos.boton} onClick={() => avisarPorWhatsApp(p.correo)}>Avisar por WhatsApp</button>
+                      )}
+                      <button className={estilos.boton} onClick={() => quitar(p)} aria-label={`Quitar el acceso a ${p.correo}`}>Quitar</button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </section>
+          ))}
         </>
       )}
     </div>

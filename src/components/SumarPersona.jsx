@@ -3,6 +3,7 @@ import toast from "react-hot-toast";
 import { anularCodigo, crearCodigo, escucharCodigo } from "../services/invitaciones";
 import { borrarNombrePorCodigo, guardarNombrePorCodigo } from "../services/personas";
 import { esAdministrador } from "../services/rutas";
+import { ENSAYO } from "../utils/bienvenida";
 import { mostrarCodigo } from "../utils/correos";
 import estilos from "./Detalle.module.css";
 
@@ -18,14 +19,14 @@ const cuando = fecha => fecha.toLocaleString("es-AR", { weekday: "long", hour: "
 // Suma a alguien al hogar con un código. Lo usan Mi hogar y la bienvenida (`breve`).
 export default function SumarPersona({ correoPropio, breve }) {
   const [nombre, setNombre] = useState("");
-  const [codigo, setCodigo] = useState(undefined); // undefined = cargando; null = no hay
+  const [codigo, setCodigo] = useState(ENSAYO ? null : undefined); // undefined = cargando; null = no hay
   const [fallo, setFallo] = useState(false);
   const [ocupado, setOcupado] = useState(false);
 
-  useEffect(() => escucharCodigo(correoPropio, setCodigo, error => {
+  useEffect(() => (ENSAYO ? undefined : escucharCodigo(correoPropio, setCodigo, error => {
     console.error(error);
     setFallo(true);
-  }), [correoPropio]);
+  })), [correoPropio]);
 
   async function hacer(accion, error) {
     setOcupado(true);
@@ -39,6 +40,7 @@ export default function SumarPersona({ correoPropio, breve }) {
   }
 
   async function generar() {
+    if (ENSAYO) return setCodigo({ codigo: "ENSAYO22", vence: new Date(Date.now() + 86400000) });
     const nuevo = await crearCodigo(correoPropio);
     // ✅ si falla, el código sirve igual: a la persona se le pregunta el nombre al entrar
     await guardarNombrePorCodigo(nuevo, nombre.trim()).catch(error => console.error(error));
@@ -46,6 +48,7 @@ export default function SumarPersona({ correoPropio, breve }) {
   }
 
   async function anular() {
+    if (ENSAYO) return setCodigo(null);
     await anularCodigo(codigo.codigo);
     await borrarNombrePorCodigo(codigo.codigo).catch(error => console.error(error));
   }

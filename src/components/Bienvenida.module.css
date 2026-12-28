@@ -43,6 +43,11 @@
   background: var(--verde);
 }
 
+.ensayo {
+  flex: none;
+  padding: 10px 20px 0;
+}
+
 .contenido {
   flex: 1;
   min-height: 0;

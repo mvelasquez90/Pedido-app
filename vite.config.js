@@ -1,3 +1,4 @@
+import process from 'node:process'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import preciosWeb from './api/precios-web.js'
@@ -27,4 +28,6 @@ const apiLocal = {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), apiLocal],
+  // El ensayo de la bienvenida (`?nuevo`) está solo en los enlaces de prueba de Vercel: en producción no se incluye.
+  define: { 'import.meta.env.ENSAYO': JSON.stringify(process.env.VERCEL_ENV === 'preview') },
 })
