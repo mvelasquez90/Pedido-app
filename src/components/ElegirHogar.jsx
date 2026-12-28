@@ -4,12 +4,13 @@ import { auth } from "../services/firebase";
 import { buscarHogar, crearHogar } from "../services/hogares";
 import { guardarNombre } from "../services/personas";
 import { usarHogar } from "../services/rutas";
+import { pasosDeBienvenida } from "../utils/bienvenida";
+import Bienvenida from "./Bienvenida";
 import estilos from "./ElegirHogar.module.css";
 import pantalla from "./Pantalla.module.css";
-import PrimerosPasos from "./PrimerosPasos";
 
-// Muestra la app cuando se sabe qué datos usa la cuenta. Si está invitada y todavía no
-// tiene hogar, primero lo crea.
+// Muestra la app cuando se sabe qué datos usa la cuenta. La primera vez, antes pasa por la bienvenida.
+// El administrador, en cambio, primero copia los datos de siempre a su hogar.
 export default function ElegirHogar({ usuario, children }) {
   const [hogar, setHogar] = useState(null);
   const [fallo, setFallo] = useState(false);
@@ -20,7 +21,7 @@ export default function ElegirHogar({ usuario, children }) {
   const aplicar = useCallback(resultado => {
     // ✅ antes de mostrar la app: sus lecturas ya salen del hogar que corresponde
     usarHogar(resultado);
-    setHogar(resultado);
+    setHogar({ ...resultado, pasos: pasosDeBienvenida(resultado) });
   }, []);
 
   const buscar = useCallback(() => {
@@ -32,32 +33,48 @@ export default function ElegirHogar({ usuario, children }) {
 
   useEffect(buscar, [buscar]);
 
-  async function crear(e) {
-    e.preventDefault();
-    setCreando(true);
+  // Devuelve el hogar creado, o null si falló.
+  async function armar(nombre, persona) {
     try {
-      const creado = await crearHogar(usuario, nombre.trim());
+      const creado = await crearHogar(usuario, nombre);
       usarHogar(creado);
       // ✅ si falla no se pierde el hogar: la app se lo vuelve a preguntar
-      await guardarNombre(usuario.email, persona.trim()).catch(error => console.error(error));
-      aplicar(creado);
+      await guardarNombre(usuario.email, persona).catch(error => console.error(error));
+      return creado;
     } catch (error) {
       console.error(error);
       setFallo(true);
+      return null;
     }
+  }
+
+  async function mudar(e) {
+    e.preventDefault();
+    setCreando(true);
+    const creado = await armar(nombre.trim(), persona.trim());
+    if (creado) aplicar(creado);
     setCreando(false);
   }
 
   const tema = localStorage.getItem("darkMode") === "true" ? "oscuro" : "claro";
-  if (hogar?.sinOpciones && !fallo) {
+  if (hogar?.pasos.length > 0 && !hogar.copiado && !fallo) {
     return (
-      <main data-tema={tema} className={estilos.primeros}>
-        <PrimerosPasos terminar={() => setHogar(h => ({ ...h, sinOpciones: false }))} />
+      <main data-tema={tema}>
+        <Bienvenida
+          usuario={usuario}
+          pasos={hogar.pasos}
+          crear={async (nombre, persona) => {
+            const creado = await armar(nombre, persona);
+            // ✅ los pasos siguen siendo los mismos: la bienvenida continúa donde estaba
+            if (creado) setHogar(h => ({ ...creado, pasos: h.pasos }));
+            return Boolean(creado);
+          }}
+          terminar={() => setHogar(h => ({ ...h, pasos: [] }))}
+        />
       </main>
     );
   }
   if (hogar && hogar.tipo !== "nuevo" && !hogar.copiado && !fallo) return children(hogar);
-  const mudar = hogar?.admin;
 
   return (
     <main data-tema={tema} className={estilos.pantalla}>
@@ -77,11 +94,9 @@ export default function ElegirHogar({ usuario, children }) {
           <button className={pantalla.lleno} style={{ flex: "none", padding: "0 32px" }} onClick={() => setHogar(h => ({ ...h, copiado: null }))}>Entrar</button>
         </>
       ) : (
-        <form onSubmit={crear} className={estilos.formulario}>
-          <h1 className={pantalla.titulo}>{mudar ? "Pasá tus datos a tu hogar" : "Armá tu hogar"}</h1>
-          <p>{mudar
-            ? "Se copian tus productos, listas, marcas, historial y opciones. Los originales no se borran."
-            : "Va a tener su propia lista, sus marcas y su historial. Empieza con productos comunes, que podés cambiar."}</p>
+        <form onSubmit={mudar} className={estilos.formulario}>
+          <h1 className={pantalla.titulo}>Pasá tus datos a tu hogar</h1>
+          <p>Se copian tus productos, listas, marcas, historial y opciones. Los originales no se borran.</p>
           <label>
             Tu nombre
             <input value={persona} onChange={e => setPersona(e.target.value)} maxLength={30} placeholder="Cómo te ven en tu hogar" />
@@ -91,7 +106,7 @@ export default function ElegirHogar({ usuario, children }) {
             <input value={nombre} onChange={e => setNombre(e.target.value)} maxLength={40} placeholder="Por ejemplo: Casa" autoFocus />
           </label>
           <button className={pantalla.lleno} disabled={!nombre.trim() || !persona.trim() || creando}>
-            {mudar ? (creando ? "Copiando..." : "Copiar mis datos") : (creando ? "Creando..." : "Crear hogar")}
+            {creando ? "Copiando..." : "Copiar mis datos"}
           </button>
         </form>
       )}

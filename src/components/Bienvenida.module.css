@@ -1,0 +1,157 @@
+/* Ventana sobre la pantalla: el contenido se desplaza y los botones quedan siempre a la vista */
+.fondo {
+  display: grid;
+  place-items: center;
+  height: 100dvh;
+  padding: 12px;
+  box-sizing: border-box;
+  background: #0d3f26;
+  color: var(--tinta);
+  font-family: var(--sans);
+  text-align: left;
+}
+
+.ventana {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  max-height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--fondo);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+
+.avance {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  padding: 16px 20px 0;
+}
+
+.avance i {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--linea);
+}
+
+.avance i[data-hecho="true"] {
+  background: var(--verde);
+}
+
+.contenido {
+  flex: 1;
+  min-height: 0;
+  padding: 18px 20px;
+  overflow-y: auto;
+}
+
+.contenido h1:focus {
+  outline: 0;
+}
+
+.logo {
+  display: block;
+  margin-bottom: 12px;
+}
+
+.funciones {
+  margin: 8px 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.funciones li {
+  display: flex;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.funciones svg {
+  flex: none;
+  color: var(--verde);
+}
+
+.campos {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.campos label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.supermercado:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.saludo {
+  margin: 20px 0 4px;
+  font-size: 17px;
+  text-align: center;
+}
+
+.saludo b {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--verde);
+  font-size: 20px;
+}
+
+.error {
+  margin-bottom: 0;
+  padding: 0 20px;
+}
+
+.botones {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--linea);
+}
+
+.botones button:first-child:not(:last-child) {
+  min-height: 52px;
+}
+
+.botones button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.botones button:focus-visible {
+  outline: 3px solid var(--verde);
+  outline-offset: 1px;
+}
+
+/* Celular acostado: menos margen, para que entre más contenido */
+@media (max-height: 500px) {
+  .fondo {
+    padding: 6px;
+  }
+
+  .ventana {
+    max-width: 760px;
+  }
+
+  .avance {
+    padding-top: 10px;
+  }
+
+  .logo {
+    display: none;
+  }
+
+  .botones {
+    padding-block: 6px 8px;
+  }
+}

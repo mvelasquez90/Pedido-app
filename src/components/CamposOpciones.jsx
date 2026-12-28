@@ -2,7 +2,7 @@ import { useState } from "react";
 import { CUENTAS_PATAGONIA, MEDIOS } from "../utils/bancos";
 import estilos from "./Detalle.module.css";
 
-// Campos que comparten Opciones y la pantalla de la primera vez.
+// Campos que comparten Opciones y la bienvenida.
 
 // Programas de socios que se pueden tener en cuenta.
 const PROGRAMAS = {

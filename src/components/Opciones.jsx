@@ -6,6 +6,7 @@ import { CON_ARMADO, CON_ENVIO, EN_LOCAL, LOCAL_Y_WEB, SUPERMERCADOS, USOS, falt
 import ancho from "./Ancho.module.css";
 import { ConAyuda, Medios, Programa, Seccion, Sucursales } from "./CamposOpciones";
 import estilos from "./Detalle.module.css";
+import Fila from "./Fila";
 import pantalla from "./Pantalla.module.css";
 
 function Numero({ texto, signo, valor, cambiar, ayuda }) {
@@ -28,8 +29,8 @@ function Numero({ texto, signo, valor, cambiar, ayuda }) {
 }
 
 // `borrador` guarda los cambios sin guardar, para no perderlos al cambiar de pestaña.
-// `facil`: solo compra presencial, sin costos de pedidos web.
-export default function Opciones({ facil, opciones, borrador, setBorrador }) {
+// `facil`: solo compra presencial, sin costos de pedidos web. `guia`: hooks/useGuia.js.
+export default function Opciones({ guia, facil, opciones, borrador, setBorrador }) {
   const [guardando, setGuardando] = useState(false);
 
   if (!opciones) {
@@ -278,6 +279,15 @@ export default function Opciones({ facil, opciones, borrador, setBorrador }) {
       </div>
       </div>
       </div>
+
+      {/* ✅ no es del hogar: se guarda al tocarlo, en este celular */}
+      <Fila
+        icono="info"
+        texto="Mensajes de ayuda"
+        detalle={`${guia.apagada ? "No se muestran" : "Te explican cada pantalla la primera vez"}. Vale solo para vos y en este equipo`}
+        activo={!guia.apagada}
+        alTocar={() => guia.apagar(!guia.apagada)}
+      />
     </div>
   );
 }

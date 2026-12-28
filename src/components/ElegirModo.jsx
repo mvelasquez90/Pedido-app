@@ -47,7 +47,7 @@ export default function ElegirModo({ actual, elegir }) {
             Recordá <b>iniciar sesión con tu cuenta en la página del supermercado</b> y elegir la opción correcta:
             tu sucursal y si retirás o te lo envían. Si no, los precios y las ofertas pueden ser otros.
           </p>
-          <button className={estilos.principal} onClick={() => elegir("completo")}>Entendido, usar modo completo</button>
+          <button className={estilos.principal} onClick={() => { setAvisar(false); elegir("completo"); }}>Entendido, usar modo completo</button>
         </Hoja>
       )}
     </div>
