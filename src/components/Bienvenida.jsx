@@ -31,6 +31,7 @@ export default function Bienvenida({ usuario, pasos, crear, terminar }) {
   const [persona, setPersona] = useState(() => (usuario.displayName || "").split(" ")[0]);
   const [nombre, setNombre] = useState("");
   const [opciones, setOpciones] = useState(() => completarOpciones());
+  const [modo, setModo] = useState(null);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState("");
   const guia = useGuia(usuario.email);
@@ -38,7 +39,7 @@ export default function Bienvenida({ usuario, pasos, crear, terminar }) {
   const paso = pasos[indice];
   const ciudad = ciudades.find(c => c.id === opciones.ciudad);
   // ✅ el hogar se crea una sola vez: no se vuelve a ese paso
-  const puedeVolver = indice > 0 && paso !== "listo" && pasos[indice - 1] !== "hogar";
+  const puedeVolver = indice > 0 && pasos[indice - 1] !== "hogar";
 
   useEffect(() => {
     contenido.current.scrollTop = 0;
@@ -75,7 +76,17 @@ export default function Bienvenida({ usuario, pasos, crear, terminar }) {
         mover(1);
         setOcupado(false);
       }
-    } else mover(1);
+    } else {
+      // ✅ en el ensayo, los mensajes de ayuda empiezan activados y sin ver, como en una cuenta nueva
+      if (ENSAYO && paso === "inicio") guia.apagar(false);
+      mover(1);
+    }
+  }
+
+  function elegirModo(elegido) {
+    if (ocupado) return;
+    setModo(elegido);
+    avanzarCon(() => ENSAYO || guardarModo(usuario.email, elegido));
   }
 
   function cambiarSupermercado(cadena, cambios) {
@@ -177,13 +188,16 @@ export default function Bienvenida({ usuario, pasos, crear, terminar }) {
           ) : paso === "modo" ? (
             <>
               {titulo("¿Cómo querés usar la app?")}
-              <ElegirModo elegir={modo => { if (!ocupado) avanzarCon(() => (ENSAYO ? guia.apagar(guia.apagada) : guardarModo(usuario.email, modo))); }} />
+              <ElegirModo elegir={elegirModo} />
             </>
           ) : (
             <>
               <img src="/favicon.svg" alt="" width={64} height={64} className={estilos.logo} />
               {titulo(persona.trim() ? `¡Listo, ${persona.trim()}!` : "¡Listo!")}
-              <p className={detalle.texto}>Tu perfil ya está preparado para usar la app.</p>
+              <p className={detalle.texto}>
+                Tu perfil ya está preparado para usar la app.
+                {modo && <> Elegiste el <b>modo {modo === "facil" ? "fácil" : "completo"}</b>: lo podés cambiar cuando quieras en Más &gt; Opciones.</>}
+              </p>
               <section className={detalle.tarjeta}>
                 <label className={detalle.casilla}>
                   <input type="checkbox" checked={!guia.apagada} onChange={() => guia.apagar(!guia.apagada)} />

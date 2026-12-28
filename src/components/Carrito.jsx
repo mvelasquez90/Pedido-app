@@ -8,7 +8,7 @@ import { armarElegido, armarPlanes, cotizar, listaDelCarrito, nombreDe, nombreEn
 import { proximosDias } from "../utils/fecha";
 import { cuantos, describirGastos, enKilos, juntar, PARADAS, pesos } from "../utils/formato";
 import { EN_LOCAL, faltaEnvio, gastosWeb, MINIMO_WEB, SUPERMERCADOS } from "../utils/opciones";
-import { catalogoConOfertas, usaPlus, usaSucursalPlus } from "../utils/plus";
+import { catalogoConOfertas, necesitaPlus, usaPlus } from "../utils/plus";
 import { armarCarrito, CON_CARRITO, enlaceBusqueda } from "../utils/web";
 import ancho from "./Ancho.module.css";
 import Contador from "./Contador";
@@ -54,7 +54,7 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
   const { usaPromos, buscando, promosDe } = usePromosPorLugar(opciones);
 
   const hoy = new Date().toLocaleDateString("sv");
-  const datosPlus = usePlus(usaSucursalPlus(opciones));
+  const datosPlus = usePlus(necesitaPlus(opciones));
   const plus = usaPlus(opciones) ? datosPlus : null;
   const catalogo = useMemo(() => catalogoConOfertas(oficial, datosPlus, hoy), [oficial, datosPlus, hoy]);
 

@@ -123,7 +123,7 @@ export function calcularCantidades(resultados, cantidades, { catalogo, web, opci
     // ✅ lo que se vende por peso tiene un código de cada cadena: está en una sola
     const pieza = (r.producto.porPeso && (r.pieza || r.precios[0]?.pieza)) || null;
     const { precios, agotados } = cantidad === inicial ? r : consultar(r.producto, cantidad);
-    const finales = cantidad === inicial ? precios : sumarPlus(precios, r.producto, plus, hoy, cantidad);
+    const finales = cantidad === inicial ? precios : sumarPlus(precios, r.producto, plus, hoy, opciones, cantidad);
     return { ...r, pieza, agotados, precios: pieza ? finales.map(p => porPiezas(p, pieza)) : finales };
   });
 }
@@ -158,7 +158,7 @@ export function buscarPrecios(texto, { catalogo, web, opciones, plus, hoy, local
     .map(producto => {
       const cantidad = paraUnidades(unidades, producto);
       const { precios, agotados } = consultar(producto, cantidad);
-      return { producto, precios: sumarPlus(precios, producto, plus, hoy, cantidad), agotados };
+      return { producto, precios: sumarPlus(precios, producto, plus, hoy, opciones, cantidad), agotados };
     })
     .map(resultado => ({
       ...resultado,

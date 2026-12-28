@@ -1,7 +1,8 @@
 import { precioPorMedida } from "./comparador";
 import { medidaComparable } from "./medidas";
 
-// La web se lee solo para esta sucursal: 13 de Diciembre 150.
+// La web se lee solo para esta sucursal: 13 de Diciembre 150. Su precio común y sus 3x2 valen ahí;
+// PLUS se aplica en todas (informado por el usuario el 28/12/2026).
 export const SUCURSAL_PLUS = "anonima-1-021";
 const DIAS_A_LA_VISTA = 3;
 
@@ -15,12 +16,17 @@ export function leerPlus(guardado) {
 }
 
 // Si se compra en la sucursal que se lee de la web.
-export function usaSucursalPlus({ supermercados: { anonima } }) {
+function usaSucursalPlus({ supermercados: { anonima } }) {
   return anonima.uso !== "no" && (!anonima.sucursales.length || anonima.sucursales.includes(SUCURSAL_PLUS));
 }
 
-export function usaPlus(opciones) {
-  return usaSucursalPlus(opciones) && opciones.supermercados.anonima.socio;
+export function usaPlus({ supermercados: { anonima } }) {
+  return anonima.uso !== "no" && Boolean(anonima.socio);
+}
+
+// Si hace falta traer lo que se lee de la web.
+export function necesitaPlus(opciones) {
+  return usaSucursalPlus(opciones) || usaPlus(opciones);
 }
 
 // Pone el precio común leído hoy en la web de esa sucursal, que es el mismo que informa en los
@@ -55,7 +61,7 @@ export function faltaPlus({ ean, porPeso }, plus, hoy) {
 
 // Suma el precio PLUS al de La Anónima, por `cantidad` unidades. Solo cuenta para elegir el más
 // barato si se capturó hoy y vale llevando esa cantidad; si no, queda como dato. El precio oficial se conserva en `sinPlus`.
-export function sumarPlus(precios, producto, plus, hoy, cantidad = 1) {
+export function sumarPlus(precios, producto, plus, hoy, opciones, cantidad = 1) {
   const dato = plus?.productos.get(producto.ean);
   const dias = plus ? Math.round((Date.parse(hoy) - Date.parse(plus.fecha)) / 86400000) : 0;
   // ✅ lo que se vende por peso tiene el precio de 1 kilo: no se puede comparar así
@@ -64,10 +70,10 @@ export function sumarPlus(precios, producto, plus, hoy, cantidad = 1) {
   const [precio, minimo, base] = dato;
   const verificado = dias === 0;
   const oficial = precios.find(p => p.cadena === "anonima");
-  // ✅ la web lo tiene hoy, aunque el archivo oficial no lo informe
-  const actual = oficial || (verificado && { cadena: "anonima", sucursal: SUCURSAL_PLUS, medida: medidaComparable(producto), total: base * cantidad });
+  // ✅ la web lo tiene hoy, aunque el archivo oficial no lo informe. En otra sucursal no se sabe si está
+  const actual = oficial || (verificado && usaSucursalPlus(opciones) && { cadena: "anonima", sucursal: SUCURSAL_PLUS, medida: medidaComparable(producto), total: base * cantidad });
   if (!actual) return precios;
-  // ✅ otra sucursal puede tener una oferta mejor que el PLUS de esta
+  // ✅ una oferta para todos puede ser mejor que el PLUS
   if (precio * cantidad >= actual.total) return precios;
 
   const datosPlus = { precio, minimo, verificado, fecha: plus.fecha, descuento: Math.round((1 - precio / base) * 100) };
@@ -81,7 +87,7 @@ export function sumarPlus(precios, producto, plus, hoy, cantidad = 1) {
     total,
     precioPorMedida: precioPorMedida({ ...actual, total }, cantidad),
     plus: datosPlus,
-    ...(cuenta && { sinPlus: actual.total, promo: null, conMas: null, varia: false, soloAhi: false, sucursal: SUCURSAL_PLUS })
+    ...(cuenta && { sinPlus: actual.total, promo: null, conMas: null, varia: false, soloAhi: false })
   };
   return [...precios.filter(p => p !== oficial), nuevo].sort((a, b) => a.total - b.total);
 }
@@ -93,8 +99,9 @@ export function catalogoConPlus(catalogo, plus) {
     ...catalogo,
     precioEn(producto, sucursal) {
       const oficial = catalogo.precioEn(producto, sucursal);
-      const dato = sucursal === SUCURSAL_PLUS && !producto.porPeso && plus.productos.get(producto.ean);
-      if (!dato) return oficial;
+      const dato = sucursal.startsWith("anonima-") && !producto.porPeso && plus.productos.get(producto.ean);
+      // ✅ si otra sucursal no lo informa, no se sabe si lo tiene
+      if (!dato || (!oficial && sucursal !== SUCURSAL_PLUS)) return oficial;
 
       const [precio, minimo, base] = dato;
       const promo = { precio, minimo, texto: "PLUS", plus: true, desde: plus.fecha, hasta: plus.fecha };

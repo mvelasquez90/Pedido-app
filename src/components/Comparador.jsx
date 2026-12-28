@@ -12,7 +12,7 @@ import { describirGastos, describirSucursal, fechaCorta, pesos, POR_MEDIDA, porM
 import { normalizarItem } from "../utils/items";
 import { describirCompra, describirOpcion } from "../utils/marcas";
 import { faltaEnvio, gastosWeb, MINIMO_WEB, SUPERMERCADOS } from "../utils/opciones";
-import { catalogoConOfertas, catalogoConPlus, faltaPlus, usaPlus, usaSucursalPlus } from "../utils/plus";
+import { catalogoConOfertas, catalogoConPlus, faltaPlus, necesitaPlus, usaPlus } from "../utils/plus";
 import ancho from "./Ancho.module.css";
 import Contador from "./Contador";
 import estilos from "./Detalle.module.css";
@@ -514,7 +514,7 @@ export default function Comparador({
 
   const fechaHoy = new Date().toLocaleDateString("sv");
   const conPlus = Boolean(opciones) && usaPlus(opciones);
-  const plus = usePlus(Boolean(opciones) && usaSucursalPlus(opciones));
+  const plus = usePlus(Boolean(opciones) && necesitaPlus(opciones));
   const catalogo = useMemo(() => {
     const conOfertas = catalogoConOfertas(oficial, plus, fechaHoy);
     return conPlus ? catalogoConPlus(conOfertas, plus) : conOfertas;

@@ -30,7 +30,7 @@ function Numero({ texto, signo, valor, cambiar, ayuda }) {
 
 // `borrador` guarda los cambios sin guardar, para no perderlos al cambiar de pestaña.
 // `facil`: solo compra presencial, sin costos de pedidos web. `guia`: hooks/useGuia.js.
-export default function Opciones({ guia, facil, opciones, borrador, setBorrador }) {
+export default function Opciones({ guia, verModo, facil, opciones, borrador, setBorrador }) {
   const [guardando, setGuardando] = useState(false);
 
   if (!opciones) {
@@ -280,7 +280,13 @@ export default function Opciones({ guia, facil, opciones, borrador, setBorrador 
       </div>
       </div>
 
-      {/* ✅ no es del hogar: se guarda al tocarlo, en este celular */}
+      {/* ✅ lo de abajo no es del hogar: es de cada persona, y se guarda al tocarlo */}
+      <Fila
+        icono="local"
+        texto="Modo de uso"
+        detalle={`${facil ? "Fácil: solo compra presencial" : "Completo: compra web y presencial"}. Vale solo para vos`}
+        alTocar={verModo}
+      />
       <Fila
         icono="info"
         texto="Mensajes de ayuda"

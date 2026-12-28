@@ -22,7 +22,7 @@ export default function ElegirModo({ actual, elegir }) {
   return (
     <div className={estilos.pantalla}>
       <p className={estilos.texto}>
-        {!actual && <><b>Después lo podés cambiar</b> cuando quieras, desde Más &gt; Modo de uso, sin perder nada. </>}
+        {!actual && <><b>Después lo podés cambiar</b> cuando quieras, desde Más &gt; Opciones, sin perder nada. </>}
         Es solo para vos: cada persona del hogar elige el suyo, y no cambia lo que ven los demás.
       </p>
       {Object.entries(MODOS).map(([id, { nombre, texto, incluye }]) => (

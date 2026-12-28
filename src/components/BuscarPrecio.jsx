@@ -10,7 +10,7 @@ import { describirGastos, describirSucursal, fechaCorta, enKilos, pesos, POR_MED
 import { describirOpcion } from "../utils/marcas";
 import { EN_LOCAL, gastosWeb, MINIMO_WEB, SUPERMERCADOS } from "../utils/opciones";
 import { paraUnidades } from "../utils/packs";
-import { catalogoConOfertas, faltaPlus, usaPlus, usaSucursalPlus } from "../utils/plus";
+import { catalogoConOfertas, faltaPlus, necesitaPlus, usaPlus } from "../utils/plus";
 import { armarCarrito, CON_CARRITO, enlaceBusqueda } from "../utils/web";
 import ancho from "./Ancho.module.css";
 import Carrito from "./Carrito";
@@ -466,7 +466,7 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto, presencial, fa
   // ✅ cuáles se muestran lo deciden el precio oficial y PLUS: si no, cambiarían al llegar los de la web
   const hoy = new Date().toLocaleDateString("sv");
   const conPlus = usaPlus(opciones);
-  const datos = usePlus(usaSucursalPlus(opciones));
+  const datos = usePlus(necesitaPlus(opciones));
   const plus = conPlus ? datos : null;
   const catalogo = useMemo(() => catalogoConOfertas(oficial, datos, hoy), [oficial, datos, hoy]);
   // ✅ donde se está comprando, si se sigue usando

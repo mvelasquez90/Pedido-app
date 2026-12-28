@@ -22,7 +22,7 @@ export function cotizar(items, datos) {
     const consultar = preciosPorSupermercado(propios);
     return calcularCantidades(productos.map((producto, i) => {
       const { precios, agotados } = consultar(producto, 1);
-      return { producto, agotados, pieza: piezas[i], precios: sumarPlus(precios, producto, datos.plus, datos.hoy, 1) };
+      return { producto, agotados, pieza: piezas[i], precios: sumarPlus(precios, producto, datos.plus, datos.hoy, datos.opciones, 1) };
     }), cantidades, propios);
   };
   const porWeb = calcular(false);

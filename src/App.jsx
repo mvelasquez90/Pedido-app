@@ -1041,6 +1041,7 @@ const faltantes = sugeridos.filter(
 ) : seccion === "opciones" ? (
   <Opciones
     guia={guia}
+    verModo={() => ir("modo")}
     facil={facil}
     opciones={opciones}
     borrador={opcionesSinGuardar}
