@@ -1,8 +1,8 @@
 import { precioPorMedida } from "./comparador";
 import { medidaComparable } from "./medidas";
 
-// La web se lee solo para esta sucursal: 13 de Diciembre 150. Su precio común y sus 3x2 valen ahí;
-// PLUS se aplica en todas (informado por el usuario el 28/12/2026).
+// La web se lee solo para esta sucursal: 13 de Diciembre 150. Su precio común vale solo ahí;
+// PLUS y las ofertas 3x2 y 6x5 se aplican en todas (informado por el usuario el 28/12/2026).
 export const SUCURSAL_PLUS = "anonima-1-021";
 const DIAS_A_LA_VISTA = 3;
 
@@ -24,30 +24,30 @@ export function usaPlus({ supermercados: { anonima } }) {
   return anonima.uso !== "no" && Boolean(anonima.socio);
 }
 
-// Si hace falta traer lo que se lee de la web.
-export function necesitaPlus(opciones) {
-  return usaSucursalPlus(opciones) || usaPlus(opciones);
+// Si hace falta traer lo que se lee de la web: las 3x2 valen también sin ser socio.
+export function necesitaPlus({ supermercados: { anonima } }) {
+  return anonima.uso !== "no";
 }
 
 // Pone el precio común leído hoy en la web de esa sucursal, que es el mismo que informa en los
-// oficiales (visto el 26/12/2026) pero sin atraso, y suma sus ofertas 3x2 y 6x5. Vale solo ese día.
+// oficiales (visto el 26/12/2026) pero sin atraso, y suma en todas las ofertas 3x2 y 6x5. Vale solo ese día.
 export function catalogoConOfertas(catalogo, plus, hoy) {
   if (!catalogo || plus?.fecha !== hoy) return catalogo;
   return {
     ...catalogo,
     precioEn(producto, sucursal) {
       const oficial = catalogo.precioEn(producto, sucursal);
-      if (sucursal !== SUCURSAL_PLUS || producto.porPeso) return oficial;
+      if (!sucursal.startsWith("anonima-") || producto.porPeso) return oficial;
       const porCantidad = plus.porCantidad.get(producto.ean);
+      const oferta = porCantidad && { precio: porCantidad[0], minimo: porCantidad[1], texto: "", diaria: true, desde: hoy, hasta: hoy };
+      if (sucursal !== SUCURSAL_PLUS) return oficial && oferta ? { ...oficial, promos: [...(oficial.promos || []), oferta] } : oficial;
+
       const lista = (porCantidad || plus.productos.get(producto.ean))?.[2];
       if (!lista) return oficial;
 
       // ✅ el de hoy ya trae el descuento de llevar uno: del oficial quedan solo las ofertas por cantidad
       const promos = (oficial?.promos || []).filter(p => p.minimo > 1);
-      if (porCantidad) {
-        const [precio, minimo] = porCantidad;
-        promos.push({ precio, minimo, texto: "", diaria: true, desde: hoy, hasta: hoy });
-      }
+      if (oferta) promos.push(oferta);
       return { ...oficial, lista, promos, deHoy: true };
     }
   };
