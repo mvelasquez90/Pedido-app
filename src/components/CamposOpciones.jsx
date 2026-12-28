@@ -6,8 +6,8 @@ import estilos from "./Detalle.module.css";
 
 // Programas de socios que se pueden tener en cuenta.
 const PROGRAMAS = {
-  anonima: { texto: "Tengo PLUS", ayuda: "Se usa en Buscar y Comparar, con los precios de la sucursal 13 de Diciembre 150.", masAyuda: "Es el programa de precios más bajos para socios de La Anónima. Marcado, cuenta esos precios para decirte dónde conviene. Marcalo solo si sos socio: si no, en la caja vas a pagar más de lo que dice la app." },
-  masonline: { texto: "Tengo MasClub", ayuda: "Suma sus descuentos por día a las promociones. No se restan del total de Comparar.", masAyuda: "Es el programa de socios de ChangoMás. Por ejemplo, un día puede haber 15% en lácteos. En Buscar te estimamos el precio con ese descuento, y en Comparar lo mostramos junto a las promos, sin restarlo." },
+  anonima: { texto: "Tengo PLUS", ayuda: "Suma los precios PLUS en Buscar y en Comparar.", masAyuda: "Es el programa de precios más bajos para socios de La Anónima. Marcado, cuenta esos precios para decirte dónde conviene. Marcalo solo si sos socio: si no, en la caja vas a pagar más de lo que dice la app." },
+  masonline: { texto: "Tengo MasClub", ayuda: "Suma sus descuentos de cada día. En Comparar se muestran aparte del total.", masAyuda: "Es el programa de socios de ChangoMás. Por ejemplo, un día puede haber 15% en lácteos. En Buscar te mostramos el precio con ese descuento. En Comparar va junto a las promos de los bancos, sin restarlo del total, porque depende de qué día compres y hay productos que no entran." },
   carrefour: { texto: "Tengo Mi Carrefour", ayuda: "Se aplican sus descuentos.", masAyuda: "Es el programa gratuito de Carrefour. Si lo marcás, los precios incluyen los descuentos que son solo para socios. Sin marcarlo, igual te avisamos cuánto saldría con él." }
 };
 
