@@ -73,7 +73,11 @@ export default function SumarPersona({ correoPropio, breve }) {
       ) : codigo ? (
         <>
           <p style={{ margin: "12px 0 4px", fontSize: 28, fontWeight: 700, letterSpacing: 2, textAlign: "center" }}>{mostrarCodigo(codigo.codigo)}</p>
-          <p className={`${estilos.texto} ${estilos.centrado}`}>Sirve para una sola persona. Vence el {cuando(codigo.vence)}. Se manda por WhatsApp en dos mensajes, para que sea fácil copiar el código.</p>
+          <p className={estilos.texto} style={{ textAlign: "center" }}>Sirve para una sola persona. Vence el {cuando(codigo.vence)}.</p>
+          <ol className={estilos.texto} style={{ margin: "14px 0", paddingLeft: 20, display: "grid", gap: 6 }}>
+            <li>Tocá <b>Enviar invitación</b> y elegí a la persona en WhatsApp. Le llega el enlace para entrar a la app.</li>
+            <li>Volvé acá y tocá <b>Enviar código</b>. Le llega solo el código, en otro mensaje, para que lo pueda copiar más fácil.</li>
+          </ol>
           <div className={estilos.grupo}>
             <button className={estilos.principal} onClick={() => enviarPorWhatsApp(invitacion())}>1. Enviar invitación</button>
             <button className={estilos.principal} onClick={() => enviarPorWhatsApp(mostrarCodigo(codigo.codigo))}>2. Enviar código</button>
