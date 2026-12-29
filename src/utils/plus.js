@@ -59,6 +59,16 @@ export function faltaPlus({ ean, porPeso }, plus, hoy) {
     && !plus.productos.has(ean) && !plus.porCantidad.has(ean);
 }
 
+// Lo que saldría esa cantidad con el precio PLUS capturado hoy; null si no se conoce o no alcanza la cantidad mínima.
+export function totalConPlus(producto, plus, hoy, cantidad) {
+  const dato = plus?.fecha === hoy && !producto.porPeso && plus.productos.get(producto.ean);
+  if (!dato || dato[1] > cantidad) return null;
+  const [precio, minimo, base] = dato;
+  // ✅ con "llevando 2" y 3 unidades, la que no completa el par va sin PLUS
+  const sinPar = cantidad % minimo;
+  return (cantidad - sinPar) * precio + sinPar * base;
+}
+
 // Suma el precio PLUS al de La Anónima, por `cantidad` unidades. Solo cuenta para elegir el más
 // barato si se capturó hoy y vale llevando esa cantidad; si no, queda como dato. El precio oficial se conserva en `sinPlus`.
 export function sumarPlus(precios, producto, plus, hoy, opciones, cantidad = 1) {
@@ -77,10 +87,8 @@ export function sumarPlus(precios, producto, plus, hoy, opciones, cantidad = 1) 
   if (precio * cantidad >= actual.total) return precios;
 
   const datosPlus = { precio, minimo, verificado, fecha: plus.fecha, descuento: Math.round((1 - precio / base) * 100) };
-  // ✅ con "llevando 2" y 3 unidades, la que no completa el par va sin PLUS
-  const sinPar = cantidad % minimo;
-  const conPlus = (cantidad - sinPar) * precio + sinPar * base;
-  const cuenta = verificado && minimo <= cantidad && conPlus < actual.total;
+  const conPlus = totalConPlus(producto, plus, hoy, cantidad);
+  const cuenta = conPlus !== null && conPlus < actual.total;
   const total = cuenta ? conPlus : actual.total;
   const nuevo = {
     ...actual,

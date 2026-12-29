@@ -9,12 +9,14 @@ import { proximosDias } from "../utils/fecha";
 import { cuantos, describirGastos, enKilos, juntar, PARADAS, pesos } from "../utils/formato";
 import { EN_LOCAL, faltaEnvio, gastosWeb, MINIMO_WEB, SUPERMERCADOS } from "../utils/opciones";
 import { catalogoConOfertas, necesitaPlus, usaPlus } from "../utils/plus";
+import { ahorroConPrograma } from "../utils/programas";
 import { programasDe, programaUsado } from "../utils/tenencias";
 import { armarCarrito, CON_CARRITO, enlaceBusqueda } from "../utils/web";
 import ancho from "./Ancho.module.css";
 import Contador from "./Contador";
 import estilos from "./Detalle.module.css";
 import Plan from "./Plan";
+import SiTuvieras from "./SiTuvieras";
 
 const MAXIMO = 99;
 
@@ -52,7 +54,7 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
   const [guardando, setGuardando] = useState(false);
   const [dias] = useState(proximosDias);
   const [fecha, setFecha] = useState(dias[0].fecha);
-  const { usaPromos, buscando, promosDe } = usePromosPorLugar(opciones);
+  const { usaPromos, buscando, promosDe, clubDe } = usePromosPorLugar(opciones);
 
   const hoy = new Date().toLocaleDateString("sv");
   const datosPlus = usePlus(necesitaPlus(opciones));
@@ -82,6 +84,10 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
   // ✅ en el carrito web también cuenta lo que devuelven después: ahí se muestran los dos montos
   const descontar = (cadena, compras, local) =>
     estimarCompra(promosDe(cadena, fecha, local).filter(p => !local || !p.despues), compras.map(comoCompra));
+
+  const ahorrarCon = (cadena, compras, local) => ahorroConPrograma(cadena, compras, {
+    opciones, plus: datosPlus, hoy, promos: promosDe(cadena, fecha, local).filter(p => !local || !p.despues), deClub: clubDe(fecha, local)
+  });
 
   const marcados = valenIr(productos);
   const valeIr = ean => carritos.presencial[ean]?.solo ?? marcados.has(ean);
@@ -277,6 +283,7 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
                   <h3 style={{ margin: "14px 0 6px" }}>Como lo armaste</h3>
                   <Plan
                     programas={programas}
+                    ahorrarCon={l => ahorrarCon(l.cadena, l.compras, true)}
                     plan={armado}
                     elegido={armado === elegido}
                     elegir={() => setClave("propio")}
@@ -289,6 +296,7 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
               {uno.map((p, i) => (
                 <Plan
                   programas={programas}
+                  ahorrarCon={l => ahorrarCon(l.cadena, l.compras, true)}
                   key={claveDe(p)}
                   plan={p}
                   elegido={p === elegido}
@@ -306,6 +314,7 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
                     <h3 style={{ margin: "14px 0 6px" }}>Repartido en {PARADAS[p.lugares.length]}</h3>
                     <Plan
                       programas={programas}
+                      ahorrarCon={l => ahorrarCon(l.cadena, l.compras, true)}
                       plan={p}
                       elegido={p === elegido}
                       elegir={() => setClave(claveDe(p))}
@@ -358,6 +367,7 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
                 {Math.round(l.enSuWeb) > Math.round(l.subtotal) && <div className={estilos.oferta}>−{pesos(l.enSuWeb - l.subtotal)}: ofertas pagando con {programas.banco}</div>}
                 {l.promo && <div className={estilos.oferta}>{describirPromo(l.promo)}</div>}
                 {programaUsado(l.conPrecio, programas) && <div className={estilos.oferta}>Precios con {programaUsado(l.conPrecio, programas)}</div>}
+                <SiTuvieras ahorro={ahorrarCon(l.cadena, l.conPrecio, false)} />
                 {Math.round(l.sinPromo) > Math.round(l.total) && (
                   <>
                     <div className={estilos.extremos}><b>Vas a pagar</b><b>{pesos(l.total)}</b></div>

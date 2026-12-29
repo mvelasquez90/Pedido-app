@@ -8,11 +8,12 @@ import { describirCon, estimarCompra } from "../utils/bancos";
 import { armarRenglones, comparar, juntarCantidades } from "../utils/comparador";
 import { FAVORITO_JUMBO } from "../utils/favorito";
 import { atrasados } from "../utils/actualizacion";
-import { describirGastos, describirSucursal, fechaCorta, pesos, POR_MEDIDA, porMedida } from "../utils/formato";
+import { cuantos, describirGastos, describirSucursal, fechaCorta, pesos, POR_MEDIDA, porMedida } from "../utils/formato";
 import { normalizarItem } from "../utils/items";
 import { describirCompra, describirOpcion } from "../utils/marcas";
 import { faltaEnvio, gastosWeb, MINIMO_WEB, SUPERMERCADOS } from "../utils/opciones";
 import { catalogoConOfertas, catalogoConPlus, faltaPlus, necesitaPlus, usaPlus } from "../utils/plus";
+import { ahorroConPrograma, PROGRAMAS_SOCIOS } from "../utils/programas";
 import { programasDe } from "../utils/tenencias";
 import ancho from "./Ancho.module.css";
 import Contador from "./Contador";
@@ -24,6 +25,7 @@ import EstadoPrecios from "./EstadoPrecios";
 import Icono from "./Icono";
 import pantalla from "./Pantalla.module.css";
 import PromosBancarias from "./PromosBancarias";
+import SiTuvieras from "./SiTuvieras";
 import { armarCarrito, armarPedidos, CON_BUSCADOR, CON_CARRITO, CON_FAVORITO, CON_WEB, enlaceBusqueda } from "../utils/web";
 
 function nombreRenglon({ producto, variedad }) {
@@ -261,9 +263,7 @@ function Compra({ compra, cadena, original, cambiar, sugerida, sinPlus, programa
           Volver a llevar {original}
         </button>
       )}
-      {compra.totalSocio && (
-        <div className={estilos.texto}>Con Mi Carrefour, {pesos(compra.totalSocio)}</div>
-      )}
+      {compra.totalSocio && <SiTuvieras ahorro={{ programa: PROGRAMAS_SOCIOS.carrefour, ahorro: compra.total - compra.totalSocio }} />}
       {conMas && masCantidad?.cadena !== cadena && (
         <div className={estilos.texto}>Llevando {conMas.minimo}{conMas.plus && ` con ${programas.plus}`}{conMas.banco && ` con ${programas.banco}`}, {pesos(conMas.precio)} cada uno</div>
       )}
@@ -596,6 +596,29 @@ export default function Comparador({
     return comparar({ renglones: ajustados, catalogo, web: consulta.web, opciones, forzados, hoy });
   }, [ajustados, catalogo, consulta.web, opciones, forzados]);
 
+  // Cuánto bajaría el total con PLUS o Mi Carrefour, si nadie los tiene: puede cambiar dónde conviene cada producto.
+  const siTuvieran = useMemo(() => {
+    if (!resultado || consulta.buscando || presencial) return [];
+    const comprados = r => r.supermercados.reduce((t, s) => t + s.compras.length, 0);
+    return ["anonima", "carrefour"].flatMap(cadena => {
+      const { uso, socio } = opciones.supermercados[cadena];
+      if (uso === "no" || socio) return [];
+      const otro = comparar({
+        renglones: ajustados,
+        catalogo: cadena === "anonima" ? catalogoConPlus(catalogo, plus) : catalogo,
+        web: consulta.web,
+        opciones: { ...opciones, supermercados: { ...opciones.supermercados, [cadena]: { ...opciones.supermercados[cadena], socio: true } } },
+        forzados,
+        hoy: fechaHoy
+      });
+      const ahorro = Math.round(resultado.total - otro.total);
+      // ✅ con lo mismo comprado: si no, los totales no se pueden comparar
+      if (ahorro < 1 || comprados(otro) !== comprados(resultado)) return [];
+      const enEse = otro.supermercados.find(s => s.cadena === cadena)?.compras.length || 0;
+      return [{ cadena, programa: PROGRAMAS_SOCIOS[cadena], ahorro, donde: `comprando ${cuantos(enEse)} en ${SUPERMERCADOS[cadena]}` }];
+    });
+  }, [resultado, consulta.buscando, consulta.web, presencial, opciones, ajustados, catalogo, plus, forzados, fechaHoy]);
+
   const sugerencias = useMemo(() => new Map(
     (resultado?.supermercados || []).flatMap(s => s.compras.map(c => [c.clave, c.buscarSugeridas()]))
   ), [resultado]);
@@ -678,6 +701,9 @@ export default function Comparador({
   const diaPromos = promociones.dias.find(d => d.fecha === promociones.fecha).texto;
 
   const programas = opciones && programasDe(opciones);
+  const ahorrarCon = ({ cadena, compras }) => ahorroConPrograma(cadena, compras.map(c => ({ ...c, producto: catalogo.porEan.get(c.opcion.ean) })), {
+    opciones, plus, hoy: fechaHoy, promos: promociones.propiasDe(cadena), deClub: promociones.deClub
+  });
   const pagoEn = cadena => {
     const enElMomento = estimadas[cadena];
     const e = enElMomento || devoluciones[cadena];
@@ -731,6 +757,7 @@ export default function Comparador({
           sinMarcas={sinMarcas}
           catalogo={catalogo}
           web={consulta.web}
+          plus={plus}
           opciones={opciones}
           hoy={fechaHoy}
           buscando={consulta.buscando}
@@ -770,6 +797,8 @@ export default function Comparador({
               se usan los precios oficiales, que no incluyen las ofertas de la web.
             </p>
           )}
+
+          {siTuvieran.map(a => <SiTuvieras key={a.cadena} ahorro={a} />)}
 
           {conPlus && <EstadoPlus plus={plus} hoy={fechaHoy} />}
 
@@ -822,6 +851,7 @@ export default function Comparador({
               </button>
               {estimadas[s.cadena] && <ConPromo estimada={estimadas[s.cadena]} dia={diaPromos} />}
               {devoluciones[s.cadena] && <ConPromo estimada={devoluciones[s.cadena]} dia={diaPromos} despues />}
+              {s.cadena === "masonline" && <SiTuvieras ahorro={ahorrarCon(s)} />}
               {MINIMO_WEB[s.cadena] && (
                 <p className={`${estilos.texto} ${estilos.separado}`}>
                   {s.total < MINIMO_WEB[s.cadena] && <b>Te faltan {pesos(MINIMO_WEB[s.cadena] - s.total)}. </b>}

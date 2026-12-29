@@ -415,7 +415,7 @@ export const GUIA = {
           },
           {
             ancla: "bancos", titulo: "Con qué pagás",
-            texto: "Marcá tus bancos, tarjetas y billeteras para ver el precio con sus promos. No te pedimos ningún número."
+            texto: "Marcá tus bancos, tarjetas y billeteras para ver el precio con sus promos. Si compartís el hogar, cada uno marca lo suyo y te decimos quién tiene la que conviene. No te pedimos ningún número."
           },
           {
             ancla: "conviene", titulo: "Cuándo conviene",

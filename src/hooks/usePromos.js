@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { pedirPromos } from "../services/web";
-import { CON_PROMOS, localesCoope, promosEn, promosPara, puedeUsarPromos } from "../utils/bancos";
+import { CON_PROMOS, localesCoope, promosDeClub, promosEn, promosPara, puedeUsarPromos } from "../utils/bancos";
 import { proximosDias, turnoActual } from "../utils/fecha";
 
 // Promociones de cada supermercado: { [cadena]: lista, o "fallo" }. Mientras se buscan, no está.
@@ -37,17 +37,21 @@ export function usePromosDelDia(opciones) {
   const [dias] = useState(proximosDias);
   const [fecha, setFecha] = useState(dias[0].fecha);
   const activas = Boolean(opciones) && puedeUsarPromos(opciones);
-  const promos = usePromos(CON_PROMOS.filter(c => activas && opciones.supermercados[c]?.uso !== "no").join());
+  // ✅ las de MasOnline, siempre: ahí están las de MasClub, para decir cuánto se ahorraría
+  const promos = usePromos(CON_PROMOS.filter(c => (activas || c === "masonline") && opciones && opciones.supermercados[c]?.uso !== "no").join());
   const propiasDe = cadena => (activas && Array.isArray(promos[cadena])
     ? promosPara(promos[cadena], { fecha, opciones, locales: localesCoope(opciones.ciudad) })
     : []);
-  return { activas, promos, dias, fecha, setFecha, propiasDe };
+  const deClub = opciones && Array.isArray(promos.masonline)
+    ? promosDeClub(promos.masonline, { fecha, opciones, locales: [] }).filter(p => p.lugar !== "local")
+    : [];
+  return { activas, promos, dias, fecha, setFecha, propiasDe, deClub };
 }
 
-// Para Buscar y los carritos: `promosDe(cadena, dia, enElLocal)` da las que se pueden usar.
+// Para Buscar y los carritos: `promosDe(cadena, dia, enElLocal)` da las que se pueden usar; `clubDe(dia, enElLocal)`, las de MasClub.
 export function usePromosPorLugar(opciones) {
   const usaPromos = puedeUsarPromos(opciones);
-  const conPromos = CON_PROMOS.filter(c => usaPromos && opciones.supermercados[c]?.uso !== "no");
+  const conPromos = CON_PROMOS.filter(c => (usaPromos || c === "masonline") && opciones.supermercados[c]?.uso !== "no");
   const promos = usePromos(conPromos.join());
   const locales = localesCoope(opciones.ciudad);
   return {
@@ -55,8 +59,13 @@ export function usePromosPorLugar(opciones) {
     buscando: conPromos.some(c => !promos[c]),
     sinPromos: CON_PROMOS.filter(c => promos[c] === "fallo"),
     promosDe: (cadena, dia, enElLocal) => (
-      Array.isArray(promos[cadena])
+      usaPromos && Array.isArray(promos[cadena])
         ? promosEn(promosPara(promos[cadena], { fecha: dia, opciones, locales }), enElLocal)
+        : []
+    ),
+    clubDe: (dia, enElLocal) => (
+      Array.isArray(promos.masonline)
+        ? promosEn(promosDeClub(promos.masonline, { fecha: dia, opciones, locales }), enElLocal)
         : []
     )
   };

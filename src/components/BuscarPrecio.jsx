@@ -11,6 +11,7 @@ import { describirOpcion } from "../utils/marcas";
 import { EN_LOCAL, gastosWeb, MINIMO_WEB, SUPERMERCADOS } from "../utils/opciones";
 import { paraUnidades } from "../utils/packs";
 import { catalogoConOfertas, faltaPlus, necesitaPlus, usaPlus } from "../utils/plus";
+import { ahorroConPrograma } from "../utils/programas";
 import { programasDe } from "../utils/tenencias";
 import { armarCarrito, CON_CARRITO, enlaceBusqueda } from "../utils/web";
 import ancho from "./Ancho.module.css";
@@ -23,6 +24,7 @@ import EstadoPrecios from "./EstadoPrecios";
 import Icono from "./Icono";
 import pantalla from "./Pantalla.module.css";
 import SearchBar from "./SearchBar";
+import SiTuvieras from "./SiTuvieras";
 
 const POR_PAGINA = 8;
 const SIN_WEB = {};
@@ -172,7 +174,7 @@ function Precio({ precio: p, cantidad, kilos, etiqueta, conviene, unico, sinPlus
       {p.soloWeb && <div className={estilos.texto}>Precio de la web: no lo informa en los oficiales</div>}
       {sinPlus && <div className={estilos.texto}>Puede tener PLUS: revisalo en su web</div>}
       {p.deHoy && !p.plus && <div className={estilos.texto}>Precio de hoy, visto en su web</div>}
-      {p.totalSocio && <div className={estilos.texto}>Con Mi Carrefour, {pesos(p.totalSocio)}</div>}
+      <SiTuvieras ahorro={p.siTuviera} />
       {[p.conMasComun, p.conMas].filter(Boolean).map(o => (
         <div key={o.precio} className={o.banco ? estilos.oferta : estilos.texto}>
           Llevando {o.minimo}{o.banco && ` con ${programas.banco}`}, {pesos(o.precio)} cada uno
@@ -218,7 +220,7 @@ function Precio({ precio: p, cantidad, kilos, etiqueta, conviene, unico, sinPlus
 // `promosDe(cadena, fecha)`: las que se pueden usar ese día.
 function Resultado({
   resultado: { producto, precios: normales, agotados, pieza }, cantidad, cambiarCantidad, buscando,
-  elegido, elegir, dias, fecha, promosDe, ahorroMinimo, enWeb, mejor, sinPlus, presencial, lugar, enCarrito, agregar, enCarritoWeb, agregarWeb, programas
+  elegido, elegir, dias, fecha, promosDe, ahorroMinimo, enWeb, mejor, sinPlus, presencial, lugar, enCarrito, agregar, enCarritoWeb, agregarWeb, programas, ahorrarCon
 }) {
   const tiendas = presencial ? EN_LOCAL : SUPERMERCADOS;
   const [tocado, setTocado] = useState(null);
@@ -229,6 +231,7 @@ function Resultado({
   const precios = normales.map(p => ({
     ...p,
     conPromo: estimar(p, fecha),
+    siTuviera: ahorrarCon(p, producto, cantidad),
     noSuman: sinSumarse(promosDe(p.cadena, fecha), p, producto),
     masPromo: p.conMas && estimarPorCantidad(promosDe(p.cadena, fecha), p.conMas, producto),
     despues: promosDe(p.cadena, fecha).find(x => x.despues && x.porcentaje && !quedaExcluido(x, producto)),
@@ -514,8 +517,13 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto, presencial, fa
 
   const [dias] = useState(proximosDias);
   const [fecha, setFecha] = useState(dias[0].fecha);
-  const { usaPromos, buscando, sinPromos, promosDe: promosDelLugar } = usePromosPorLugar(opciones);
+  const { usaPromos, buscando, sinPromos, promosDe: promosDelLugar, clubDe } = usePromosPorLugar(opciones);
   const promosDe = (cadena, dia, local = presencial) => promosDelLugar(cadena, dia, local);
+  // Cuánto se ahorraría con el programa de ese supermercado, si nadie lo tiene.
+  const ahorrarCon = (p, producto, cantidad) => ahorroConPrograma(p.cadena, [{ ...p, producto, cantidad }], {
+    opciones, plus: datos, hoy, promos: promosDe(p.cadena, fecha), deClub: clubDe(fecha, presencial),
+    pagar: (promos, [c]) => estimarPrecio(promos, c, producto)?.total ?? c.total
+  });
   // Lo que cuesta en cada web, también con las promociones que valen ahí.
   const costosWeb = ean => {
     const { producto, precios } = porWeb.find(r => r.producto.ean === ean);
@@ -631,6 +639,7 @@ function Buscador({ catalogo: oficial, opciones, texto, setTexto, presencial, fa
           {resultados.map(r => (
             <Resultado
               programas={programas}
+              ahorrarCon={ahorrarCon}
               key={r.producto.ean}
               resultado={r}
               cantidad={cantidadDe(r.producto)}

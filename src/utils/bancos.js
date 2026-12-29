@@ -176,6 +176,16 @@ export function promosPara(promos, { fecha, opciones, locales }) {
   }).sort((a, b) => (b.porcentaje || 0) - (a.porcentaje || 0));
 }
 
+// Las de MasClub de ese día, aunque nadie del hogar sea socio: para decir cuánto se ahorraría.
+export function promosDeClub(promos, datos) {
+  const { opciones } = datos;
+  const { masonline } = opciones.supermercados;
+  return promosPara(promos.filter(p => p.programa), {
+    ...datos,
+    opciones: { ...opciones, tenencias: null, supermercados: { ...opciones.supermercados, masonline: { ...masonline, socio: true } } }
+  }).filter(p => p.programa);
+}
+
 // De las que se pueden usar ese día, las que valen en la sucursal o en la web.
 export function promosEn(propias, presencial) {
   return presencial

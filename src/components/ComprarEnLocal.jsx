@@ -3,6 +3,7 @@ import { usePromosPorLugar } from "../hooks/usePromos";
 import { estimarCompra, estimarPrecio } from "../utils/bancos";
 import { cuantos, describirGastos, juntar, PARADAS, pesos } from "../utils/formato";
 import { EN_LOCAL, SUPERMERCADOS } from "../utils/opciones";
+import { ahorroConPrograma } from "../utils/programas";
 import { programasDe } from "../utils/tenencias";
 import { carritoDePlan, comparableWeb, cotizarLista, planesDeLista } from "../utils/presencial";
 import ancho from "./Ancho.module.css";
@@ -15,10 +16,11 @@ const comoCompra = c => ({ total: c.total, enOferta: Boolean(c.promo), deBanco: 
 
 // Una lista, comprada en el local: pregunta si ir a un solo supermercado o repartir, y arma el carrito.
 // `porWeb`: lo que da `comparar()` para la misma lista. `sinMarcas`: lo de la lista que no se puede buscar.
+// `plus`: los precios PLUS, aunque nadie sea socio.
 // `armar({ presencial, sueltos, lugar })`: carga el carrito. `avance`: de 0 a 1, mientras se buscan los precios web.
-export default function ComprarEnLocal({ renglones, sinMarcas, catalogo, web, opciones, hoy, buscando, avance, porWeb, pasarAWeb, armar }) {
+export default function ComprarEnLocal({ renglones, sinMarcas, catalogo, web, plus, opciones, hoy, buscando, avance, porWeb, pasarAWeb, armar }) {
   const [clave, setClave] = useState(null);
-  const { buscando: buscandoPromos, promosDe } = usePromosPorLugar(opciones);
+  const { buscando: buscandoPromos, promosDe, clubDe } = usePromosPorLugar(opciones);
   const listo = !buscando && !buscandoPromos;
 
   const cotizados = useMemo(
@@ -37,6 +39,7 @@ export default function ComprarEnLocal({ renglones, sinMarcas, catalogo, web, op
   if (!planes.length) return <p className={`${estilos.texto} ${estilos.centrado}`}>No encontramos precios de esta lista en el local.</p>;
 
   const programas = programasDe(opciones);
+  const ahorrarCon = l => ahorroConPrograma(l.cadena, l.compras, { opciones, plus, hoy, promos: promosEn(l.cadena), deClub: clubDe(hoy, true) });
   const mejor = varios.at(-1) || uno[0];
   const elegido = planes.find(p => claveDe(p) === clave);
   const sinPrecio = [...sinMarcas, ...cotizados.filter(r => !r.precios.length).map(r => ({ ...r.renglon, producto: r.producto.nombre }))];
@@ -63,7 +66,7 @@ export default function ComprarEnLocal({ renglones, sinMarcas, catalogo, web, op
   }
 
   const opcion = (plan, extra) => (
-    <Plan programas={programas} key={claveDe(plan)} plan={plan} elegido={plan === elegido} elegir={() => setClave(claveDe(plan))} {...extra} />
+    <Plan programas={programas} ahorrarCon={ahorrarCon} key={claveDe(plan)} plan={plan} elegido={plan === elegido} elegir={() => setClave(claveDe(plan))} {...extra} />
   );
 
   return (
