@@ -23,7 +23,7 @@ export const MEDIOS = {
       { id: "provincia", nombre: "Banco Provincia", patron: /banco provincia|bcoprov/ },
       { id: "ciudad", nombre: "Banco Ciudad", patron: /banco ciudad|buepp/ },
       { id: "columbia", nombre: "Columbia", patron: /columbia/ },
-      { id: "delsol", nombre: "Banco del Sol", patron: /banco del sol/ }
+      { id: "delsol", nombre: "Banco del Sol", patron: /banco (del )?sol\b/ }
     ]
   },
   tarjetas: {
@@ -101,6 +101,8 @@ const OTRAS_SUCURSALES = /en las sucursales de (?!.*comodoro)/;
 const DEVUELVEN = /devolucion|reintegro/;
 const EN_EL_ACTO = /en el acto/;
 const REGIONAL = /valid[oa] (para|en) (las |los )?(tiendas|provincias|locales|sucursales)? ?(de )?(amba|caba|buenos aires|cordoba)/;
+// "Válida en las provincias de Córdoba, Salta y Jujuy"
+const OTRAS_PROVINCIAS = /valid[oa]s? (solo |unicamente |exclusivamente )?(en|para) (las? )?provincias? de (?!.*chubut)/;
 
 // Medios con los que se accede a una promoción; null si es para cualquiera.
 // Con "Credicoop + MODO" hace falta el banco: la billetera sola no alcanza.
@@ -163,7 +165,7 @@ export function promosPara(promos, { fecha, opciones, locales }) {
     if (!p.dias.includes(dia) || p.desde > fecha || p.hasta < fecha) return [];
     if (p.locales && !p.locales.some(l => locales.includes(l))) return [];
     const texto = normalizarNombre(p.medio);
-    if (SOLO_ALGUNOS.test(texto) || REGIONAL.test(texto)) return [];
+    if (SOLO_ALGUNOS.test(texto) || REGIONAL.test(texto) || OTRAS_PROVINCIAS.test(texto)) return [];
 
     const completo = normalizarNombre(`${p.titulo} ${p.detalle} ${p.medio}`);
     // ✅ con otra cuenta de Banco Patagonia cambia el descuento: se separan, para saber con cuál conviene
