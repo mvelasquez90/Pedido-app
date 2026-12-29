@@ -12,7 +12,7 @@ const refAcceso = correo => doc(db, "accesos", correo.toLowerCase());
 // Qué datos usa esta cuenta:
 //   { tipo: "anterior" }        sin invitación: los de siempre, si las reglas la dejan
 //   { tipo: "nuevo", admin }    invitada, todavía sin hogar. El administrador pasa al suyo los datos de siempre
-//   { tipo: "listo", id, admin, creador, sinOpciones, sinModo, codigo }   codigo: con el que se sumó. sinOpciones y sinModo: lo que falta elegir en la bienvenida
+//   { tipo: "listo", id, admin, creador, sinOpciones, modo, bienvenida, codigo }   codigo: con el que se sumó. bienvenida: si ya la vio
 // ✅ se pregunta al servidor: si falla la conexión da error, y nunca se guarda en el lugar equivocado
 export async function buscarHogar({ email }) {
   let acceso;
@@ -36,9 +36,9 @@ export async function buscarHogar({ email }) {
     if (admin) copiado = await copiarDatos(hogar);
     else await sembrar(hogar);
   }
-  const [opciones, modo] = await Promise.all(["opciones", `usuario-${email.toLowerCase()}`]
+  const [opciones, persona] = await Promise.all(["opciones", `usuario-${email.toLowerCase()}`]
     .map(id => getDocFromServer(doc(db, "hogares", hogar, "hogar", id))));
-  return { tipo: "listo", id: hogar, codigo, admin, creador: guardado.data().creador === email.toLowerCase(), sinOpciones: !opciones.exists(), sinModo: !modo.data()?.modo, copiado };
+  return { tipo: "listo", id: hogar, codigo, admin, creador: guardado.data().creador === email.toLowerCase(), sinOpciones: !opciones.exists(), modo: persona.data()?.modo, bienvenida: persona.data()?.bienvenida, copiado };
 }
 
 // El mismo producto tiene siempre el mismo ID: repetir la carga no lo duplica.

@@ -25,6 +25,7 @@ const FUNCIONES = [
 ];
 
 // La primera vez que alguien entra: para qué sirve la app, lo que hace falta para usarla y el paseo.
+// Quien ya la usaba la ve una vez, solo con el inicio y el final.
 // Cada paso se guarda al avanzar. `pasos`: utils/bienvenida.js. `crear`: arma el hogar; devuelve si se pudo.
 export default function Bienvenida({ usuario, pasos, crear, terminar }) {
   const [indice, setIndice] = useState(0);
@@ -120,7 +121,9 @@ export default function Bienvenida({ usuario, pasos, crear, terminar }) {
                   </li>
                 ))}
               </ul>
-              <p className={detalle.texto}>Ahora te pedimos unos pocos datos para empezar.</p>
+              <p className={detalle.texto}>
+                {pasos.length > 2 ? "Ahora te pedimos unos pocos datos para empezar." : "Tu hogar, tus listas y tus opciones siguen igual que antes."}
+              </p>
               <button className={detalle.enlace} onClick={() => signOut(auth)}>Entrar con otra cuenta</button>
             </>
           ) : paso === "hogar" ? (

@@ -3,17 +3,14 @@ export const ENSAYO = import.meta.env.ENSAYO && new URLSearchParams(window.locat
 
 const TODOS = ["inicio", "hogar", "invitar", "bancos", "supermercados", "modo", "listo"];
 
-// Qué pasos le faltan a esta cuenta. Quien se suma a un hogar ya armado no carga de nuevo sus opciones.
-export function pasosDeBienvenida({ tipo, admin, creador, sinOpciones, sinModo }) {
+// Qué pasos ve esta cuenta. Lo del hogar (invitar, bancos y supermercados) es solo para quien lo está creando:
+// a quien ya usaba la app o se suma a un hogar ya armado se le muestra, una vez, el mensaje.
+export function pasosDeBienvenida({ tipo, admin, creador, sinOpciones, modo, bienvenida }) {
   if (ENSAYO) return TODOS;
   if (tipo === "nuevo") return admin ? [] : TODOS;
-  if (!sinOpciones && !sinModo) return [];
-  return [
-    // ✅ si se cortó después de crear el hogar, sigue desde ahí
-    sinModo && !(creador && sinOpciones) && "inicio",
-    creador && sinOpciones && "invitar",
-    ...(sinOpciones ? ["bancos", "supermercados"] : []),
-    sinModo && "modo",
-    "listo"
-  ].filter(Boolean);
+  if (tipo !== "listo") return [];
+  // ✅ si se cortó después de crear el hogar, sigue desde ahí
+  if (!modo && creador && sinOpciones) return TODOS.slice(TODOS.indexOf("invitar"));
+  if (!modo) return ["inicio", "modo", "listo"];
+  return bienvenida ? [] : ["inicio", "listo"];
 }

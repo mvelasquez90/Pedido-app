@@ -4,6 +4,7 @@ import { auth } from "../services/firebase";
 import { buscarHogar, crearHogar } from "../services/hogares";
 import { guardarNombre } from "../services/personas";
 import { usarHogar } from "../services/rutas";
+import { guardarModo } from "../services/usuario";
 import { ENSAYO, pasosDeBienvenida } from "../utils/bienvenida";
 import Bienvenida from "./Bienvenida";
 import estilos from "./ElegirHogar.module.css";
@@ -56,6 +57,12 @@ export default function ElegirHogar({ usuario, children }) {
     setCreando(false);
   }
 
+  function terminar() {
+    // ✅ si eligió el modo recién, ya quedó anotada. Si falla, la ve otra vez, pero entra igual
+    if (hogar.modo && !ENSAYO) guardarModo(usuario.email, hogar.modo).catch(error => console.error(error));
+    setHogar(h => ({ ...h, pasos: [] }));
+  }
+
   const tema = localStorage.getItem("darkMode") === "true" ? "oscuro" : "claro";
   if (hogar?.pasos.length > 0 && !hogar.copiado && !fallo) {
     return (
@@ -70,7 +77,7 @@ export default function ElegirHogar({ usuario, children }) {
             if (creado) setHogar(h => ({ ...creado, pasos: h.pasos }));
             return Boolean(creado);
           }}
-          terminar={() => setHogar(h => ({ ...h, pasos: [] }))}
+          terminar={terminar}
         />
       </main>
     );

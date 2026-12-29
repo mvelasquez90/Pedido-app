@@ -29,7 +29,7 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 | `src/App.jsx` | Estado, suscripciones, autoselección, guardar, historial, WhatsApp, PDF, tema y modo administrador |
 | `src/components/Acceso.jsx` | Inicio de sesión con Google; muestra la app solo con sesión iniciada |
 | `src/components/ElegirHogar.jsx` | Antes de mostrar la app, averigua qué hogar usa la cuenta; la primera vez muestra la bienvenida. El administrador copia ahí sus datos |
-| `src/components/Bienvenida.jsx`, `src/utils/bienvenida.js` | La primera vez: para qué sirve la app, crear el hogar, sumar a alguien, bancos, sucursales y programas, modo y mensajes de ayuda. Se piden solo los pasos que faltan. Para verla con una cuenta que ya tiene hogar: `?nuevo` en un enlace de prueba (`ENSAYO`), que no guarda nada; en producción no existe |
+| `src/components/Bienvenida.jsx`, `src/utils/bienvenida.js` | La primera vez: para qué sirve la app, crear el hogar, sumar a alguien, bancos, sucursales y programas, modo y mensajes de ayuda. Lo del hogar se pide solo a quien lo está creando; quien ya usaba la app ve una vez el inicio y el final. Para verla con una cuenta que ya tiene hogar: `?nuevo` en un enlace de prueba (`ENSAYO`), que no guarda nada; en producción no existe |
 | `src/components/Personas.jsx`, `src/utils/personas.js` | Solo para el administrador de la app: invitar cuentas de Gmail, ver juntas a las que comparten un hogar y quitar el acceso |
 | `src/components/AcercaDe.jsx` | Quién hizo la app y cómo avisar un problema, desde Más |
 | `src/components/MiHogar.jsx`, `SumarPersona.jsx` | Solo para quien creó el hogar: sumar a alguien con un código (también en la bienvenida), ver quiénes lo comparten y quitarlos |
@@ -109,7 +109,7 @@ Una sola pantalla, sin router, detrás del inicio de sesión con Google. El esta
 
 - `hogar/datos`: `{ generado, propuesta, compras }`, un solo documento con las marcas propuestas y las compras de los últimos 24 meses.
 - `listas` guardadas desde un carrito: además `modo` (`presencial` o `web`), `total` y `supermercados`; sus ítems, `ean`, `cadena` y `precio` (de toda la cantidad). Suman a las estadísticas, pero no se muestran en Comparar.
-- `hogar/usuario-{correo}`: `{ modo }`, `facil` o `completo`. Sin el documento, se le pregunta.
+- `hogar/usuario-{correo}`: `{ modo, bienvenida }`. `modo`: `facil` o `completo`; sin el documento, se le pregunta. `bienvenida: true`: ya la vio.
 - `hogar/personas`: `{ nombres: { [correo]: nombre }, porCodigo }`. Los pone solo quien creó el hogar, al crearlo, al invitar o en Mi hogar; es una regla de la pantalla, no de Firestore. `porCodigo` guarda el nombre hasta que la persona entra con el código.
 - `hogar/cambios-AAAA-MM`: `{ cambios: [{ fecha, por, accion, ... }] }`. Todo lo que agregue, edite o borre productos, marcas o listas guardadas lo anota con `anotacion()`, en el mismo paso. `por` es el correo.
 - `hogar/precios-AAAA-MM`: `{ fecha, precios }`, con `precios` en JSON: `{ [ean]: [nombre, { [cadena]: precio de lista }] }`.
