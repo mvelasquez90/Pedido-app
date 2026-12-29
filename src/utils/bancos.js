@@ -95,6 +95,8 @@ export const CON_PROMOS = ["carrefour", "masonline", "jumbo", "cooperativa"];
 
 // Son para algunas personas, y no por cómo se paga.
 const JUBILADOS = /(exclusivo|para) jubilados|\banses\b|mayor(es)? de 60/;
+// Lo mismo, en el título o el logo, que son cortos: "Jubilados con débito". "Si sos jubilado" es un extra.
+const DE_JUBILADOS = /(?<!si sos )\b(jubilad|pensionad)/;
 const SOLO_ALGUNOS = /emplead\w*( \w+)? publico/;
 const OTRAS_SUCURSALES = /en las sucursales de (?!.*comodoro)/;
 // ✅ con Carrefour crédito, el 20% del jueves no aparece al pagar en la web: lo devuelven después
@@ -104,16 +106,23 @@ const REGIONAL = /valid[oa] (para|en) (las |los )?(tiendas|provincias|locales|su
 // "Válida en las provincias de Córdoba, Salta y Jujuy"
 const OTRAS_PROVINCIAS = /valid[oa]s? (solo |unicamente |exclusivamente )?(en|para) (las? )?provincias? de (?!.*chubut)/;
 
+// "Logo Banco Tal", pero no "tope por banco" ni "app de bancos adheridos".
+const OTRO_BANCO = /(?<!\bpor )\bbanco (?!adherid)[a-z]/;
+
 // Medios con los que se accede a una promoción; null si es para cualquiera.
 // Con "Credicoop + MODO" hace falta el banco: la billetera sola no alcanza.
-export function mediosDe({ medio }) {
+// `banco`: el que nombra la letra chica, si es de MODO. Si no está entre los de arriba, no la puede usar nadie.
+export function mediosDe({ medio, banco }) {
   const texto = normalizarNombre(medio);
   if (/todos los medios de pago/.test(texto)) return null;
 
-  const emisores = EMISORES.filter(m => m.patron.test(texto));
+  const nombrados = donde => EMISORES.filter(m => m.patron.test(donde));
+  const emisores = nombrados(texto);
   if (/billeteras virtuales/.test(texto)) return BILLETERAS;
-  if (emisores.length && !/app modo o /.test(texto)) return emisores;
-  return [...emisores, ...BILLETERAS.filter(m => m.patron.test(texto))];
+  if (emisores.length) return emisores;
+  if (banco) return nombrados(normalizarNombre(banco));
+  if (OTRO_BANCO.test(texto)) return [];
+  return BILLETERAS.filter(m => m.patron.test(texto));
 }
 
 // "MODO de Ana o Mercado Pago de Luis"; si todos tienen lo mismo, "MODO o Mercado Pago de Ana".
@@ -130,7 +139,7 @@ function accesoDe(p, personas, completo) {
   const conMedio = lista => lista.filter(x => sirven.some(m => x.medios.includes(m.id)));
   const propiosDe = lista => sirven.filter(m => lista.some(x => x.medios.includes(m.id)));
 
-  if (JUBILADOS.test(completo)) {
+  if (JUBILADOS.test(completo) || DE_JUBILADOS.test(normalizarNombre(p.medio))) {
     if (OTRAS_SUCURSALES.test(completo)) return null;
     let pueden = personas.filter(x => x.jubilado && (!/mi carrefour/.test(completo) || x.socios.includes("carrefour")));
     // ✅ algunas piden además un banco

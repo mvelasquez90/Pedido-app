@@ -10,6 +10,7 @@
 //   `dias`: de 1 (lunes) a 7. `lugar`: "web", "local", o null si no lo aclara.
 //   `presencial`: si vale comprando en la sucursal.
 //   `cuenta`: en las de Banco Patagonia, para qué cuenta es: { tipo, sueldo }.
+//   `banco`: en las de MODO, si la letra chica dice que son solo de un banco: "banco nacion".
 //   `programa`: "MasClub", si es para sus socios. `excluye`: lo que queda afuera, en texto.
 //   `locales`: solo en la Coope, los números de sucursal donde vale.
 const DIAS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
@@ -28,11 +29,19 @@ function limpiar(texto) {
     .trim();
 }
 
+const sinTildes = texto => String(texto ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ");
+
+// "tarjetas Mastercard del Banco Nación", "emitida por Banco Hipotecario". No es "bancos adheridos".
+export function leerBancoDeModo({ title, sub_title: sub, img_card: imagen, legal }) {
+  if (!/modo/.test(sinTildes(`${title} ${sub} ${imagen}`))) return null;
+  return sinTildes(legal).match(/(?:emitid\w+ por(?: el)?|\bdel?) (banco (?:de la |del |de )?(?!emisor|central|adherid|que |para )[a-z]+)/)?.[1] || null;
+}
+
 // Banco Patagonia da un descuento distinto por cuenta: "clasica", "plus" o "singular". `sueldo`: si es
 // para quien cobra ahí (true), para quien no (false) o para los dos (null). Las condiciones lo dicen con
 // todas las letras, pero a veces juntan varias promos: ahí vale el título. Si no está claro, no se informa.
 export function leerCuentaPatagonia({ title, sub_title: sub, img_card: imagen, legal }) {
-  const plano = texto => String(texto ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ");
+  const plano = sinTildes;
   if (!/patagonia/.test(plano(imagen))) return null;
   const tipoDe = palabra => (palabra.startsWith("clasic") ? "clasica" : palabra);
 
@@ -53,9 +62,11 @@ function leerComun(x) {
   const numero = campo => Number(x[campo]) || null;
   const texto = campo => (x[campo] === "null" ? "" : limpiar(x[campo]));
   const cuenta = leerCuentaPatagonia(x);
+  const banco = leerBancoDeModo(x);
   return {
     id: x.id,
     ...(cuenta && { cuenta }),
+    ...(banco && { banco }),
     porcentaje: numero("discount_percentage"),
     cuotas: numero("discount_percentage") ? null : numero("discounts_amount_installments"),
     titulo: texto("title"),
