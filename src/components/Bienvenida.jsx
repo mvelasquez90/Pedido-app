@@ -3,13 +3,16 @@ import { signOut } from "firebase/auth";
 import { Toaster } from "react-hot-toast";
 import ciudades from "../data/ciudades.json";
 import useGuia from "../hooks/useGuia";
+import usePersonas from "../hooks/usePersonas";
 import { auth } from "../services/firebase";
-import { guardarOpciones } from "../services/hogar";
+import { guardarOpciones, guardarTenencia } from "../services/hogar";
 import { guardarModo } from "../services/usuario";
-import { ENSAYO } from "../utils/bienvenida";
+import { ENSAYO, ENSAYO_SUMADO } from "../utils/bienvenida";
+import { nombrePersona } from "../utils/cambios";
 import { completarOpciones, LOCAL_Y_WEB } from "../utils/opciones";
+import { ponerTenencia, tenenciaDe, tenenciasDe } from "../utils/tenencias";
 import estilos from "./Bienvenida.module.css";
-import { Medios, Programa, Seccion, Sucursales } from "./CamposOpciones";
+import { Medios, Programa, Programas, Seccion, Sucursales } from "./CamposOpciones";
 import detalle from "./Detalle.module.css";
 import ElegirModo from "./ElegirModo";
 import Icono from "./Icono";
@@ -25,13 +28,20 @@ const FUNCIONES = [
 ];
 
 // La primera vez que alguien entra: para qué sirve la app, lo que hace falta para usarla y el paseo.
-// Quien ya la usaba la ve una vez, solo con el inicio y el final.
+// Quien ya la usaba la ve una vez, sin los pasos del hogar. `hogar`: lo que da `buscarHogar()`.
 // Cada paso se guarda al avanzar. `pasos`: utils/bienvenida.js. `crear`: arma el hogar; devuelve si se pudo.
-export default function Bienvenida({ usuario, pasos, crear, terminar }) {
+export default function Bienvenida({ usuario, pasos, hogar, crear, terminar }) {
   const [indice, setIndice] = useState(0);
   const [persona, setPersona] = useState(() => (usuario.displayName || "").split(" ")[0]);
   const [nombre, setNombre] = useState("");
-  const [opciones, setOpciones] = useState(() => completarOpciones());
+  const correo = usuario.email.toLowerCase();
+  const creador = !ENSAYO_SUMADO && (hogar.tipo === "nuevo" || Boolean(hogar.creador));
+  // ✅ empieza con lo que ya está marcado en el hogar. La cuenta del banco y la jubilación son de cada uno
+  const [opciones, setOpciones] = useState(() => ({
+    ...completarOpciones(pasos.includes("tarjetas") ? hogar.guardadas : undefined),
+    ...(!creador && { cuentaPatagonia: "", jubilado: false })
+  }));
+  const { nombres } = usePersonas(usuario.email, ENSAYO ? null : hogar.codigo);
   const [modo, setModo] = useState(null);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState("");
@@ -39,6 +49,10 @@ export default function Bienvenida({ usuario, pasos, crear, terminar }) {
   const contenido = useRef(null);
   const paso = pasos[indice];
   const ciudad = ciudades.find(c => c.id === opciones.ciudad);
+  // Lo que marcó cada uno de los demás.
+  const deOtros = Object.entries(pasos.includes("tarjetas") ? tenenciasDe(completarOpciones(hogar.guardadas), hogar.correoCreador) : {})
+    .filter(([quien]) => ENSAYO_SUMADO || quien !== correo)
+    .map(([quien, t]) => ({ ...t, nombre: nombrePersona(nombres, quien) }));
   // ✅ el hogar se crea una sola vez: no se vuelve a ese paso
   const puedeVolver = indice > 0 && pasos[indice - 1] !== "hogar";
 
@@ -69,7 +83,8 @@ export default function Bienvenida({ usuario, pasos, crear, terminar }) {
     e.preventDefault();
     if (ocupado) return;
     if (paso === "listo") terminar();
-    else if (paso === "supermercados") avanzarCon(() => ENSAYO || guardarOpciones(opciones));
+    else if (paso === "supermercados") avanzarCon(() => ENSAYO || guardarOpciones(ponerTenencia(opciones, correo, tenenciaDe(opciones), correo)));
+    else if (paso === "tarjetas") avanzarCon(() => ENSAYO || guardarTenencia(correo, tenenciaDe(opciones)));
     else if (paso === "hogar") {
       setOcupado(true);
       // ✅ si falla, la pantalla de error vuelve a preguntar todo: así no se crean dos
@@ -122,7 +137,7 @@ export default function Bienvenida({ usuario, pasos, crear, terminar }) {
                 ))}
               </ul>
               <p className={detalle.texto}>
-                {pasos.length > 2 ? "Ahora te pedimos unos pocos datos para empezar." : "Tu hogar, tus listas y tus opciones siguen igual que antes."}
+                {pasos.includes("modo") ? "Ahora te pedimos unos pocos datos para empezar." : `Tu hogar y tus listas siguen igual que antes.${pasos.includes("tarjetas") ? " Solo te preguntamos qué tarjetas tenés." : ""}`}
               </p>
               <button className={detalle.enlace} onClick={() => signOut(auth)}>Entrar con otra cuenta</button>
             </>
@@ -158,6 +173,24 @@ export default function Bienvenida({ usuario, pasos, crear, terminar }) {
               </p>
               <Seccion titulo="Bancos, tarjetas y billeteras">
                 <Medios opciones={opciones} cambiar={cambios => setOpciones(o => ({ ...o, ...cambios }))} />
+              </Seccion>
+            </>
+          ) : paso === "tarjetas" ? (
+            <>
+              {titulo("¿Cuáles tenés vos?")}
+              <p className={detalle.texto}>
+                {deOtros.length
+                  ? <><b>Ya están marcadas las de tu hogar.</b> Desmarcá las que no tenés y sumá las tuyas: las de los demás no se pierden.</>
+                  : creador
+                    ? "Dejá marcadas solo las tuyas. Si compartís el hogar, cada persona marca las suyas."
+                    : "Marcá las que tenés."}
+                {" "}Así te decimos con cuál conviene pagar y quién la tiene. <b>No te pedimos ningún número de tarjeta.</b>
+              </p>
+              <Seccion titulo="Programas de socios">
+                <Programas opciones={opciones} cambiarSupermercado={cambiarSupermercado} deOtros={deOtros} />
+              </Seccion>
+              <Seccion titulo="Bancos, tarjetas y billeteras">
+                <Medios opciones={opciones} cambiar={cambios => setOpciones(o => ({ ...o, ...cambios }))} deOtros={deOtros} />
               </Seccion>
             </>
           ) : paso === "supermercados" ? (

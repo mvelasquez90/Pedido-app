@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { escucharPersonas, guardarNombre, nombrePorCodigo } from "../services/personas";
 import { hogarActual } from "../services/rutas";
 
+// ✅ siempre el mismo objeto: si no, se recalcularía todo en cada cambio de pantalla
+const SIN_NOMBRES = {};
+
 // Los nombres de quienes comparten el hogar; null mientras no se sabe. `codigo`: con el que se sumó esta cuenta, si usó uno.
 export default function usePersonas(correo, codigo) {
   const [personas, setPersonas] = useState(null);
@@ -15,5 +18,5 @@ export default function usePersonas(correo, codigo) {
     if (puesto) guardarNombre(propio, puesto).catch(error => console.error(error));
   }, [propio, puesto]);
 
-  return { nombres: personas?.nombres || {}, falta: Boolean(personas) && !personas.nombres[propio] && !puesto };
+  return { nombres: personas?.nombres || SIN_NOMBRES, falta: Boolean(personas) && !personas.nombres[propio] && !puesto };
 }

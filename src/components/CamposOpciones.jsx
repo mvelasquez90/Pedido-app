@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { CUENTAS_PATAGONIA, MEDIOS } from "../utils/bancos";
+import { LOCAL_Y_WEB } from "../utils/opciones";
+import { nombrarPersonas } from "../utils/tenencias";
 import estilos from "./Detalle.module.css";
 
 // Campos que comparten Opciones y la bienvenida.
@@ -66,7 +68,13 @@ export function Sucursales({ sucursales, elegidas, cambiar }) {
   );
 }
 
-export function Programa({ cadena, socio, cambiar }) {
+// Quiénes más lo tienen, según lo que marcó cada uno.
+function DeOtros({ personas }) {
+  return personas.length > 0 && <small>{personas.length > 1 ? "Lo tienen" : "Lo tiene"} {nombrarPersonas(personas).replace(" o ", " y ")}</small>;
+}
+
+// `deOtros`: las demás personas del hogar, con lo que tiene cada una (utils/tenencias.js).
+export function Programa({ cadena, socio, cambiar, deOtros = [] }) {
   if (!PROGRAMAS[cadena]) return null;
   return (
     <ConAyuda de={PROGRAMAS[cadena].texto} texto={PROGRAMAS[cadena].masAyuda}>
@@ -75,14 +83,25 @@ export function Programa({ cadena, socio, cambiar }) {
         <span>
           {PROGRAMAS[cadena].texto}
           <small>{PROGRAMAS[cadena].ayuda}</small>
+          <DeOtros personas={deOtros.filter(p => p.socios.includes(cadena))} />
         </span>
       </label>
     </ConAyuda>
   );
 }
 
+// Los programas de todos los supermercados que se usan.
+export function Programas({ opciones: { supermercados }, cambiarSupermercado, deOtros }) {
+  return Object.keys(PROGRAMAS).filter(c => supermercados[c].uso !== "no").map(cadena => (
+    <div key={cadena} className={estilos.separado}>
+      <h3>{LOCAL_Y_WEB[cadena]}</h3>
+      <Programa cadena={cadena} socio={supermercados[cadena].socio} cambiar={socio => cambiarSupermercado(cadena, { socio })} deOtros={deOtros} />
+    </div>
+  ));
+}
+
 // Bancos, tarjetas, billeteras y si se es jubilado: `opciones`, { medios, jubilado }.
-export function Medios({ opciones: { medios: elegidos, jubilado, cuentaPatagonia }, cambiar }) {
+export function Medios({ opciones: { medios: elegidos, jubilado, cuentaPatagonia }, cambiar, deOtros = [] }) {
   return (
     <>
       {Object.values(MEDIOS).map(({ titulo, medios }) => (
@@ -98,7 +117,7 @@ export function Medios({ opciones: { medios: elegidos, jubilado, cuentaPatagonia
                     medios: e.target.checked ? [...elegidos, m.id] : elegidos.filter(id => id !== m.id)
                   })}
                 />
-                <span>{m.nombre}</span>
+                <span>{m.nombre}<DeOtros personas={deOtros.filter(p => p.medios.includes(m.id))} /></span>
               </label>
             ))}
           </div>
@@ -122,6 +141,7 @@ export function Medios({ opciones: { medios: elegidos, jubilado, cuentaPatagonia
           <span>
             Soy jubilado/a
             <small>Suma las promos para jubilados y beneficiarios de Anses.</small>
+            {deOtros.some(p => p.jubilado) && <small>También: {nombrarPersonas(deOtros.filter(p => p.jubilado))}</small>}
           </span>
         </label>
       </div>

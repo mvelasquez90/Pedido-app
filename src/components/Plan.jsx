@@ -2,11 +2,12 @@ import { describirPromo } from "../utils/bancos";
 import { cuantoLleva, nombreDe } from "../utils/carrito";
 import { cuantos, juntar, pesos } from "../utils/formato";
 import { EN_LOCAL } from "../utils/opciones";
+import { programaUsado } from "../utils/tenencias";
 import estilos from "./Detalle.module.css";
 
 // Una forma de comprar todo: en qué supermercados, cuánto sale y qué falta.
 // `aIgualTamano`: el ahorro si en todos se llevara el mismo tamaño, cuando no es igual al de los totales.
-export default function Plan({ plan, elegido, elegir, etiqueta, ahorro, aIgualTamano, pocos = [] }) {
+export default function Plan({ plan, elegido, elegir, etiqueta, ahorro, aIgualTamano, pocos = [], programas }) {
   const { lugares, total, faltan } = plan;
   return (
     <div className={elegido ? `${estilos.linea} ${estilos.conviene}` : estilos.linea}>
@@ -20,10 +21,11 @@ export default function Plan({ plan, elegido, elegir, etiqueta, ahorro, aIgualTa
       {ahorro > 0 && <div className={estilos.oferta}>Ahorrás {pesos(ahorro)} más, con una parada más</div>}
       {aIgualTamano > 0 && <div className={estilos.texto}>Hay paquetes de otro tamaño: llevando lo mismo, ahorrás {pesos(aIgualTamano)}</div>}
       {faltan.length > 0 && <div className={estilos.error} style={{ marginTop: 0 }}>Le {faltan.length === 1 ? "falta 1 producto: el total no lo incluye" : `faltan ${faltan.length} productos: el total no los incluye`}</div>}
-      {lugares.map(l => (lugares.length > 1 || l.promo) && (
+      {lugares.map(l => (lugares.length > 1 || l.promo || programaUsado(l.compras, programas)) && (
         <div key={l.cadena} className={estilos.texto}>
           {lugares.length > 1 && <><b>{EN_LOCAL[l.cadena]}</b>: {cuantos(l.compras.length)}, {pesos(l.total)}. </>}
-          {l.promo && describirPromo(l.promo)}
+          {l.promo && `${describirPromo(l.promo)}. `}
+          {programaUsado(l.compras, programas) && `Precios con ${programaUsado(l.compras, programas)}.`}
         </div>
       ))}
       {elegido && (

@@ -12,7 +12,8 @@ const refAcceso = correo => doc(db, "accesos", correo.toLowerCase());
 // Qué datos usa esta cuenta:
 //   { tipo: "anterior" }        sin invitación: los de siempre, si las reglas la dejan
 //   { tipo: "nuevo", admin }    invitada, todavía sin hogar. El administrador pasa al suyo los datos de siempre
-//   { tipo: "listo", id, admin, creador, sinOpciones, modo, bienvenida, codigo }   codigo: con el que se sumó. bienvenida: si ya la vio
+//   { tipo: "listo", id, admin, creador, sinOpciones, correoCreador, guardadas, anotada, modo, bienvenida, codigo }   codigo: con el que se sumó. guardadas: opciones del hogar.
+//                               anotada: si ya dijo qué tarjetas tiene. bienvenida: si ya la vio
 // ✅ se pregunta al servidor: si falla la conexión da error, y nunca se guarda en el lugar equivocado
 export async function buscarHogar({ email }) {
   let acceso;
@@ -38,7 +39,13 @@ export async function buscarHogar({ email }) {
   }
   const [opciones, persona] = await Promise.all(["opciones", `usuario-${email.toLowerCase()}`]
     .map(id => getDocFromServer(doc(db, "hogares", hogar, "hogar", id))));
-  return { tipo: "listo", id: hogar, codigo, admin, creador: guardado.data().creador === email.toLowerCase(), sinOpciones: !opciones.exists(), modo: persona.data()?.modo, bienvenida: persona.data()?.bienvenida, copiado };
+  const correoCreador = guardado.data().creador;
+  const propia = opciones.data()?.tenencias?.[email.toLowerCase()];
+  return {
+    tipo: "listo", id: hogar, codigo, admin, correoCreador, creador: correoCreador === email.toLowerCase(),
+    sinOpciones: !opciones.exists(), guardadas: opciones.data(), anotada: Boolean(propia) && !propia.supuesta,
+    modo: persona.data()?.modo, bienvenida: persona.data()?.bienvenida, copiado
+  };
 }
 
 // El mismo producto tiene siempre el mismo ID: repetir la carga no lo duplica.

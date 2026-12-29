@@ -70,6 +70,7 @@ export default function ElegirHogar({ usuario, children }) {
         <Bienvenida
           usuario={usuario}
           pasos={hogar.pasos}
+          hogar={hogar}
           crear={async (nombre, persona) => {
             if (ENSAYO) return true;
             const creado = await armar(nombre, persona);

@@ -1,3 +1,5 @@
+import { sumarTenencias } from "./tenencias";
+
 export const SUPERMERCADOS = {
   anonima: "La Anónima",
   masonline: "MasOnline",
@@ -42,7 +44,7 @@ export const USOS = {
 // `sucursales` vacío significa que se comparan todas. `armado`: lo que cobra por preparar el pedido.
 // `envio`: lo que cobra por llevarlo al domicilio; cuenta solo con `conEnvio`.
 // `socio`: si se tiene Mi Carrefour, que su web permite distinguir, PLUS de La Anónima (utils/plus.js) o MasClub.
-// `medios`: bancos, tarjetas y billeteras que se tienen (utils/bancos.js).
+// `medios`: bancos, tarjetas y billeteras que se tienen (utils/bancos.js). Con `socio` y `jubilado`, es la suma de lo de cada persona (utils/tenencias.js).
 // `cuentaPatagonia`: con Banco Patagonia marcado, qué cuenta es; "" si no se sabe.
 // `minimoProductos`: cuántos van, como mínimo, a cada supermercado al repartir el carrito presencial.
 // `jubilado`: suma las promociones para jubilados y beneficiarios de Anses.
@@ -78,7 +80,7 @@ export function completarOpciones(guardadas = {}) {
   // ✅ "Carrefour Banco" era una sola opción: ahora son la tarjeta de crédito y la Cuenta Digital
   const medios = [...new Set((guardadas.medios || OPCIONES_INICIALES.medios)
     .flatMap(m => (m === "carrefour" ? ["carrefourCredito", "cuentaDigital"] : [m])))];
-  return { ...OPCIONES_INICIALES, ...guardadas, medios, supermercados };
+  return sumarTenencias({ ...OPCIONES_INICIALES, ...guardadas, medios, supermercados });
 }
 
 export function revisarCodigoPostal(codigo, ciudad) {

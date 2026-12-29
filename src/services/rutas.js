@@ -6,12 +6,19 @@ let actual = null;
 let propio = true;
 let creador = true;
 let administra = false;
+let correoCreador = null;
 
-export function usarHogar({ id = null, admin = false, creador: loCreo = false }) {
+export function usarHogar({ id = null, admin = false, creador: loCreo = false, correoCreador: quien = null }) {
   actual = id;
   propio = !id || admin;
   creador = !id || loCreo;
   administra = admin;
+  correoCreador = quien;
+}
+
+// Correo de quien creó el hogar; null con los datos de siempre.
+export function quienCreo() {
+  return correoCreador;
 }
 
 // Si puede invitar gente a la app. Se da solo desde la consola de Firebase.

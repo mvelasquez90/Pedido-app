@@ -1,10 +1,11 @@
-import { doc, getDoc, getDocFromServer, onSnapshot, setDoc } from "firebase/firestore";
+import { deleteField, doc, getDoc, getDocFromServer, onSnapshot, setDoc } from "firebase/firestore";
 import { db } from "./firebase";
-import { documento as documentoDelHogar, esHogarPropio } from "./rutas";
+import { documento as documentoDelHogar, esHogarPropio, quienCreo } from "./rutas";
 import { estadoPrecios } from "../utils/actualizacion";
 import { diasDesde } from "../utils/fecha";
-import { SUPERMERCADOS } from "../utils/opciones";
+import { completarOpciones, SUPERMERCADOS } from "../utils/opciones";
 import { normalizarNombre } from "../utils/similares";
+import { ponerTenencia } from "../utils/tenencias";
 
 // Archivo que genera la computadora y que Git ignora. Solo lo sirve
 // `npm run dev`: en la versión publicada no existe.
@@ -63,6 +64,18 @@ export function escucharOpciones(alCambiar) {
 
 export function guardarOpciones(opciones) {
   return setDoc(refOpciones(), opciones);
+}
+
+// Anota qué tarjetas y programas tiene una persona, sin tocar lo de los demás.
+export async function guardarTenencia(correo, propia) {
+  const actuales = await getDocFromServer(refOpciones());
+  return guardarOpciones(ponerTenencia(completarOpciones(actuales.data()), correo, propia, quienCreo() || correo));
+}
+
+// Al quitar a alguien del hogar: sus tarjetas dejan de contar.
+export async function borrarTenencia(correo) {
+  const actuales = await getDocFromServer(refOpciones());
+  if (actuales.data()?.tenencias?.[correo]) await setDoc(refOpciones(), { tenencias: { [correo]: deleteField() } }, { merge: true });
 }
 
 // Código del modo administrador, uno por hogar; null si todavía no se eligió.

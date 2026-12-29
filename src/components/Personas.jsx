@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import { borrarTenencia } from "../services/hogar";
 import { escucharInvitados, invitar, quitarAcceso } from "../services/hogares";
 import { guardarNombre } from "../services/personas";
 import { esMiHogar } from "../services/rutas";
@@ -73,6 +74,7 @@ export default function Personas({ correoPropio, nombres }) {
     if (!confirm(`¿Quitarle el acceso a ${persona.correo}?${aviso}`)) return;
     try {
       await quitarAcceso(persona.correo);
+      if (esMiHogar(persona.hogar)) await borrarTenencia(persona.correo);
       toast.success("Ya no puede entrar");
     } catch (error) {
       console.error(error);

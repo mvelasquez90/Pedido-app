@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import { borrarTenencia } from "../services/hogar";
 import { quitarAcceso } from "../services/hogares";
 import { escucharMiHogar } from "../services/invitaciones";
 import estilos from "./Detalle.module.css";
@@ -34,7 +35,10 @@ export default function MiHogar({ correoPropio, nombres }) {
 
   function quitar(correo) {
     if (!confirm(`¿Quitar a ${nombres[correo] || correo} de tu hogar? Va a dejar de ver la lista y no va a poder entrar a la app.`)) return;
-    hacer(() => quitarAcceso(correo), "No se pudo quitar");
+    hacer(async () => {
+      await quitarAcceso(correo);
+      await borrarTenencia(correo);
+    }, "No se pudo quitar");
   }
 
   return (

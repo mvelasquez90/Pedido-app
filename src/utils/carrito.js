@@ -6,6 +6,7 @@ import { enKilos, fechaCorta, pesos } from "./formato";
 import { EN_LOCAL, SUPERMERCADOS } from "./opciones";
 import { sumarPlus } from "./plus";
 import { buscarIgual } from "./similares";
+import { programaUsado } from "./tenencias";
 
 const MAXIMO_LUGARES = 3;
 
@@ -170,21 +171,22 @@ export function nombreEnHogar(producto, productos, hogar) {
   return (comprado && buscarIgual(comprado, productos)?.nombre) || nombreDe(producto);
 }
 
-// Cuánto y cómo se paga en un supermercado, para guardarlo y mandarlo. Firestore no acepta `undefined`.
-function pagoDe({ cadena, compras, promo, total }) {
-  const con = promo?.con || (compras.some(c => c.deBanco) ? "Carrefour Banco" : "");
+// Cuánto y cómo se paga en un supermercado, para guardarlo y mandarlo. `programas`: utils/tenencias.js. Firestore no acepta `undefined`.
+function pagoDe({ cadena, compras, promo, total }, programas) {
+  const con = promo?.con || (compras.some(c => c.deBanco) ? programas.banco : "");
   return {
     cadena,
     total: Math.round(total),
     con,
     ahorro: Math.round(promo?.ahorro || 0),
     despues: Boolean(promo?.despues),
-    porCuenta: Boolean(promo?.porCuenta)
+    porCuenta: Boolean(promo?.porCuenta),
+    programa: programaUsado(compras, programas)
   };
 }
 
 // Lista para el historial. `fecha`: el día de las promos, "2026-12-26". `modo`: "presencial" o "web". El detalle va como comentario: así sirve igual para el PDF.
-export function listaDelCarrito({ lugares, faltan, total }, modo, nombrar, fecha) {
+export function listaDelCarrito({ lugares, faltan, total }, modo, nombrar, fecha, programas) {
   const item = ({ producto, cantidad, pieza }, extra) => ({
     producto: nombrar(producto),
     cantidad,
@@ -197,7 +199,7 @@ export function listaDelCarrito({ lugares, faltan, total }, modo, nombrar, fecha
     modo,
     total: Math.round(total),
     supermercados: lugares.map(l => l.cadena),
-    pagos: lugares.map(pagoDe),
+    pagos: lugares.map(l => pagoDe(l, programas)),
     fechaPromos: fecha,
     items: [
       ...lugares.flatMap(l => l.compras.map(c => item(c, { cadena: l.cadena, precio: Math.round(c.total) }))),
@@ -211,11 +213,11 @@ export const cuantoLleva = ({ cantidad, kilos }) => (kilos ? enKilos(cantidad * 
 
 export const MODOS_COMPRA = { presencial: "Compra presencial", web: "Compra web" };
 
-export function describirPago({ cadena, total, con, ahorro, despues, porCuenta }, tiendas) {
+export function describirPago({ cadena, total, con, ahorro, despues, porCuenta, programa }, tiendas) {
   const como = !con ? "sin promo" : despues
     ? `${describirCon(con)}: pagás ${pesos(total + ahorro)} y después te devuelven ${pesos(ahorro)}`
     : `${describirCon(con)}${ahorro ? `, ${pesos(ahorro)} menos` : ""}`;
-  return `- ${tiendas[cadena]}: ${pesos(total)}, ${como}${porCuenta ? " (depende de tu cuenta: confirmalo)" : ""}`;
+  return `- ${tiendas[cadena]}: ${pesos(total)}, ${como}${porCuenta ? " (depende de tu cuenta: confirmalo)" : ""}${programa ? `. Precios con ${programa}` : ""}`;
 }
 
 // Para WhatsApp: qué comprar en cada supermercado, cuánto se paga y con qué. Las guardadas antes no tienen `pagos`.

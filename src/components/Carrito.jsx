@@ -9,6 +9,7 @@ import { proximosDias } from "../utils/fecha";
 import { cuantos, describirGastos, enKilos, juntar, PARADAS, pesos } from "../utils/formato";
 import { EN_LOCAL, faltaEnvio, gastosWeb, MINIMO_WEB, SUPERMERCADOS } from "../utils/opciones";
 import { catalogoConOfertas, necesitaPlus, usaPlus } from "../utils/plus";
+import { programasDe, programaUsado } from "../utils/tenencias";
 import { armarCarrito, CON_CARRITO, enlaceBusqueda } from "../utils/web";
 import ancho from "./Ancho.module.css";
 import Contador from "./Contador";
@@ -56,6 +57,7 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
   const hoy = new Date().toLocaleDateString("sv");
   const datosPlus = usePlus(necesitaPlus(opciones));
   const plus = usaPlus(opciones) ? datosPlus : null;
+  const programas = programasDe(opciones);
   const catalogo = useMemo(() => catalogoConOfertas(oficial, datosPlus, hoy), [oficial, datosPlus, hoy]);
 
   const presenciales = useMemo(() => aItems(carritos.presencial), [carritos.presencial]);
@@ -162,13 +164,13 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
 
   function armarListas() {
     const listas = [];
-    if (presenciales.length && elegido) listas.push(listaDelCarrito(elegido, "presencial", nombrar, fecha));
+    if (presenciales.length && elegido) listas.push(listaDelCarrito(elegido, "presencial", nombrar, fecha, programas));
     if (hayWeb) {
       listas.push(listaDelCarrito({
         lugares: webPorCadena.map(l => ({ ...l, compras: l.conPrecio })),
         faltan: webPorCadena.flatMap(l => l.compras.filter(c => !c.total)),
         total: totalWeb
-      }, "web", nombrar, fecha));
+      }, "web", nombrar, fecha, programas));
     }
     // ✅ `deLista`: para no contar dos veces lo mismo en las estadísticas
     const { lista, sueltos } = carritos;
@@ -274,6 +276,7 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
                 <>
                   <h3 style={{ margin: "14px 0 6px" }}>Como lo armaste</h3>
                   <Plan
+                    programas={programas}
                     plan={armado}
                     elegido={armado === elegido}
                     elegir={() => setClave("propio")}
@@ -285,6 +288,7 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
               <h3 style={{ margin: "14px 0 6px" }}>Todo en {PARADAS[1]}</h3>
               {uno.map((p, i) => (
                 <Plan
+                  programas={programas}
                   key={claveDe(p)}
                   plan={p}
                   elegido={p === elegido}
@@ -301,6 +305,7 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
                   <div key={claveDe(p)}>
                     <h3 style={{ margin: "14px 0 6px" }}>Repartido en {PARADAS[p.lugares.length]}</h3>
                     <Plan
+                      programas={programas}
                       plan={p}
                       elegido={p === elegido}
                       elegir={() => setClave(claveDe(p))}
@@ -350,8 +355,9 @@ export default function Carrito({ catalogo: oficial, opciones, carritos, facil, 
               <div key={l.cadena} className={`${estilos.linea} ${estilos.separado}`}>
                 <div className={estilos.extremos}><b>{SUPERMERCADOS[l.cadena]}</b><b>{pesos(l.sinPromo)}</b></div>
                 {describirGastos(l) && <div className={estilos.texto}>{pesos(l.enSuWeb)} de productos, más {describirGastos(l)}</div>}
-                {Math.round(l.enSuWeb) > Math.round(l.subtotal) && <div className={estilos.oferta}>−{pesos(l.enSuWeb - l.subtotal)}: ofertas pagando con Carrefour Banco</div>}
+                {Math.round(l.enSuWeb) > Math.round(l.subtotal) && <div className={estilos.oferta}>−{pesos(l.enSuWeb - l.subtotal)}: ofertas pagando con {programas.banco}</div>}
                 {l.promo && <div className={estilos.oferta}>{describirPromo(l.promo)}</div>}
+                {programaUsado(l.conPrecio, programas) && <div className={estilos.oferta}>Precios con {programaUsado(l.conPrecio, programas)}</div>}
                 {Math.round(l.sinPromo) > Math.round(l.total) && (
                   <>
                     <div className={estilos.extremos}><b>Vas a pagar</b><b>{pesos(l.total)}</b></div>

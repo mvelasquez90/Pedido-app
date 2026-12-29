@@ -4,7 +4,7 @@ import usePlus from "../hooks/usePlus";
 import { usePromosDelDia } from "../hooks/usePromos";
 import { cargarCatalogo } from "../services/hogar";
 import { leerPreciosWeb, pedirPreciosWeb } from "../services/web";
-import { estimarCompra } from "../utils/bancos";
+import { describirCon, estimarCompra } from "../utils/bancos";
 import { armarRenglones, comparar, juntarCantidades } from "../utils/comparador";
 import { FAVORITO_JUMBO } from "../utils/favorito";
 import { atrasados } from "../utils/actualizacion";
@@ -13,6 +13,7 @@ import { normalizarItem } from "../utils/items";
 import { describirCompra, describirOpcion } from "../utils/marcas";
 import { faltaEnvio, gastosWeb, MINIMO_WEB, SUPERMERCADOS } from "../utils/opciones";
 import { catalogoConOfertas, catalogoConPlus, faltaPlus, necesitaPlus, usaPlus } from "../utils/plus";
+import { programasDe } from "../utils/tenencias";
 import ancho from "./Ancho.module.css";
 import Contador from "./Contador";
 import estilos from "./Detalle.module.css";
@@ -40,15 +41,17 @@ function enumerar(cadenas) {
   return new Intl.ListFormat("es").format(cadenas.map(c => SUPERMERCADOS[c]));
 }
 
-function armarTexto({ supermercados, soloAfuera, sinPrecio, agotados, total }, sinMarcas, fecha, deOtroDia) {
+// `pagoEn(cadena)`: con qué conviene pagar ahí, y de quién es.
+function armarTexto({ supermercados, soloAfuera, sinPrecio, agotados, total }, sinMarcas, fecha, deOtroDia, programas, pagoEn) {
   const partes = supermercados.map(s => [
     `*${SUPERMERCADOS[s.cadena]}* - ${describirSucursal(s.sucursal)}`,
     ...s.compras.map(c => {
       const comentario = c.comentario.trim() ? ` (${c.comentario.trim()})` : "";
-      return `- ${c.cantidad} x ${describirCompra(c)}${comentario}: ${pesos(c.total)}${c.promo?.plus ? " con PLUS" : ""}${c.deBanco ? " con Carrefour Banco" : ""}`;
+      return `- ${c.cantidad} x ${describirCompra(c)}${comentario}: ${pesos(c.total)}${c.promo?.plus ? ` con ${programas.plus}` : ""}${c.deSocio ? ` con ${programas.miCarrefour}` : ""}${c.deBanco ? ` con ${programas.banco}` : ""}`;
     }),
     `Total: ${pesos(s.total)}`,
-    ...(describirGastos(s) ? [`Más ${describirGastos(s)}`] : [])
+    ...(describirGastos(s) ? [`Más ${describirGastos(s)}`] : []),
+    ...pagoEn(s.cadena)
   ].join("\n"));
 
   const pendientes = [
@@ -205,7 +208,7 @@ function MasCantidad({ mas, compra, cadena, cambiar }) {
   );
 }
 
-function Compra({ compra, cadena, original, cambiar, sugerida, sinPlus, abierta, abrir, children }) {
+function Compra({ compra, cadena, original, cambiar, sugerida, sinPlus, programas, abierta, abrir, children }) {
   const { cantidad, total, promo, otros, otroTamano, conMas, sinComparar, unidad, precioPorMedida, masCantidad } = compra;
 
   return (
@@ -239,10 +242,10 @@ function Compra({ compra, cadena, original, cambiar, sugerida, sinPlus, abierta,
 
       {promo && (
         <div className={estilos.oferta}>
-          {promo.plus ? "Con PLUS" : "En oferta"}{compra.web && " en la web"}
+          {promo.plus ? `Con ${programas.plus}` : "En oferta"}{compra.web && " en la web"}
           {promo.minimo > 1 && ` llevando ${promo.minimo}: ${pesos(promo.precio)} cada uno`}
-          {compra.deSocio && ` con Mi Carrefour`}
-          {compra.deBanco && `${compra.deSocio ? " y" : ""} pagando con Carrefour Banco`}
+          {compra.deSocio && ` con ${programas.miCarrefour}`}
+          {compra.deBanco && `${compra.deSocio ? " y" : ""} pagando con ${programas.banco}`}
           {promo.hasta && !promo.plus && !promo.diaria && ` hasta el ${fechaCorta(promo.hasta)}`}
         </div>
       )}
@@ -262,7 +265,7 @@ function Compra({ compra, cadena, original, cambiar, sugerida, sinPlus, abierta,
         <div className={estilos.texto}>Con Mi Carrefour, {pesos(compra.totalSocio)}</div>
       )}
       {conMas && masCantidad?.cadena !== cadena && (
-        <div className={estilos.texto}>Llevando {conMas.minimo}{conMas.plus && " con PLUS"}{conMas.banco && " con Carrefour Banco"}, {pesos(conMas.precio)} cada uno</div>
+        <div className={estilos.texto}>Llevando {conMas.minimo}{conMas.plus && ` con ${programas.plus}`}{conMas.banco && ` con ${programas.banco}`}, {pesos(conMas.precio)} cada uno</div>
       )}
       {otroTamano && (
         <div className={estilos.texto}>
@@ -674,6 +677,15 @@ export default function Comparador({
   const ahorroPromos = Object.values(estimadas).reduce((t, e) => t + e.ahorro, 0);
   const diaPromos = promociones.dias.find(d => d.fecha === promociones.fecha).texto;
 
+  const programas = opciones && programasDe(opciones);
+  const pagoEn = cadena => {
+    const enElMomento = estimadas[cadena];
+    const e = enElMomento || devoluciones[cadena];
+    if (!e) return [];
+    const cuanto = enElMomento ? `${pesos(e.total)}, ahorrás ${pesos(e.ahorro)}` : `te devolverían ${pesos(e.ahorro)} después`;
+    return [`Conviene pagar ${describirCon(e.con)}, ${diaPromos.replace("hoy, ", "el ")}: ${cuanto}`];
+  };
+
   return (
     <div className={estilos.pantalla}>
       <h1 className={pantalla.titulo}>Comparar precios</h1>
@@ -831,6 +843,7 @@ export default function Comparador({
                       cambiar={cambiarCantidad}
                       sugerida={sugeridaDe(c)}
                       sinPlus={conPlus && s.cadena === "anonima" && faltaPlus({ ...catalogo.porEan.get(c.opcion.ean), ean: c.opcion.ean }, plus, fechaHoy)}
+                      programas={programas}
                       compra={c}
                       abierta={abierta === c.clave}
                       abrir={() => setAbierta(abierta === c.clave ? null : c.clave)}
@@ -1010,7 +1023,7 @@ export default function Comparador({
 
           <button
             onClick={() => window.open(
-              `https://wa.me/?text=${encodeURIComponent(armarTexto(resultado, sinMarcas, catalogo.fecha, deOtroDia))}`
+              `https://wa.me/?text=${encodeURIComponent(armarTexto(resultado, sinMarcas, catalogo.fecha, deOtroDia, programas, pagoEn))}`
             )}
             data-guia="enviar"
             className={estilos.principal}

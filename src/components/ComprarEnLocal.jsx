@@ -3,6 +3,7 @@ import { usePromosPorLugar } from "../hooks/usePromos";
 import { estimarCompra, estimarPrecio } from "../utils/bancos";
 import { cuantos, describirGastos, juntar, PARADAS, pesos } from "../utils/formato";
 import { EN_LOCAL, SUPERMERCADOS } from "../utils/opciones";
+import { programasDe } from "../utils/tenencias";
 import { carritoDePlan, comparableWeb, cotizarLista, planesDeLista } from "../utils/presencial";
 import ancho from "./Ancho.module.css";
 import estilos from "./Detalle.module.css";
@@ -35,6 +36,7 @@ export default function ComprarEnLocal({ renglones, sinMarcas, catalogo, web, op
   const planes = [...uno, ...varios];
   if (!planes.length) return <p className={`${estilos.texto} ${estilos.centrado}`}>No encontramos precios de esta lista en el local.</p>;
 
+  const programas = programasDe(opciones);
   const mejor = varios.at(-1) || uno[0];
   const elegido = planes.find(p => claveDe(p) === clave);
   const sinPrecio = [...sinMarcas, ...cotizados.filter(r => !r.precios.length).map(r => ({ ...r.renglon, producto: r.producto.nombre }))];
@@ -61,7 +63,7 @@ export default function ComprarEnLocal({ renglones, sinMarcas, catalogo, web, op
   }
 
   const opcion = (plan, extra) => (
-    <Plan key={claveDe(plan)} plan={plan} elegido={plan === elegido} elegir={() => setClave(claveDe(plan))} {...extra} />
+    <Plan programas={programas} key={claveDe(plan)} plan={plan} elegido={plan === elegido} elegir={() => setClave(claveDe(plan))} {...extra} />
   );
 
   return (

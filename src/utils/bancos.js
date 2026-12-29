@@ -1,6 +1,7 @@
 import ciudades from "../data/ciudades.json";
 import { pesos } from "./formato";
 import { normalizarNombre } from "./similares";
+import { deQuien, nombrarPersonas, personasDe } from "./tenencias";
 
 // Con qué se paga. `patron` se busca en el texto de cada promoción, sin tildes ni signos.
 export const MEDIOS = {
@@ -113,40 +114,65 @@ export function mediosDe({ medio }) {
   return [...emisores, ...BILLETERAS.filter(m => m.patron.test(texto))];
 }
 
+// "MODO de Ana o Mercado Pago de Luis"; si todos tienen lo mismo, "MODO o Mercado Pago de Ana".
+function nombrarMedios(medios, personas) {
+  const duenios = medios.map(m => deQuien(personas.filter(p => p.medios.includes(m.id))));
+  if (new Set(duenios).size === 1) return medios.map(m => m.nombre).join(" o ") + duenios[0];
+  return medios.map((m, i) => m.nombre + duenios[i]).join(" o ");
+}
+
+// Con qué accede alguna de esas personas a la promoción, { con, despues }, o null.
+// ✅ cada una con lo suyo: la jubilación de una no sirve con la tarjeta de otra.
+function accesoDe(p, personas, completo) {
+  const sirven = mediosDe(p);
+  const conMedio = lista => lista.filter(x => sirven.some(m => x.medios.includes(m.id)));
+  const propiosDe = lista => sirven.filter(m => lista.some(x => x.medios.includes(m.id)));
+
+  if (JUBILADOS.test(completo)) {
+    if (OTRAS_SUCURSALES.test(completo)) return null;
+    let pueden = personas.filter(x => x.jubilado && (!/mi carrefour/.test(completo) || x.socios.includes("carrefour")));
+    // ✅ algunas piden además un banco
+    if (sirven?.length) pueden = conMedio(pueden);
+    if (!pueden.length) return null;
+    const nombres = nombrarPersonas(pueden);
+    return { con: sirven?.length ? `Jubilados con ${nombrarMedios(propiosDe(pueden), pueden)}` : `Jubilados${nombres && ` (${nombres})`}` };
+  }
+
+  // ✅ se accede por ser socio, con cualquier medio de pago
+  if (p.programa) {
+    const socias = personas.filter(x => x.socios.includes("masonline"));
+    return socias.length ? { con: p.programa + deQuien(socias) } : null;
+  }
+
+  if (!sirven) return { con: "Cualquier medio de pago" };
+  const propios = propiosDe(personas);
+  if (!propios.length) return null;
+  const despues = propios.every(m => m.id === "carrefourCredito") && DEVUELVEN.test(completo) && !EN_EL_ACTO.test(completo);
+  return { con: nombrarMedios(propios, personas), ...(despues && { despues }) };
+}
+
 // Las que se pueden usar ese día con lo marcado en Opciones, de mayor a menor descuento.
+// `con`: con qué se accede y, si comparten el hogar, de quién es.
 // `despues`: no se descuenta al pagar, así que no cuenta para estimar el precio.
 // `fecha`: "2026-12-23". `locales`: números de las sucursales de la Coope en la ciudad.
 export function promosPara(promos, { fecha, opciones, locales }) {
-  const { medios, jubilado } = opciones;
+  const personas = personasDe(opciones);
   const dia = new Date(`${fecha}T12:00:00`).getDay() || 7;
 
   return promos.flatMap(p => {
     if (!p.dias.includes(dia) || p.desde > fecha || p.hasta < fecha) return [];
-    if (!esDeSuCuenta(p, opciones.cuentaPatagonia)) return [];
     if (p.locales && !p.locales.some(l => locales.includes(l))) return [];
     const texto = normalizarNombre(p.medio);
     if (SOLO_ALGUNOS.test(texto) || REGIONAL.test(texto)) return [];
 
     const completo = normalizarNombre(`${p.titulo} ${p.detalle} ${p.medio}`);
-    if (JUBILADOS.test(completo)) {
-      if (!jubilado || OTRAS_SUCURSALES.test(completo)) return [];
-      if (/mi carrefour/.test(completo) && !opciones.supermercados.carrefour.socio) return [];
-      // ✅ algunas piden además un banco
-      const sirven = mediosDe(p) || [];
-      const propios = sirven.filter(m => medios.includes(m.id));
-      if (sirven.length && !propios.length) return [];
-      return [{ ...p, con: ["Jubilados", ...propios.map(m => m.nombre)].join(" con ") }];
-    }
-
-    // ✅ se accede por ser socio, con cualquier medio de pago
-    if (p.programa) return opciones.supermercados.masonline.socio ? [{ ...p, con: p.programa }] : [];
-
-    const sirven = mediosDe(p);
-    if (!sirven) return [{ ...p, con: "Cualquier medio de pago" }];
-    const propios = sirven.filter(m => medios.includes(m.id));
-    if (!propios.length) return [];
-    const despues = propios.every(m => m.id === "carrefourCredito") && DEVUELVEN.test(completo) && !EN_EL_ACTO.test(completo);
-    return [{ ...p, con: propios.map(m => m.nombre).join(" o "), ...(despues && { despues }) }];
+    // ✅ con otra cuenta de Banco Patagonia cambia el descuento: se separan, para saber con cuál conviene
+    const cuentas = p.cuenta ? [...new Set(personas.map(x => x.cuentaPatagonia))] : [null];
+    return cuentas.flatMap((cuenta, i) => {
+      if (!esDeSuCuenta(p, cuenta)) return [];
+      const acceso = accesoDe(p, cuenta === null ? personas : personas.filter(x => x.cuentaPatagonia === cuenta), completo);
+      return acceso ? [{ ...p, ...acceso, ...(i > 0 && { id: `${p.id}|${i}` }) }] : [];
+    });
   }).sort((a, b) => (b.porcentaje || 0) - (a.porcentaje || 0));
 }
 

@@ -1,5 +1,5 @@
 import jsPDF from "jspdf";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { onSnapshot } from "firebase/firestore";
 import { signOut } from "firebase/auth";
 import { auth } from "./services/firebase";
@@ -94,6 +94,8 @@ export default function App({ usuario, codigo }) {
   const { nombres, falta: faltaNombre } = usePersonas(usuario.email, codigo);
   const [preguntado, setPreguntado] = useState(false);
   const [preguntandoCompra, setPreguntandoCompra] = useState(false);
+  // ✅ con los nombres, para decir de quién es la tarjeta que conviene (utils/tenencias.js)
+  const opcionesConNombres = useMemo(() => opciones && { ...opciones, nombres }, [opciones, nombres]);
   const miNombre = nombres[usuario.email.toLowerCase()];
 
   // ✅ cada persona del hogar tiene el suyo
@@ -978,7 +980,7 @@ const faltantes = sugeridos.filter(
 
 ) : seccion === "buscar" ? (
   <BuscarPrecio
-    opciones={opciones}
+    opciones={opcionesConNombres}
     texto={precioBuscado}
     setTexto={setPrecioBuscado}
     facil={facil}
@@ -1026,7 +1028,7 @@ const faltantes = sugeridos.filter(
     listas={listas.filter(l => !l.modo)}
     productos={productos}
     hogar={hogar}
-    opciones={opciones}
+    opciones={opcionesConNombres}
     ajustes={ajustesComparador}
     setAjustes={setAjustesComparador}
     revisarMarcas={nombres => {
@@ -1040,6 +1042,8 @@ const faltantes = sugeridos.filter(
 
 ) : seccion === "opciones" ? (
   <Opciones
+    correo={usuario.email.toLowerCase()}
+    nombres={nombres}
     guia={guia}
     verModo={() => ir("modo")}
     facil={facil}

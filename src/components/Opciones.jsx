@@ -2,7 +2,10 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import ciudades from "../data/ciudades.json";
 import { guardarOpciones } from "../services/hogar";
+import { quienCreo } from "../services/rutas";
+import { nombrePersona } from "../utils/cambios";
 import { CON_ARMADO, CON_ENVIO, EN_LOCAL, LOCAL_Y_WEB, SUPERMERCADOS, USOS, faltaEnvio, revisarCodigoPostal, revisarOpciones } from "../utils/opciones";
+import { ponerTenencia, tenenciaDe, VACIA } from "../utils/tenencias";
 import ancho from "./Ancho.module.css";
 import { ConAyuda, Medios, Programa, Seccion, Sucursales } from "./CamposOpciones";
 import estilos from "./Detalle.module.css";
@@ -29,8 +32,9 @@ function Numero({ texto, signo, valor, cambiar, ayuda }) {
 }
 
 // `borrador` guarda los cambios sin guardar, para no perderlos al cambiar de pestaña.
+// `correo` y `nombres`: quién la usa y cómo se llaman los del hogar. Cada uno marca solo sus tarjetas y programas.
 // `facil`: solo compra presencial, sin costos de pedidos web. `guia`: hooks/useGuia.js.
-export default function Opciones({ guia, verModo, facil, opciones, borrador, setBorrador }) {
+export default function Opciones({ correo, nombres, guia, verModo, facil, opciones, borrador, setBorrador }) {
   const [guardando, setGuardando] = useState(false);
 
   if (!opciones) {
@@ -39,6 +43,11 @@ export default function Opciones({ guia, verModo, facil, opciones, borrador, set
 
   const actual = borrador || opciones;
   const ciudad = ciudades.find(c => c.id === actual.ciudad) || ciudades[0];
+  // Lo de quien está usando la app. Si todavía no se anotó de quién es cada una, lo que hay en el hogar.
+  const { tenencias } = actual;
+  const propia = tenencias?.[correo] || (tenencias ? VACIA : tenenciaDe(actual));
+  const deOtros = Object.entries(tenencias || {}).filter(([quien]) => quien !== correo)
+    .map(([quien, t]) => ({ ...t, nombre: nombrePersona(nombres, quien) }));
   const errorPostal = revisarCodigoPostal(actual.codigoPostal, ciudad);
 
   function cambiar(cambios) {
@@ -52,6 +61,10 @@ export default function Opciones({ guia, verModo, facil, opciones, borrador, set
         [cadena]: { ...actual.supermercados[cadena], ...cambios }
       }
     });
+  }
+
+  function cambiarPropia(cambios) {
+    setBorrador(ponerTenencia(actual, correo, { ...propia, ...cambios, supuesta: false }, quienCreo() || correo));
   }
 
   function cambiarCiudad(id) {
@@ -72,7 +85,10 @@ export default function Opciones({ guia, verModo, facil, opciones, borrador, set
 
     setGuardando(true);
     try {
-      await guardarOpciones(actual);
+      // ✅ lo de los demás, como está ahora: pudieron cambiarlo mientras tanto
+      const mia = actual.tenencias?.[correo];
+      const alDia = opciones.tenencias ? { ...actual, tenencias: opciones.tenencias } : actual;
+      await guardarOpciones(mia ? ponerTenencia(alDia, correo, mia, correo) : alDia);
       setBorrador(null);
       const sinMonto = CON_ENVIO.filter(c => faltaEnvio(actual, c)).map(c => SUPERMERCADOS[c]);
       if (sinMonto.length) toast(`Opciones guardadas. Falta el costo de envío de ${new Intl.ListFormat("es").format(sinMonto)}: sin eso, el total no es el real.`, { duration: 7000 });
@@ -136,7 +152,7 @@ export default function Opciones({ guia, verModo, facil, opciones, borrador, set
         guia="supermercados"
       >
         {Object.entries(facil ? EN_LOCAL : LOCAL_Y_WEB).map(([cadena, nombre]) => {
-          const { uso, sucursales, armado, conEnvio, envio, socio } = actual.supermercados[cadena];
+          const { uso, sucursales, armado, conEnvio, envio } = actual.supermercados[cadena];
           const disponibles = ciudad.sucursales.filter(s => s.cadena === cadena);
           if (!disponibles.length) return null;
 
@@ -168,7 +184,12 @@ export default function Opciones({ guia, verModo, facil, opciones, borrador, set
                 </div>
               ))}
               {uso !== "no" && (
-                <Programa cadena={cadena} socio={socio} cambiar={valor => cambiarSupermercado(cadena, { socio: valor })} />
+                <Programa
+                  cadena={cadena}
+                  socio={propia.socios.includes(cadena)}
+                  cambiar={valor => cambiarPropia({ socios: valor ? [...propia.socios, cadena] : propia.socios.filter(c => c !== cadena) })}
+                  deOtros={deOtros}
+                />
               )}
               {uso !== "no" && !facil && CON_ARMADO.includes(cadena) && (
                 <Numero
@@ -217,11 +238,11 @@ export default function Opciones({ guia, verModo, facil, opciones, borrador, set
       <div>
       <Seccion
         titulo="Bancos, tarjetas y billeteras"
-        ayuda="Marcá lo que tenés, para ver qué promociones podés usar al comparar. No se guarda ningún número de tarjeta."
+        ayuda="Marcá lo que tenés vos: si compartís el hogar, cada persona marca lo suyo y te decimos quién tiene la que conviene. No se guarda ningún número de tarjeta."
         masAyuda={`Con lo que marques, en Buscar ves el precio final con cada promo y en Comparar cuánto pagarías ese día. Por ejemplo: si marcás un banco que los miércoles tiene 20% en Carrefour, ese día puede convenir Carrefour. Si la promo pide un banco y una billetera, marcá los dos.`}
         guia="bancos"
       >
-        <Medios opciones={actual} cambiar={cambiar} />
+        <Medios opciones={propia} cambiar={cambiarPropia} deOtros={deOtros} />
       </Seccion>
 
       <Seccion titulo="Cuándo conviene" guia="conviene">
